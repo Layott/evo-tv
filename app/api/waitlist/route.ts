@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { sendMail, isMailConfigured } from "@/lib/email";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
 
 /**
  * Public pre-launch waitlist with email confirmation (double opt-in).
@@ -74,7 +74,7 @@ async function sendVerifyEmail(origin: string, email: string, username: string, 
       <p style="color:#6b6b6b;font-size:12px;margin:18px 0 0">If the button does not work, paste this link into your browser:<br>${link}</p>
     </div>
   </div>`;
-  await sendMail({ to: email, subject, text, html, replyTo: email });
+  await sendEmail({ to: email, subject, text, html, replyTo: email });
 }
 
 export async function OPTIONS() {
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
   if (!username) {
     return json({ error: "Username must be 3-20 chars (a-z, 0-9, _)." }, 400);
   }
-  if (!isMailConfigured()) {
+  if (!isEmailConfigured()) {
     return json({ error: "Sign-ups are paused for a moment. Try again shortly." }, 503);
   }
 

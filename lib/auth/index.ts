@@ -131,8 +131,8 @@ export const auth = betterAuth({
    * happened, which is a strange thing to tell somebody who never asked for
    * verification.
    *
-   * `sendEmail` logs to the console when RESEND_API_KEY is unset, so this works
-   * in development without a mail provider.
+   * `sendEmail` logs to the console when no email transport is configured, so
+   * this works in development without a mail provider.
    */
   emailVerification: {
     async sendVerificationEmail({
@@ -184,8 +184,8 @@ export const auth = betterAuth({
        * they still hold the old inbox. Sending to the new address instead would
        * ask the person making the change to approve their own change.
        *
-       * `sendEmail` falls back to a console log when RESEND_API_KEY is unset,
-       * so this works in development without a mail provider.
+       * `sendEmail` falls back to a console log when no email transport is
+       * configured, so this works in development without a mail provider.
        */
       async sendChangeEmailVerification({
         user,
@@ -242,8 +242,8 @@ export const auth = betterAuth({
   // emailOTP plugin: powers /api/auth/email-otp/{send-verification-otp,
   // verify-email, sign-in-with-otp, forget-password}. Backend issues 6-digit
   // codes (Better-Auth manages generation + lookup + expiry); we just send
-  // the email. In dev, when RESEND_API_KEY is unset, `sendEmail` falls back
-  // to console.log so the OTP is visible in server logs.
+  // the email. In dev, with no email transport configured, `sendEmail` falls
+  // back to a log line so the OTP is visible in the server log.
   plugins: [
     bearer(),
     emailOTP({
