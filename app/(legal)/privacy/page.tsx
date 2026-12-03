@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  * Written against what the system actually does, not from a template.
  *
  * Every processor named here is one the code really calls: Paystack in
- * `lib/payments`, Resend and Gmail SMTP in `lib/email`, DigitalOcean for the
+ * `lib/payments`, Google's Gmail API in `lib/email`, DigitalOcean for the
  * droplet, managed Postgres and Spaces, Google only when someone chooses that
  * sign-in. Every category of data is a column that exists.
  *
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
   return (
     <LegalDoc
       title="Privacy Policy"
-      updated="14 August 2026"
+      updated="30 November 2026"
       summary="EVO TV is operated from Lagos, Nigeria. This explains what we collect, why, who we share it with, and how to make us delete it. It covers evotv.co, app.evotv.co and the EVO TV mobile apps."
     >
       <Section heading="Who we are">
@@ -132,9 +132,9 @@ export default function PrivacyPage() {
               servers, so we never hold them.
             </>,
             <>
-              <strong className="text-[var(--paper)]">Resend</strong> and{" "}
-              <strong className="text-[var(--paper)]">Google</strong> deliver
-              transactional email such as sign-in codes and receipts.
+              <strong className="text-[var(--paper)]">Google</strong> delivers
+              transactional email such as sign-in codes and receipts, sent from
+              our Gmail account.
             </>,
             <>
               <strong className="text-[var(--paper)]">Google</strong> also
