@@ -77,7 +77,7 @@ function clampDims(maxWidth?: number, maxHeight?: number): { width: number; heig
  *
  * For the discovery side, public pages (`/stream/<id>` etc.) should include:
  *   <link rel="alternate" type="application/json+oembed"
- *         href="https://evo-tv.vercel.app/api/oembed?url=...">
+ *         href="https://api.evotv.co/api/oembed?url=...">
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);

@@ -59,8 +59,16 @@ const TRUSTED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
     return true;
   });
 
+/**
+ * The API's own origin: where Better Auth lives and where Google returns a
+ * signed-in user. Production sets BETTER_AUTH_URL (https://api.evotv.co); the
+ * fallback is local development. Anything that builds an auth URL imports this
+ * rather than reading the variable with a fallback of its own.
+ */
+export const AUTH_BASE_URL = (process.env.BETTER_AUTH_URL ?? "http://localhost:3060").replace(/\/+$/, "");
+
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3060",
+  baseURL: AUTH_BASE_URL,
   ...(TRUSTED_ORIGINS.length > 0 ? { trustedOrigins: TRUSTED_ORIGINS } : {}),
   database: drizzleAdapter(db, {
     provider: "pg",
