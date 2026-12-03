@@ -13,6 +13,7 @@ import {
   Zap,
 } from "@/components/icons";
 import { useAuth } from "@/components/providers";
+import { API_ORIGIN } from "@/lib/site";
 import { ApiAccessShell } from "@/components/api-access/api-access-shell";
 import { ApiPaywallCard } from "@/components/api-access/paywall-card";
 import { Button } from "@/components/ui/button";
@@ -84,16 +85,17 @@ export default function ApiAccessLandingPage() {
           </div>
           <pre className="overflow-x-auto rounded-xl border border-border bg-background p-4 text-[12px] leading-relaxed text-foreground/80">
             <code>
-              {`curl https://api.evo.tv/v1/streams \\
-  -H "Authorization: Bearer evo_live_***"
+              {`curl ${API_ORIGIN}/api/streams \\
+  -H "X-API-Key: evo_***"
 
-# Response (truncated)
+# Response: the streams live right now (shortened)
 [
   {
-    "id": "stream_lagos_final",
-    "title": "EVO Lagos Invitational - Semi 1",
-    "viewerCount": 18420,
-    "isLive": true
+    "id": "3f6c1e2a-...",
+    "title": "Your stream title",
+    "isLive": true,
+    "startedAt": "2026-11-30T18:00:00.000Z",
+    "isPremium": false
   }
 ]`}
             </code>

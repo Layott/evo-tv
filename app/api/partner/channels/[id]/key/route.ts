@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requirePublisherRoleByChannel } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/api/audit";
 import { generateStreamKey, hashStreamKey } from "@/lib/video/stream-key";
+import { isRtmpIngestConfigured, rtmpIngestServer } from "@/lib/video/ingest";
 
 /**
  * GET - Reveal whether the channel has an active stream key (boolean only;
@@ -52,6 +53,9 @@ export async function GET(
   )[0];
 
   return NextResponse.json({
+    // Where the encoder sends the stream. Null when RTMP ingest is not set up,
+    // so the app says so instead of showing an address nobody can reach.
+    ingestServer: isRtmpIngestConfigured() ? rtmpIngestServer() : null,
     hasActiveKey: !!active,
     activeKey: active
       ? {
@@ -107,6 +111,7 @@ export async function POST(
   });
 
   return NextResponse.json({
+    ingestServer: isRtmpIngestConfigured() ? rtmpIngestServer() : null,
     streamKey: plaintextKey,
     id: rowId,
     createdAt: nowIso,

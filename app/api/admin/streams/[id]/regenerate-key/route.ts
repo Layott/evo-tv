@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { generateStreamKey, hashStreamKey } from "@/lib/video/stream-key";
-import { rungKeys } from "@/lib/video/ingest";
+import { rtmpIngestServer, rungKeys } from "@/lib/video/ingest";
 import { requireCapability } from "@/lib/api/admin";
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -50,7 +50,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     // four here rather than being told to append suffixes by hand.
     rungs: isRtmp ? rungKeys(id, streamKey) : undefined,
     secret: streamKey,
-    ingestUrl: process.env.RTMP_INGEST_URL ?? "rtmp://localhost:1935/live",
+    ingestUrl: rtmpIngestServer(),
     warning: isRtmp
       ? "Previous key is now invalid. Paste this whole string, query argument included, into the OBS Stream Key field. It is shown once."
       : "Previous key is now invalid. This new key is shown once. This stream ingests through Cloudflare, so OBS should use the Cloudflare server and key from Broadcast settings.",

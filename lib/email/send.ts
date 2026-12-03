@@ -1,81 +1,98 @@
 import "server-only";
-import { Resend } from "resend";
 
 import { log } from "@/lib/log";
-import { isMailConfigured, sendMail } from "./index";
+import { isGmailConfigured, sendViaGmail } from "./gmail";
+import { isSmtpConfigured, sendViaSmtp } from "./smtp";
 
-const FROM = process.env.EMAIL_FROM ?? "EVO TV <noreply@evo.tv>";
+/**
+ * The one door for email. Every message EVO TV sends, sign-in codes, password
+ * resets, waitlist links, the contact form, receipts, announcements, goes
+ * through `sendEmail`. Routes never touch a transport directly; the one-door
+ * test (`tests/unit/email-one-door.test.ts`) fails the build if one does.
+ *
+ * Transports are tried in order, and the first that accepts wins:
+ *
+ *   1. Gmail over HTTPS, the EVO TV inbox (the owner's choice, and the only
+ *      route DigitalOcean does not block)
+ *   2. SMTP (Mailhog locally; Gmail SMTP if DigitalOcean ever lifts its block)
+ *
+ * A configured transport that fails is logged and the next one is tried, so a
+ * revoked token is visible in the log without silently losing the message. If
+ * every configured transport fails, `sendEmail` throws. With none configured it
+ * logs instead of sending, which is how local development reads its codes; in
+ * production that log line carries no message body, because the body holds
+ * sign-in codes and reset links.
+ *
+ * No paid email provider, by the owner's decision (11 June 2026, restated
+ * 30 November 2026).
+ */
 
 export interface SendEmailParams {
   to: string;
   subject: string;
-  text: string;
   html: string;
+  text?: string;
+  replyTo?: string;
 }
 
-let cachedResend: Resend | null = null;
-function getResend(): Resend | null {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return null;
-  if (!cachedResend) cachedResend = new Resend(key);
-  return cachedResend;
+interface Transport {
+  name: "gmail" | "smtp";
+  configured: () => boolean;
+  send: (msg: SendEmailParams) => Promise<string>;
 }
 
-/**
- * Send a transactional email: Resend first, SMTP second, console last.
- *
- * This used Resend and nothing else, and threw when Resend refused. Production
- * had an invalid RESEND_API_KEY, so every password reset code and every
- * verification email failed with "API key is invalid" while a perfectly good
- * Gmail SMTP transport sat configured and unused in the same environment. From
- * the outside it looked like the emails simply never arrived.
- *
- * One provider is a single point of failure for the only channel that can get
- * a locked-out user back in. Two providers, tried in order, is the fix; the
- * failure of the first is logged rather than swallowed, so a bad key is still
- * visible instead of being quietly masked forever.
- */
-export async function sendEmail({
-  to,
-  subject,
-  text,
-  html,
-}: SendEmailParams): Promise<{ id: string }> {
-  const resend = getResend();
+const TRANSPORTS: readonly Transport[] = [
+  {
+    name: "gmail",
+    configured: () => isGmailConfigured(),
+    send: async (msg) => (await sendViaGmail(msg)).id,
+  },
+  {
+    name: "smtp",
+    configured: () => isSmtpConfigured(),
+    send: async (msg) => {
+      await sendViaSmtp(msg);
+      return `smtp_${Date.now()}`;
+    },
+  },
+];
 
-  if (resend) {
+/** Names of the transports that are configured, in the order they are tried. */
+export function configuredEmailTransports(): string[] {
+  return TRANSPORTS.filter((t) => t.configured()).map((t) => t.name);
+}
+
+/** True when at least one real transport is configured. */
+export function isEmailConfigured(): boolean {
+  return TRANSPORTS.some((t) => t.configured());
+}
+
+export async function sendEmail(
+  params: SendEmailParams,
+): Promise<{ id: string; via: string }> {
+  const { to, subject } = params;
+  const ready = TRANSPORTS.filter((t) => t.configured());
+
+  if (ready.length === 0) {
+    if (process.env.NODE_ENV === "production") {
+      log.warn("email.not_configured", { to, subject });
+    } else {
+      // Local development reads its codes out of the server log.
+      log.info("email.send.console_fallback", { to, subject, preview: params.text ?? params.html });
+    }
+    return { id: `console_${Date.now()}`, via: "console" };
+  }
+
+  let lastError = "no transport accepted the message";
+  for (const transport of ready) {
     try {
-      const result = await resend.emails.send({
-        from: FROM,
-        to,
-        subject,
-        text,
-        html,
-      });
-      if ("error" in result && result.error) {
-        throw new Error(result.error.message);
-      }
-      const id = (result as { data?: { id?: string } }).data?.id ?? "unknown";
-      log.info("email.send.ok", { to, subject, id, via: "resend" });
-      return { id };
+      const id = await transport.send(params);
+      log.info("email.send.ok", { to, subject, id, via: transport.name });
+      return { id, via: transport.name };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      // Warn, do not throw: SMTP may still deliver it.
-      log.warn("email.send.failed", { to, subject, via: "resend", error: message });
-      if (!isMailConfigured()) {
-        throw new Error(`Email send failed: ${message}`);
-      }
+      lastError = err instanceof Error ? err.message : String(err);
+      log.warn("email.send.failed", { to, subject, via: transport.name, error: lastError });
     }
   }
-
-  if (isMailConfigured()) {
-    await sendMail({ to, subject, html, text });
-    log.info("email.send.ok", { to, subject, id: "smtp", via: "smtp" });
-    return { id: `smtp_${Date.now()}` };
-  }
-
-  // No provider at all. Print it so local development can read the code out of
-  // the server log rather than needing an account anywhere.
-  log.info("email.send.console_fallback", { to, subject, preview: text });
-  return { id: `console_${Date.now()}` };
+  throw new Error(`Email send failed: ${lastError}`);
 }
