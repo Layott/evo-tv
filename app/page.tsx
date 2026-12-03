@@ -5,6 +5,7 @@ import { originalShows } from "@/lib/epg/artwork";
 import type { EpgPillar } from "@/lib/epg/grid";
 import Hero from "@/components/landing/hero";
 import Originals from "@/components/landing/originals";
+import AccountSection from "@/components/landing/account-section";
 import PillarsSection from "@/components/landing/pillars-section";
 import SiteFooter from "@/components/landing/site-footer";
 import SiteHeader from "@/components/landing/site-header";
@@ -92,6 +93,7 @@ export default async function LandingPage() {
             lifestyle: Math.round(weekHours.lifestyle),
           }}
         />
+        <AccountSection />
       </main>
       <SiteFooter />
     </div>

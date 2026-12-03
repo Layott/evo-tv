@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getProvider } from "@/lib/payments/provider";
 import { getOrderById, updateOrderStatus } from "@/lib/api/orders";
 import { createNotification } from "@/lib/api/notifications";
-import { sendMail } from "@/lib/email";
+import { sendEmail } from "@/lib/email";
 import { db, schema } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { emit } from "@/lib/sse/bus";
@@ -121,7 +121,7 @@ export async function GET(
     )[0];
     if (buyer?.email) {
       try {
-        await sendMail({
+        await sendEmail({
           to: buyer.email,
           subject: `EVO TV order ${order.id} confirmed`,
           html: renderOrderEmail(order),

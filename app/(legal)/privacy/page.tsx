@@ -14,9 +14,15 @@ export const metadata: Metadata = {
  * Written against what the system actually does, not from a template.
  *
  * Every processor named here is one the code really calls: Paystack in
- * `lib/payments`, Resend and Gmail SMTP in `lib/email`, DigitalOcean for the
+ * `lib/payments`, Google's Gmail API in `lib/email`, DigitalOcean for the
  * droplet, managed Postgres and Spaces, Google only when someone chooses that
- * sign-in. Every category of data is a column that exists.
+ * sign-in, and Google Drive for the encrypted nightly backups that
+ * `deploy/backup.sh` makes. Every category of data is a column that exists.
+ *
+ * The "Signing in with Google" section (#google) is the disclosure Google's API
+ * Services User Data Policy asks for, and the home page links to it. It names
+ * what Better Auth's Google provider actually asks for (openid, email, profile:
+ * `lib/auth/index.ts` sets no other scope) and what the `account` row keeps.
  *
  * A policy that lists things we do not collect, or omits things we do, is worse
  * than having none: it is a statement of fact that happens to be false, and it
@@ -28,7 +34,7 @@ export default function PrivacyPage() {
   return (
     <LegalDoc
       title="Privacy Policy"
-      updated="14 August 2026"
+      updated="3 December 2026"
       summary="EVO TV is operated from Lagos, Nigeria. This explains what we collect, why, who we share it with, and how to make us delete it. It covers evotv.co, app.evotv.co and the EVO TV mobile apps."
     >
       <Section heading="Who we are">
@@ -77,6 +83,50 @@ export default function PrivacyPage() {
           We do not track your movements, we do not buy data about you from
           anyone, and we do not run advertising or analytics trackers belonging
           to third parties. Ads on EVO TV are served by EVO TV.
+        </p>
+      </Section>
+
+      <Section heading="Signing in with Google" id="google">
+        <p>
+          Signing in with Google is optional. If you choose it, Google shares
+          three things with EVO TV: your name, your email address and your
+          profile picture. Google also gives us a sign-in token, which proves
+          the account is yours.
+        </p>
+        <p>
+          We use them to create your EVO TV account and to sign you in. Your
+          name and picture become your account&apos;s name and picture. That is
+          the only use.
+        </p>
+        <List
+          items={[
+            "We do not ask for, and cannot see, your Gmail, Google Drive, contacts, calendar, photos or anything else in your Google account.",
+            "We do not sell this information, use it for advertising, or pass it to anyone outside the processors listed below.",
+            "We do not use it to train artificial intelligence. Nothing on EVO TV uses it, or any Google service, to generate images, video or intimate imagery of anyone.",
+          ]}
+        />
+        <p>
+          It is stored with your account on our servers in Frankfurt and
+          deleted when you delete your account. You can also remove EVO
+          TV&apos;s access from your Google account at any time, at{" "}
+          <a
+            href="https://myaccount.google.com/permissions"
+            className="text-[var(--brand)] underline underline-offset-4"
+          >
+            myaccount.google.com/permissions
+          </a>
+          .
+        </p>
+        <p>
+          EVO TV&apos;s use of information received from Google APIs adheres
+          to the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            className="text-[var(--brand)] underline underline-offset-4"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
         </p>
       </Section>
 
@@ -132,14 +182,26 @@ export default function PrivacyPage() {
               servers, so we never hold them.
             </>,
             <>
-              <strong className="text-[var(--paper)]">Resend</strong> and{" "}
-              <strong className="text-[var(--paper)]">Google</strong> deliver
-              transactional email such as sign-in codes and receipts.
+              <strong className="text-[var(--paper)]">Google</strong> delivers
+              transactional email such as sign-in codes and receipts, sent from
+              our Gmail account.
             </>,
             <>
               <strong className="text-[var(--paper)]">Google</strong> also
-              receives your email address and name, but only if you choose to
-              sign in with a Google account.
+              signs you in, if you choose that, as described under{" "}
+              <a
+                href="#google"
+                className="text-[var(--brand)] underline underline-offset-4"
+              >
+                Signing in with Google
+              </a>
+              .
+            </>,
+            <>
+              <strong className="text-[var(--paper)]">Google Drive</strong>{" "}
+              keeps our nightly backups. They are encrypted on our servers
+              before they leave, with a key Google does not have, so Google
+              cannot read them.
             </>,
             <>
               <strong className="text-[var(--paper)]">Cloudflare</strong> may
@@ -162,6 +224,11 @@ export default function PrivacyPage() {
           and our processors are bound by contract to the standards we hold
           ourselves to.
         </p>
+        <p>
+          Encrypted backups of the database are kept in Google Drive, in
+          Google&apos;s data centres, which may be outside Germany. They cannot
+          be read without a key that Google does not hold.
+        </p>
       </Section>
 
       <Section heading="How long we keep it">
@@ -172,6 +239,7 @@ export default function PrivacyPage() {
             "Chat messages: 12 months, or until the stream they belong to is deleted.",
             "Orders and payment records: 7 years, because tax law requires it.",
             "Sign-in sessions: in a browser, 3 hours from last use. In the app, 7 days from last use. Either way, immediately when you sign out.",
+            "Backups: each nightly backup is deleted after 30 days, so anything deleted from the service is gone from the backups within 30 days.",
           ]}
         />
       </Section>
