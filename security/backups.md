@@ -11,6 +11,9 @@ rehearsed. Re-rehearse at least every 90 days and update the date below.
 | Server `.env` (`/srv/evotv/.env`, every secret) | age-encrypted | same run | same | `EVO TV backups/env/` |
 | Media bucket (Spaces `evotv-media`) | not backed up yet | | | see "Not covered" |
 
+Which account: the company's main Google account (moved there on 3 December 2026; the owner knows
+which). To move it again, re-run `deploy/drive-authorize.py` signed in as the new account.
+
 Script: `deploy/backup.sh` (on the droplet at `/srv/evotv/backup.sh`). Log: `journalctl -t evotv-backup`.
 Last good run: `/var/backups/evotv/last-success`.
 
@@ -48,7 +51,8 @@ Retention aside, the one thing that decides whether a backup is any use is the k
 | 3 December 2026 | A failed dump deletes nothing | file back-dated to 1 October 2026 planted in `database/`, run with an unreachable `BACKUP_DB_URL`: "Connection refused", exit 1, both files still listed |
 | 3 December 2026 | Retention prunes only what is over 30 days | next normal run: back-dated file gone, not in Drive's trash, both real copies kept |
 | 3 December 2026 | The secret key is not on the droplet | `grep -rlI AGE-SECRET-KEY /srv/evotv /root /etc`: 0 files |
-| 3 December 2026 | Drive account and space | the EVO TV Google account, 5.0 GiB limit, 0.0 GiB used |
+| 3 December 2026 | Drive account and space | first the EVO TV mail account (5.0 GiB limit) |
+| 3 December 2026 | Moved, at the owner's choice, to the company's main Google account | re-consented with `deploy/drive-authorize.py`; Drive API reports a 5,120 GiB limit; run 17:48 exit 0; that copy pulled back, decrypted and restored: counts equal to production |
 
 ## Restore rehearsal
 
