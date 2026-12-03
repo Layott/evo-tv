@@ -19,12 +19,15 @@ export const metadata: Metadata = {
  * consumer law it is stated plainly instead of being drafted around, because a
  * term that is unenforceable is not protection, it is just something a user
  * discovers was untrue.
+ *
+ * #acceptable-use and #google are linked from the home page, which is where
+ * Google's brand review looks for what the app is and what it will not do.
  */
 export default function TermsPage() {
   return (
     <LegalDoc
       title="Terms of Service"
-      updated="14 August 2026"
+      updated="3 December 2026"
       summary="These terms are the agreement between you and EVO TV. By creating an account or watching, you accept them. They are written to be read, so they are shorter than you expect."
     >
       <Section heading="Who you are agreeing with">
@@ -51,6 +54,27 @@ export default function TermsPage() {
         </p>
       </Section>
 
+      <Section heading="Signing in with Google" id="google">
+        <p>
+          You can sign in with a Google account instead of a password. If you
+          do, Google shares your name, email address and profile picture with
+          us, and we use them only to create your account and sign you in, as
+          the{" "}
+          <Link
+            href="/privacy#google"
+            className="text-[var(--brand)] underline underline-offset-4"
+          >
+            Privacy Policy
+          </Link>{" "}
+          sets out.
+        </p>
+        <p>
+          EVO TV does not use Google APIs, or anything from your Google account,
+          to train artificial intelligence or to generate images, video or
+          intimate imagery of anyone.
+        </p>
+      </Section>
+
       <Section heading="Subscriptions and payment">
         <List
           items={[
@@ -72,13 +96,14 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <Section heading="What you may not do">
+      <Section heading="What you may not do" id="acceptable-use">
         <List
           items={[
             "Record, restream, download or redistribute our programming. It is licensed to us, not to you.",
             "Get around geographic limits, age ratings or the premium paywall.",
             "Harass, threaten or abuse anyone in chat, or post content that is illegal, hateful or sexual.",
             "Impersonate someone else, including our staff.",
+            "Make, post or share sexual or intimate images or video of a real person without their consent, whether filmed, edited or generated with AI.",
             "Scrape the service, hammer it with automated requests, or attempt to break into any part of it.",
           ]}
         />

@@ -5,6 +5,8 @@ import {
   RUNGS,
   type RungSpec,
 } from "./rungs";
+import { isRtmpIngestConfigured, rtmpIngestServer } from "./ingest-address";
+export { isRtmpIngestConfigured, rtmpIngestServer };
 
 export { HLS_VARIANT_SUFFIXES, RUNGS, type RungSpec };
 
@@ -81,7 +83,7 @@ export function defaultIngestKind(): IngestKind {
     return explicit;
   }
   if (cloudflare.isConfigured()) return "cloudflare";
-  if (process.env.RTMP_INGEST_URL) return "rtmp";
+  if (isRtmpIngestConfigured()) return "rtmp";
   return "manual";
 }
 
@@ -204,7 +206,7 @@ export async function provisionIngest(
       cfLiveInputUid: null,
       details: {
         kind: "rtmp",
-        server: process.env.RTMP_INGEST_URL ?? "rtmp://localhost:1935/live",
+        server: rtmpIngestServer(),
         streamKey: `${opts.streamId}?key=${opts.ownStreamKey}`,
         hlsUrl: rtmpHlsUrlFor(opts.streamId),
         keyRetrievable: false,
@@ -265,7 +267,7 @@ export async function ingestDetailsFor(streamId: string): Promise<IngestDetails 
   if (row.ingestKind === "rtmp") {
     return {
       kind: "rtmp",
-      server: process.env.RTMP_INGEST_URL ?? "rtmp://localhost:1935/live",
+      server: rtmpIngestServer(),
       // Only a hash is stored, so the secret half cannot be shown again. The
       // stream id half is public, hence the shape without it.
       streamKey: null,

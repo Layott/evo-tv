@@ -35,15 +35,22 @@ export function LegalDoc({
   );
 }
 
+/**
+ * `id` makes the section linkable (`/privacy#google`), for the places outside
+ * the document that point at one paragraph of it. `scroll-mt` keeps the heading
+ * clear of the fixed header when the browser jumps there.
+ */
 export function Section({
   heading,
+  id,
   children,
 }: {
   heading: string;
+  id?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section>
+    <section id={id} className={id ? "scroll-mt-28" : undefined}>
       <h2 className="landing-display text-[1.5rem] text-[var(--brand)]">
         {heading}
       </h2>

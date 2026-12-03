@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Email confirmation link target. The waitlist email points here; this verifies
@@ -11,7 +12,7 @@ import { db, schema } from "@/lib/db";
  *   GET /api/waitlist/verify?token=...  ->  302 ${SITE}/?verify=ok&u=username
  */
 
-const SITE = process.env.WAITLIST_SITE_URL ?? "https://evotv.vercel.app";
+const SITE = (process.env.WAITLIST_SITE_URL ?? SITE_URL).replace(/\/+$/, "");
 
 function back(status: string, username?: string) {
   const u = new URL(SITE);

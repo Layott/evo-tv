@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth, AUTH_BASE_URL } from "@/lib/auth";
 
 /**
  * GET /api/mobile-auth/start?provider=google
@@ -30,8 +30,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const baseURL = process.env.BETTER_AUTH_URL ?? "https://evo-tv.vercel.app";
-  const callbackURL = `${baseURL}/api/mobile-auth/finish`;
+  const callbackURL = `${AUTH_BASE_URL}/api/mobile-auth/finish`;
 
   const result = await auth.api.signInSocial({
     body: { provider, callbackURL },

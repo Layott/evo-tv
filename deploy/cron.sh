@@ -15,6 +15,7 @@
 #   */2  * * * *   /srv/evotv/cron.sh reconcile-live
 #   */15 * * * *   /srv/evotv/cron.sh reminders
 #   */2  * * * *   /srv/evotv/autodeploy.sh
+#   30   1 * * *   /srv/evotv/backup.sh          (its own script: deploy/backup.sh)
 #
 # reconcile-live REPLACES the old viewer-count job, which no longer exists:
 # viewer counts are derived at read time from watch_events now, so nothing
