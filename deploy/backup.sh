@@ -9,7 +9,8 @@
 # after 10 August was lost, and so was every secret in .env. This puts a copy
 # somewhere DigitalOcean cannot take with it: the EVO TV Google account's Drive.
 #
-# What it writes, every night, into "EVO TV backups" in that Drive:
+# What it writes, every night, into the backup folder in that Drive ("EVO TV
+# backups" when it was made; the owner may move or rename it, see FOLDER_ID_FILE):
 #   database/evotv-db-<stamp>.dump.age   pg_dump -Fc of the whole database
 #   env/evotv-env-<stamp>.age            /srv/evotv/.env as it stands
 #
@@ -24,7 +25,8 @@
 # broken night never deletes a good one.
 #
 # Restore (the droplet is gone, you are on any machine with age and Postgres 17):
-#   1. drive.google.com, signed in as the EVO TV account: "EVO TV backups",
+#   1. drive.google.com, signed in as the account that holds the backups, open
+#      the backup folder ("EVO TV backups" unless it was renamed),
 #      download the newest file from database/ and from env/.
 #   2. age -d -i evotv-backup-key.txt -o evotv.dump evotv-db-<stamp>.dump.age
 #      age -d -i evotv-backup-key.txt -o env       evotv-env-<stamp>.age
@@ -41,7 +43,18 @@ umask 077
 ENV_FILE=/srv/evotv/.env
 RECIPIENT_FILE=/srv/evotv/backup-recipient.txt
 RCLONE_CONF_DIR=/root/.config/rclone
-REMOTE="gdrive:EVO TV backups"
+# The Drive folder is pinned by its ID, not its name, so the owner can move it
+# into any folder of theirs, or rename it, and the backups follow. rclone holds
+# only the drive.file permission: it cannot see or write into a folder the owner
+# made, only into one it made itself, so "pick a folder" means "move ours".
+# Without the ID file it falls back to "EVO TV backups" at the top of My Drive,
+# which is where a fresh token puts it (then write that folder's ID here).
+FOLDER_ID_FILE=/srv/evotv/backup-drive-folder.txt
+if [ -s "$FOLDER_ID_FILE" ]; then
+	REMOTE="gdrive,root_folder_id=$(tr -d ' \r\n' < "$FOLDER_ID_FILE"):"
+else
+	REMOTE="gdrive:EVO TV backups/"
+fi
 LOCAL_DIR=/var/backups/evotv
 STATUS_FILE="$LOCAL_DIR/last-success"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
@@ -109,12 +122,12 @@ age -R "$RECIPIENT_FILE" -o "$LOCAL_DIR/$DB_FILE" "$WORK/db.dump"
 age -R "$RECIPIENT_FILE" -o "$LOCAL_DIR/$ENV_COPY" "$ENV_FILE"
 
 # 4. Upload, then prove Drive holds exactly these bytes (Drive keeps an MD5).
-rclone copyto "/data/$DB_FILE" "$REMOTE/database/$DB_FILE"
-rclone copyto "/data/$ENV_COPY" "$REMOTE/env/$ENV_COPY"
+rclone copyto "/data/$DB_FILE" "${REMOTE}database/$DB_FILE"
+rclone copyto "/data/$ENV_COPY" "${REMOTE}env/$ENV_COPY"
 for pair in "database/$DB_FILE" "env/$ENV_COPY"; do
 	name="${pair#*/}"
 	want="$(md5sum "$LOCAL_DIR/$name" | cut -d' ' -f1)"
-	got="$(rclone md5sum "$REMOTE/$pair" | cut -d' ' -f1)"
+	got="$(rclone md5sum "${REMOTE}$pair" | cut -d' ' -f1)"
 	if [ "$want" != "$got" ]; then
 		log "Drive copy of $name does not match (local $want, Drive ${got:-missing})"
 		exit 1
@@ -124,11 +137,11 @@ done
 # 5. Only now, prune. Deleted outright rather than moved to Drive's trash, so
 #    "each backup is deleted after 30 days" (privacy policy) is literally true.
 #    The local copies are a convenience and go after a week.
-rclone delete --drive-use-trash=false --min-age "${KEEP_DAYS}d" "$REMOTE/database"
-rclone delete --drive-use-trash=false --min-age "${KEEP_DAYS}d" "$REMOTE/env"
+rclone delete --drive-use-trash=false --min-age "${KEEP_DAYS}d" "${REMOTE}database"
+rclone delete --drive-use-trash=false --min-age "${KEEP_DAYS}d" "${REMOTE}env"
 find "$LOCAL_DIR" -maxdepth 1 -name '*.age' -mtime +"$LOCAL_KEEP_DAYS" -delete
 
-kept="$(rclone lsf "$REMOTE/database" | grep -c '\.dump\.age$' || true)"
+kept="$(rclone lsf "${REMOTE}database" | grep -c '\.dump\.age$' || true)"
 printf '%s %s toc=%s dump_bytes=%s drive_copies=%s\n' \
 	"$(date -Iseconds)" "$DB_FILE" "$toc" "$dump_bytes" "$kept" > "$STATUS_FILE"
 log "backed up $DB_FILE ($dump_bytes bytes, $toc entries) and $ENV_COPY; $kept database copies in Drive"
