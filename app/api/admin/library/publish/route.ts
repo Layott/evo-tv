@@ -6,6 +6,7 @@ import { db, schema } from "@/lib/db";
 import { auditFromGuard, generateId, requireCapability } from "@/lib/api/admin";
 import { slugForShow, slugForVod } from "@/lib/api/slugs";
 import { refreshShowStatus } from "@/lib/api/show-state";
+import { pillarColumnsFor, pillarFieldsShape } from "@/lib/pillars";
 
 /**
  * One upload, filed where it belongs.
@@ -35,7 +36,7 @@ const urlOrPath = z.string().trim().max(2048);
 const newShowSchema = z.object({
   title: z.string().trim().min(2).max(200),
   synopsis: z.string().max(4000).default(""),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   originType: z
     .enum(["evo_original", "licensed", "syndicated"])
     .default("evo_original"),
@@ -55,7 +56,7 @@ const bodySchema = z.object({
   /** Absent means the show's answer, not "free". */
   isPremium: z.boolean().optional(),
   maturityRating: z.enum(["kids", "pg", "teen", "mature"]).optional(),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   /** When it should appear. Null means now. */
   publishAt: z.string().datetime().nullable().default(null),
 
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
       slug: await slugForVod(input.title),
       description: input.synopsis,
       gameId: null,
-      pillar: input.pillar ?? null,
+      ...pillarColumnsFor(input),
       durationSec: input.runtimeSec,
       // The column is a path, not a URL: the reader composes the origin.
       hlsPath: input.hlsUrl,
@@ -117,7 +118,11 @@ export async function POST(req: NextRequest) {
       action: "vod.create",
       targetType: "vod",
       targetId: vodId,
-      after: { title: input.title, hlsUrl: input.hlsUrl },
+      after: {
+        title: input.title,
+        hlsUrl: input.hlsUrl,
+        pillars: pillarColumnsFor(input).pillars,
+      },
       meta: { standalone: true },
     });
 
@@ -139,7 +144,7 @@ export async function POST(req: NextRequest) {
         synopsis: draft.synopsis,
         heroUrl: draft.heroUrl,
         posterUrl: draft.posterUrl,
-        pillar: draft.pillar ?? null,
+        ...pillarColumnsFor(draft),
         originType: draft.originType,
         status: "airing",
         isPremium: draft.isPremium,

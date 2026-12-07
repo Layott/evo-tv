@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { pillarsOf } from "@/lib/pillars";
 import type { Stream } from "@/lib/types";
 
 /**
@@ -63,6 +64,7 @@ function toStream(r: typeof schema.streams.$inferSelect): Stream {
     tags: r.tags,
     isPremium: r.isPremium,
     pillar: r.pillar as Stream["pillar"],
+    pillars: pillarsOf(r),
     maturityRating: (r.maturityRating ?? "teen") as Stream["maturityRating"],
     contentTags: r.contentTags ?? [],
     scheduledStartAt: r.scheduledStartAt,

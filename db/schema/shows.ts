@@ -34,6 +34,12 @@ export const shows = pgTable(
     pillar: text("pillar", {
       enum: ["esports", "anime", "lifestyle"],
     }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().notNull().default([]),
     originType: text("origin_type", {
       enum: ["evo_original", "licensed", "syndicated"],
     })

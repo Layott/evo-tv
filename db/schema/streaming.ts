@@ -119,6 +119,12 @@ export const streams = pgTable(
     pillar: text("pillar", {
       enum: ["esports", "anime", "lifestyle"],
     }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().notNull().default([]),
     // Content maturity rating (kids<pg<teen<mature). Defaults to teen for legacy rows.
     maturityRating: text("maturity_rating").notNull().default("teen"),
     // Free-form content descriptors (e.g. "violence", "esports", "fps").
@@ -204,6 +210,12 @@ export const vods = pgTable(
     pillar: text("pillar", {
       enum: ["esports", "anime", "lifestyle"],
     }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().notNull().default([]),
     // Content maturity rating (kids<pg<teen<mature). Defaults to teen for legacy rows.
     maturityRating: text("maturity_rating").notNull().default("teen"),
     // Free-form content descriptors.
@@ -262,6 +274,12 @@ export const clips = pgTable(
     pillar: text("pillar", {
       enum: ["esports", "anime", "lifestyle"],
     }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().notNull().default([]),
     // Content maturity rating (kids<pg<teen<mature). Defaults to teen for legacy rows.
     maturityRating: text("maturity_rating").notNull().default("teen"),
     // Free-form content descriptors.

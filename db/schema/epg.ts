@@ -62,6 +62,12 @@ export const epgSlots = pgTable(
     showId: text("show_id"),
     /** Null means unfiled. See the note on `streams.pillar`. */
     pillar: text("pillar", { enum: ["esports", "anime", "lifestyle"] }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().notNull().default([]),
 
     // 16 | 18 in the source grid. Null means unrated rather than "all ages".
     parentalRating: integer("parental_rating"),

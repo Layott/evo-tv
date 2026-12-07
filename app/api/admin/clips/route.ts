@@ -6,6 +6,7 @@ import { requireMinRole } from "@/lib/auth/guards";
 import { generateId, requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { slugForClip } from "@/lib/api/slugs";
+import { pillarColumnsFor, pillarFieldsShape } from "@/lib/pillars";
 
 const listQuerySchema = z.object({
   gameId: z.string().optional(),
@@ -89,7 +90,7 @@ const createSchema = z.object({
   /** Whose clip it is. Shown on the card, so it is required rather than defaulted. */
   creatorHandle: z.string().trim().min(1).max(100),
   creatorAvatarUrl: z.string().trim().max(2048).default(""),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   maturityRating: z.enum(["kids", "pg", "teen", "mature"]).default("teen"),
   contentTags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
   /** What it was cut from. All optional, and at most one source is meaningful. */
@@ -180,7 +181,7 @@ export async function POST(req: NextRequest) {
     likeCount: 0,
     createdAt: nowIso,
     gameId: input.gameId,
-    pillar: input.pillar,
+    ...pillarColumnsFor(input),
     maturityRating: input.maturityRating,
     contentTags: input.contentTags,
   });
