@@ -414,3 +414,112 @@ export function legacyFields(s: ChannelBreaks) {
     upNextSec: un.holdSec,
   };
 }
+
+/* ── Old clients saving ───────────────────────────────────────────────────── */
+
+/** The version 1 body the shipped app's admin screen still sends. */
+export interface ChannelBreaksV1Body {
+  enabled: boolean;
+  adIntervalMin: number;
+  adMaxSec: number;
+  overlayIntervalMin: number;
+  overlayDurationSec: number;
+  fillerOnDrop: boolean;
+  lowerThirdStyles?: OverlayStyle[];
+  lowerThirdStyle?: OverlayStyle;
+  lowerThirdUrl?: string;
+  upNextStyles?: UpNextStyle[];
+  upNextStyle?: UpNextStyle;
+  upNextUrl?: string;
+  upNextLeadMin?: number;
+  upNextSec?: number;
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+/**
+ * Apply a version 1 save to the settings already stored, changing only what the
+ * old screen actually changed.
+ *
+ * The old screen loads the version 1 view (`legacyFields`), lets the operator
+ * edit some of it and sends the whole thing back. Most of that body is just the
+ * view it was handed. A field equal to what `legacyFields(stored)` would have
+ * shown is therefore "not touched" and leaves the stored value alone, so a
+ * version 1 save can never reset what version 1 cannot express: how many times
+ * a card goes up, the order and repeats of the design list, the lower third's
+ * "times per programme" mode.
+ *
+ * A field that differs is the operator's edit and is mapped onto version 2:
+ * - minutes between lower thirds: 0 switches it off, anything else switches it
+ *   on and sets the clock interval (version 1 only knew the clock);
+ * - an empty design list switches that card off and keeps the stored list;
+ * - a different non-empty list replaces the designs and, for the full-screen
+ *   card, lead minutes above 0 switches it on.
+ * A field the body leaves out is not touched at all.
+ */
+export function mergeV1IntoV2(stored: ChannelBreaks, body: ChannelBreaksV1Body): ChannelBreaks {
+  const shown = legacyFields(stored);
+  const next: ChannelBreaks = structuredClone(stored);
+  const lt = next.lowerThird;
+  const un = next.upNext;
+
+  next.enabled = body.enabled;
+  next.adIntervalMin = clampInt(body.adIntervalMin, LIMITS.adIntervalMin.min, LIMITS.adIntervalMin.max, stored.adIntervalMin);
+  next.adMaxSec = clampInt(body.adMaxSec, LIMITS.adMaxSec.min, LIMITS.adMaxSec.max, stored.adMaxSec);
+  next.fillerOnDrop = body.fillerOnDrop;
+
+  /* Lower third */
+  if (body.overlayIntervalMin !== shown.overlayIntervalMin) {
+    if (body.overlayIntervalMin <= 0) {
+      lt.enabled = false;
+    } else {
+      lt.enabled = true;
+      lt.mode = "everyMinutes";
+      lt.everyMin = clampInt(body.overlayIntervalMin, LIMITS.lowerThirdEveryMin.min, LIMITS.lowerThirdEveryMin.max, lt.everyMin);
+    }
+  }
+  if (body.overlayDurationSec !== shown.overlayDurationSec) {
+    lt.durationSec = clampInt(body.overlayDurationSec, LIMITS.lowerThirdDurationSec.min, LIMITS.lowerThirdDurationSec.max, lt.durationSec);
+  }
+  const ltList = body.lowerThirdStyles ?? (body.lowerThirdStyle !== undefined && body.lowerThirdStyle !== shown.lowerThirdStyle ? [body.lowerThirdStyle] : undefined);
+  if (ltList && !sameList(ltList, shown.lowerThirdStyles)) {
+    if (ltList.length === 0) {
+      lt.enabled = false;
+    } else {
+      lt.designs = [...ltList];
+      if (body.overlayIntervalMin > 0) lt.enabled = true;
+    }
+  }
+  if (body.lowerThirdUrl !== undefined && body.lowerThirdUrl !== shown.lowerThirdUrl) {
+    lt.url = urlOrBlank(body.lowerThirdUrl);
+  }
+
+  /* Full-screen card */
+  if (body.upNextLeadMin !== undefined && body.upNextLeadMin !== shown.upNextLeadMin) {
+    if (body.upNextLeadMin <= 0) {
+      un.enabled = false;
+    } else {
+      un.enabled = true;
+      un.leadMin = clampInt(body.upNextLeadMin, LIMITS.upNextLeadMin.min, LIMITS.upNextLeadMin.max, un.leadMin);
+    }
+  }
+  if (body.upNextSec !== undefined && body.upNextSec !== shown.upNextSec) {
+    un.holdSec = clampInt(body.upNextSec, LIMITS.upNextHoldSec.min, LIMITS.upNextHoldSec.max, un.holdSec);
+  }
+  const unList = body.upNextStyles ?? (body.upNextStyle !== undefined && body.upNextStyle !== shown.upNextStyle ? [body.upNextStyle] : undefined);
+  if (unList && !sameList(unList, shown.upNextStyles)) {
+    if (unList.length === 0) {
+      un.enabled = false;
+    } else {
+      un.designs = [...unList];
+      if ((body.upNextLeadMin ?? shown.upNextLeadMin) > 0) un.enabled = true;
+    }
+  }
+  if (body.upNextUrl !== undefined && body.upNextUrl !== shown.upNextUrl) {
+    un.url = urlOrBlank(body.upNextUrl);
+  }
+
+  return next;
+}

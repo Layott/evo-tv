@@ -7,6 +7,7 @@ import {
   readChannelBreaks,
   normalizeChannelBreaks,
 } from "@/lib/channel-breaks";
+import { mergeV1IntoV2, type ChannelBreaksV1Body } from "@/lib/channel-breaks-shape";
 import {
   channelBreaksV1Schema,
   channelBreaksV2Schema,
@@ -15,7 +16,7 @@ import { writeAudit } from "@/lib/api/audit";
 
 /**
  * GET  /api/admin/channel-breaks - support_admin+. The channel's rhythm.
- * PUT  /api/admin/channel-breaks - support_admin+. Replaces it.
+ * PUT  /api/admin/channel-breaks - support_admin+. Version 2 replaces it; version 1 is merged into it.
  *
  * These are the channel-wide settings. A stream's own on-air cards are under
  * `/api/admin/channel-breaks/streams/[id]`. Viewers read the settings in force
@@ -49,15 +50,21 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
 
-  const payload = normalizeChannelBreaks(parsed.data) as unknown as Record<
+  // What it was, so the log can say what moved, and so a version 1 save can be
+  // merged into it. Read before the write, because afterwards there is nothing
+  // left to compare against: this row is a single settings blob.
+  const stored = await readChannelBreaks();
+  const before = stored as unknown as Record<string, unknown>;
+
+  // A version 2 body is the whole truth. A version 1 body (the shipped app)
+  // only carries what version 1 can say, so it is merged INTO the stored
+  // settings and never resets counts, order or switches it cannot express.
+  const payload = (isV2
+    ? normalizeChannelBreaks(parsed.data)
+    : mergeV1IntoV2(stored, parsed.data as ChannelBreaksV1Body)) as unknown as Record<
     string,
     unknown
   >;
-
-  // What it was, so the log can say what moved. Read before the write, because
-  // afterwards there is nothing left to compare against: this row is a single
-  // settings blob and the update overwrites it whole.
-  const before = (await readChannelBreaks()) as unknown as Record<string, unknown>;
 
   await db
     .insert(schema.featureFlags)

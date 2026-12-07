@@ -6,6 +6,8 @@ import {
   OVERLAY_STYLES,
   legacyFields,
   lowerThirdOffsets,
+  mergeV1IntoV2,
+  type ChannelBreaksV1Body,
   normalizeChannelBreaks,
   normalizeOnAirOverride,
   pickDesign,
@@ -256,5 +258,96 @@ describe("admin body schemas", () => {
       overlayDurationSec: 8, fillerOnDrop: true,
     };
     expect(channelBreaksV1Schema.safeParse(v1).success).toBe(true);
+  });
+});
+
+describe("mergeV1IntoV2: the shipped app saving over version 2 settings", () => {
+  const stored = normalizeChannelBreaks({
+    version: 2,
+    enabled: true,
+    adIntervalMin: 20,
+    adMaxSec: 30,
+    fillerOnDrop: true,
+    lowerThird: {
+      enabled: true,
+      designs: ["slab", "bar", "slab", "stack"],
+      mode: "perProgramme",
+      times: 3,
+      everyMin: 15,
+      durationSec: 9,
+      url: "https://x/l.png",
+    },
+    upNext: {
+      enabled: true,
+      designs: ["split", "centre", "split"],
+      times: 3,
+      leadMin: 4,
+      holdSec: 12,
+      url: "https://x/u.png",
+    },
+  });
+
+  /** What the old screen loads and sends back untouched. */
+  const roundTrip = (): ChannelBreaksV1Body => {
+    const f = legacyFields(stored);
+    return {
+      enabled: stored.enabled,
+      adIntervalMin: stored.adIntervalMin,
+      adMaxSec: stored.adMaxSec,
+      fillerOnDrop: stored.fillerOnDrop,
+      ...f,
+    };
+  };
+
+  it("an untouched round trip changes nothing", () => {
+    expect(mergeV1IntoV2(stored, roundTrip())).toEqual(stored);
+  });
+
+  it("changing only adIntervalMin leaves times, order and switches alone", () => {
+    const out = mergeV1IntoV2(stored, { ...roundTrip(), adIntervalMin: 45 });
+    expect(out).toEqual({ ...stored, adIntervalMin: 45 });
+    expect(out.lowerThird.times).toBe(3);
+    expect(out.lowerThird.mode).toBe("perProgramme");
+    expect(out.lowerThird.designs).toEqual(["slab", "bar", "slab", "stack"]);
+    expect(out.upNext.times).toBe(3);
+    expect(out.upNext.designs).toEqual(["split", "centre", "split"]);
+  });
+
+  it("a body that omits the optional fields touches no card setting", () => {
+    const out = mergeV1IntoV2(stored, {
+      enabled: false,
+      adIntervalMin: 20,
+      adMaxSec: 30,
+      overlayIntervalMin: 0,
+      overlayDurationSec: 9,
+      fillerOnDrop: true,
+    });
+    expect(out.enabled).toBe(false);
+    expect(out.lowerThird).toEqual(stored.lowerThird);
+    expect(out.upNext).toEqual(stored.upNext);
+  });
+
+  it("an edited field maps onto version 2 and only that card changes", () => {
+    const out = mergeV1IntoV2(stored, { ...roundTrip(), upNextLeadMin: 0, overlayDurationSec: 15 });
+    expect(out.upNext.enabled).toBe(false);
+    expect(out.upNext.times).toBe(3);
+    expect(out.upNext.designs).toEqual(stored.upNext.designs);
+    expect(out.lowerThird.durationSec).toBe(15);
+    expect(out.lowerThird.times).toBe(3);
+  });
+
+  it("an old clock interval switches the lower third on as a clock", () => {
+    const off = { ...stored, lowerThird: { ...stored.lowerThird, enabled: false } };
+    const f = legacyFields(off);
+    const out = mergeV1IntoV2(off, {
+      enabled: true,
+      adIntervalMin: 20,
+      adMaxSec: 30,
+      fillerOnDrop: true,
+      ...f,
+      overlayIntervalMin: 8,
+    });
+    expect(out.lowerThird).toMatchObject({ enabled: true, mode: "everyMinutes", everyMin: 8 });
+    expect(out.lowerThird.designs).toEqual(stored.lowerThird.designs);
   });
 });

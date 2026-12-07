@@ -13,6 +13,7 @@ import {
   OVERLAY_STYLES,
   UP_NEXT_STYLES,
   UP_NEXT_FINAL_SEC,
+  lowerThirdOffsets,
   upNextOffsets,
   type LowerThirdMode,
   type LowerThirdSettings,
@@ -285,7 +286,12 @@ function CardHeader({
         <Label htmlFor={id} className="text-sm">
           {enabled ? "On" : "Off"}
         </Label>
-        <Switch id={id} checked={enabled} onCheckedChange={onToggle} />
+        <Switch
+          id={id}
+          checked={enabled}
+          onCheckedChange={onToggle}
+          aria-label={`${title} on or off`}
+        />
       </div>
     </div>
   );
@@ -373,12 +379,15 @@ function LowerThirdPanel({
           </div>
           {value.mode === "perProgramme" ? (
             <p className="text-xs text-muted-foreground">
-              For a 60 minute programme with {value.times} {value.times === 1 ? "time" : "times"}, it goes
-              up at{" "}
-              {Array.from({ length: value.times }, (_, i) =>
-                Math.round((60 * (i + 1)) / (value.times + 1)),
-              ).join(", ")}{" "}
-              minutes in. Programmes too short to fit them all get fewer.
+              {(() => {
+                const at = lowerThirdOffsets(value.times, 3600, value.durationSec);
+                return at.length === 0
+                  ? "A 60 minute programme would get none with these settings."
+                  : `For a 60 minute programme it goes up ${at.length === 1 ? "once" : `${at.length} times`}, at ${at
+                      .map((s) => Math.round(s / 60))
+                      .join(", ")} minutes in.`;
+              })()}{" "}
+              Programmes too short to fit them all get fewer, and a programme with no length in the schedule gets none.
             </p>
           ) : null}
         </div>

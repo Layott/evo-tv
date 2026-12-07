@@ -187,6 +187,8 @@ const FIELD_LABELS: Record<string, string> = {
   holdSec: "How long it holds",
   leadMin: "First one, minutes before",
   mode: "How often",
+  url: "Artwork address",
+  version: "Settings format",
   enabled: "Switched on",
 
   // Broadcast state.
