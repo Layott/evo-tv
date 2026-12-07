@@ -162,6 +162,60 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Restream relay (owner, 7 December 2026). Forwards a live stream to the
+  # destinations an admin switched on (Twitch, YouTube, Kick, TikTok, custom).
+  # `-c copy`, no transcode, so it costs upload bandwidth and almost no CPU:
+  # each destination is one more copy of the source bitrate leaving the droplet.
+  # Its own profile, NOT `rtmp`: `docker compose --profile rtmp up` (deploy.sh,
+  # the runbooks) must keep starting only what it started before.
+  #   docker compose --profile restream up -d restream-relay
+  # Interpolation of ${RESTREAM_SECRET:-} is empty when unset, so compose never
+  # fails for a server that does not use this; the relay itself refuses to start
+  # without it.
+  # It asks the app for the plan every few seconds, so switching a destination
+  # off in the dashboard stops it within one poll.
+  restream-relay:
+    build: ./api/deploy/restream
+    image: evotv-restream:latest
+    profiles: ["restream"]
+    restart: always
+    depends_on:
+      - nginx-rtmp
+    command: ["node", "relay.mjs"]
+    environment:
+      API_URL: http://api-1:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      RTMP_HOST: nginx-rtmp
+      STAT_URL: http://nginx-rtmp:8080/stat
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Server-side quality ladder. NOT started by default and NOT meant for the
+  # 2 vCPU droplet: one 1080p input to four rungs with x264 is a whole CPU
+  # optimized server (docs/DECISION-restream-and-ladder.md). Run it on a
+  # separate server (docs/RUNBOOK-transcode-server.md), where RTMP_HOST is the
+  # public name of the droplet and API_URL is https://api.evotv.co. It is here
+  # so the same file proves it locally and on a single bigger box.
+  transcoder:
+    build: ./api/deploy/restream
+    image: evotv-restream:latest
+    profiles: ["transcode"]
+    restart: always
+    command: ["node", "transcoder.mjs"]
+    environment:
+      API_URL: http://api-1:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      RTMP_HOST: nginx-rtmp
+      PRESET: ${LADDER_PRESET:-veryfast}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   caddy_data:
   caddy_config:

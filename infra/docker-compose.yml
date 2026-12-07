@@ -10,6 +10,39 @@ services:
       - ./nginx-rtmp/nginx.conf:/etc/nginx/nginx.conf:ro
       - ../uploads/hls:/var/hls
 
+  # Local rehearsal of restream and the server ladder. Same image and scripts as
+  # production (deploy/restream), pointed at the app on the host.
+  #   docker compose -f infra/docker-compose.yml --profile restream up -d --build
+  #   docker compose -f infra/docker-compose.yml --profile transcode up -d --build
+  # RESTREAM_SECRET must match the app's.
+  restream-relay:
+    build: ../deploy/restream
+    image: evotv-restream:latest
+    profiles: ["restream"]
+    command: ["node", "relay.mjs"]
+    depends_on: [nginx-rtmp]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      API_URL: http://host.docker.internal:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      RTMP_HOST: nginx-rtmp
+      STAT_URL: http://nginx-rtmp:8080/stat
+      POLL_MS: "2000"
+
+  transcoder:
+    build: ../deploy/restream
+    image: evotv-restream:latest
+    profiles: ["transcode"]
+    command: ["node", "transcoder.mjs"]
+    depends_on: [nginx-rtmp]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      API_URL: http://host.docker.internal:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      RTMP_HOST: nginx-rtmp
+      PRESET: ${LADDER_PRESET:-veryfast}
+      POLL_MS: "2000"
+
   mailhog:
     image: mailhog/mailhog
     container_name: evotv_mailhog

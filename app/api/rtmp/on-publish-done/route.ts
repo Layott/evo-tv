@@ -5,6 +5,7 @@ import { hashStreamKey } from "@/lib/video/stream-key";
 import { emit } from "@/lib/sse/bus";
 import "@/workers/transcode"; // auto-registers transcode worker
 import { HLS_VARIANT_SUFFIXES } from "@/lib/video/ingest";
+import { isLadderPublishKey } from "@/lib/restream/agent-auth";
 
 /**
  * nginx-rtmp fires this when publisher disconnects.
@@ -43,6 +44,10 @@ export async function POST(req: NextRequest) {
   const queryKey = params.get("key");
   const streamKey = queryKey || publishName;
   if (!streamKey) return new NextResponse("Missing stream key", { status: 400 });
+
+  // A rung the transcoder made ends with its input, which is what controls the
+  // live flag. Acknowledge it and touch nothing.
+  if (isLadderPublishKey(queryKey)) return new NextResponse("OK", { status: 200 });
 
   // A rung that does not control the live flag is acknowledged and ignored.
   const isLadder = HLS_VARIANT_SUFFIXES.some((s) => publishName.endsWith(s));
