@@ -152,9 +152,63 @@ export async function adminUpdateStream(
     hlsPath?: string;
     /** Seconds a broadcast survives losing its feed. 0 ends it immediately. */
     reconnectWindowSec?: number;
+    /** Server makes the quality rungs from one input. */
+    serverLadderEnabled?: boolean;
+    /** Rung suffixes to make: _low, _mid, _hi, _fhd. */
+    serverLadderRungs?: string[];
   },
 ): Promise<{ stream: Stream }> {
   return apiSend("PATCH", `/api/admin/streams/${encodeURIComponent(id)}`, patch);
+}
+
+/* ── Restream destinations ──────────────────────────────────────────────── */
+
+export interface RestreamDestination {
+  id: string;
+  streamId: string;
+  platform: "twitch" | "youtube" | "kick" | "tiktok" | "custom";
+  label: string;
+  ingestUrl: string;
+  /** Last four characters of the saved key. The key itself is write-only. */
+  keyHint: string;
+  enabled: boolean;
+  lastStatus: "idle" | "starting" | "running" | "retrying" | "stopped" | "error";
+  lastError: string | null;
+  lastStartedAt: string | null;
+  lastStatusAt: string | null;
+}
+
+export interface RestreamState {
+  streamId: string;
+  ingestKind: "manual" | "cloudflare" | "rtmp";
+  isLive: boolean;
+  capabilities: { keysStorable: boolean; agentConfigured: boolean; relayRunning: boolean; transcoderRunning: boolean };
+  ladder: { enabled: boolean; rungs: string[]; inputServer: string };
+  destinations: RestreamDestination[];
+  presets: Array<{ platform: RestreamDestination["platform"]; label: string; ingestUrl: string; hint: string }>;
+}
+
+export async function adminGetRestream(streamId: string): Promise<RestreamState | null> {
+  return apiGet<RestreamState>(`/api/admin/streams/${encodeURIComponent(streamId)}/restream`);
+}
+
+export async function adminAddDestination(
+  streamId: string,
+  input: { platform: RestreamDestination["platform"]; label?: string; ingestUrl?: string; streamKey: string; enabled?: boolean },
+): Promise<{ destination: RestreamDestination }> {
+  return apiSend("POST", `/api/admin/streams/${encodeURIComponent(streamId)}/restream`, input);
+}
+
+export async function adminUpdateDestination(
+  streamId: string,
+  destId: string,
+  patch: { label?: string; ingestUrl?: string; enabled?: boolean; streamKey?: string },
+): Promise<{ destination: RestreamDestination }> {
+  return apiSend("PATCH", `/api/admin/streams/${encodeURIComponent(streamId)}/restream/${encodeURIComponent(destId)}`, patch);
+}
+
+export async function adminDeleteDestination(streamId: string, destId: string): Promise<void> {
+  await apiSend("DELETE", `/api/admin/streams/${encodeURIComponent(streamId)}/restream/${encodeURIComponent(destId)}`);
 }
 
 export async function adminDeleteStream(id: string): Promise<void> {

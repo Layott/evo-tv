@@ -67,6 +67,15 @@ export const streams = pgTable(
      * to use the channel settings. Shape and rules: `lib/channel-breaks-shape.ts`.
      */
     onAirSettings: jsonb("on_air_settings").$type<Record<string, unknown> | null>(),
+    /**
+     * Server-side quality ladder (owner, 7 December 2026). When on, the office
+     * publishes ONE input to the `ingest` application and the transcoder makes
+     * the rungs listed in `serverLadderRungs` (suffixes from lib/video/rungs.ts)
+     * and publishes them to `live`. Off means the office sends the rungs itself,
+     * which is what the platform did before.
+     */
+    serverLadderEnabled: boolean("server_ladder_enabled").notNull().default(false),
+    serverLadderRungs: text("server_ladder_rungs").array().notNull().default(["_low", "_mid", "_hi", "_fhd"]),
     isLive: boolean("is_live").notNull().default(false),
     startedAt: text("started_at"),
     endedAt: text("ended_at"),
@@ -144,6 +153,51 @@ export const streams = pgTable(
     index("streams_scheduled_idx").on(t.scheduledStartAt),
   ],
 );
+
+/**
+ * Where a stream is also sent: Twitch, YouTube, Kick, TikTok or any RTMP server.
+ * One owner for restream state; the relay reads it through the plan endpoint.
+ *
+ * The key is AES-256-GCM encrypted (lib/crypto/secret-box.ts). `keyLast4` is the
+ * only part ever shown after saving, so the screen can say which key is in
+ * place without the key leaving the server.
+ */
+export const streamDestinations = pgTable(
+  "stream_destinations",
+  {
+    id: text("id").primaryKey(),
+    streamId: text("stream_id")
+      .notNull()
+      .references(() => streams.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["twitch", "youtube", "kick", "tiktok", "custom"] }).notNull(),
+    label: text("label").notNull().default(""),
+    ingestUrl: text("ingest_url").notNull(),
+    streamKeyEnc: text("stream_key_enc").notNull(),
+    keyLast4: text("key_last4").notNull().default(""),
+    enabled: boolean("enabled").notNull().default(true),
+    lastStatus: text("last_status", {
+      enum: ["idle", "starting", "running", "retrying", "stopped", "error"],
+    })
+      .notNull()
+      .default("idle"),
+    lastError: text("last_error"),
+    lastStartedAt: text("last_started_at"),
+    lastStatusAt: text("last_status_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [index("stream_destinations_stream_idx").on(t.streamId)],
+);
+
+/**
+ * When the relay and the transcoder last asked for their plan. Written by the
+ * plan endpoint, read by the admin screen, so "Server makes the sizes" can be
+ * refused with a clear message while no transcoder is running.
+ */
+export const restreamAgents = pgTable("restream_agents", {
+  name: text("name", { enum: ["relay", "ladder"] }).primaryKey(),
+  lastSeenAt: text("last_seen_at").notNull(),
+});
 
 /**
  * Office playout media library. The office "media agent"

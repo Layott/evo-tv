@@ -6,6 +6,7 @@ import { emit } from "@/lib/sse/bus";
 import "@/workers/transcode";
 import { baseStreamName, rtmpHlsUrlFor } from "@/lib/video/ingest";
 import { slugForStream } from "@/lib/api/slugs";
+import { isLadderPublishKey } from "@/lib/restream/agent-auth";
 
 /**
  * Concurrent-stream cap per publisher. Hardcoded MVP tiers - replace with
@@ -79,6 +80,29 @@ export async function POST(req: NextRequest) {
   const streamKey = queryKey || publishName;
   if (!streamKey) return new NextResponse("Missing stream key", { status: 400 });
   const keyIsInName = !queryKey;
+
+  /*
+   * The transcoder publishing a rung back into `live`.
+   *
+   * It does not know the broadcast key and must not: it presents the shared
+   * LADDER_PUBLISH_KEY instead. That is accepted only for a stream that is
+   * already on air (the office input came in first) with the server ladder
+   * switched on, and it creates nothing: no row, no event. Anything else is
+   * refused, so the key cannot be used to publish onto an arbitrary name.
+   */
+  if (isLadderPublishKey(queryKey)) {
+    const owner = (
+      await db
+        .select({ live: schema.streams.isLive, ladder: schema.streams.serverLadderEnabled })
+        .from(schema.streams)
+        .where(eq(schema.streams.id, baseName))
+        .limit(1)
+    )[0];
+    if (owner?.live && owner.ladder && baseName !== publishName) {
+      return new NextResponse("OK", { status: 200 });
+    }
+    return new NextResponse("Ladder publish refused", { status: 403 });
+  }
 
   const keyHash = hashStreamKey(streamKey);
   const nowIso = new Date().toISOString();

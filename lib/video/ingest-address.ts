@@ -11,6 +11,14 @@ export function rtmpIngestServer(): string {
   return process.env.RTMP_INGEST_URL?.trim() || "rtmp://localhost:1935/live";
 }
 
+/**
+ * Where the office publishes the ONE input when the server makes the ladder:
+ * the same host with the `ingest` application in place of `live`.
+ */
+export function rtmpLadderInputServer(server: string = rtmpIngestServer()): string {
+  return server.replace(/\/live\/?$/, "/ingest");
+}
+
 /** True when `RTMP_INGEST_URL` is set. */
 export function isRtmpIngestConfigured(): boolean {
   return Boolean(process.env.RTMP_INGEST_URL?.trim());
