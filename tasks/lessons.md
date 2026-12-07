@@ -157,3 +157,7 @@ memory for a decision about it.
 ## 7 December 2026: close agents when done
 
 Owner: "also please learn to close your agents when you are done with them". Ten finished Sonnet builders and reviewers were left idle. Rule: TaskStop a builder once its reviewer has started, and a reviewer once its report is acted on. Never leave a finished agent running.
+
+## 7 December 2026: never point the owner at a screen I have not checked
+
+I told the owner to restore the deleted main channel "from the deleted streams". The restore button only existed inside the detail sheet of a row reached through a status dropdown option, so for the owner there was no way to restore. Before naming any button or page to the owner, grep for it and say exactly where it is; if it is hidden, say so and treat that as a bug.
