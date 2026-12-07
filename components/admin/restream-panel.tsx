@@ -96,6 +96,7 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
   if (q.isLoading) return <div className="rounded-lg bg-card/40 p-4 text-xs text-muted-foreground">Loading restream settings</div>;
   if (!data) return <div className="rounded-lg bg-card/40 p-4 text-xs text-red-400">Could not load restream settings.</div>;
   const rtmp = data.ingestKind === "rtmp";
+  const cap = data.capabilities;
 
   return (
     <div className="space-y-4">
@@ -108,6 +109,20 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
         {!rtmp ? (
           <p className="mt-3 rounded-md bg-background/60 p-3 text-xs text-muted-foreground">
             Restreaming needs the self-hosted RTMP ingest. This stream ingests through {data.ingestKind === "cloudflare" ? "Cloudflare Stream" : "a manual playback URL"}, so there is nothing for the server to forward.
+          </p>
+        ) : null}
+
+        {!cap.keysStorable ? (
+          <p className="mt-3 rounded-md bg-red-500/10 p-3 text-xs text-red-300">
+            Restreaming is switched off on this server: it has no key to store stream keys safely (SECRET_BOX_KEY). Nothing can be added until the person who runs the server sets it.
+          </p>
+        ) : !cap.agentConfigured ? (
+          <p className="mt-3 rounded-md bg-amber-500/10 p-3 text-xs text-amber-300">
+            The restream relay is not set up on this server (RESTREAM_SECRET is missing), so destinations you add will not send until it is.
+          </p>
+        ) : !cap.relayRunning ? (
+          <p className="mt-3 rounded-md bg-background/60 p-3 text-xs text-muted-foreground">
+            The restream relay is not running right now. Destinations are saved and will start sending when it is.
           </p>
         ) : null}
 
@@ -146,11 +161,16 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
           </div>
           <Switch
             checked={data.ladder.enabled}
-            disabled={ladderMut.isPending}
+            disabled={ladderMut.isPending || (!data.ladder.enabled && !cap.transcoderRunning)}
             onCheckedChange={(v) => ladderMut.mutate({ serverLadderEnabled: v })}
             aria-label="Server makes the quality ladder"
           />
         </div>
+        {!data.ladder.enabled && !cap.transcoderRunning ? (
+          <p className="mt-3 rounded-md bg-background/60 p-3 text-xs text-muted-foreground">
+            The transcode server is not running or cannot reach this site, so this cannot be switched on yet. The encoder keeps sending the sizes as it does now.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {RUNGS.map((r) => {
             const on = data.ladder.rungs.includes(r.suffix);

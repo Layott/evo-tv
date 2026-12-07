@@ -52,10 +52,10 @@ RESTREAM_SECRET=<openssl rand -hex 32>
 LADDER_PUBLISH_KEY=<openssl rand -hex 32>
 ```
 
-Redeploy so the app has them. In `deploy/nginx-rtmp.conf` the `ingest` and `live`
-applications already allow RTMP play from the private ranges (10.0.0.0/8 covers
+Redeploy so the app has them. In `deploy/nginx-rtmp.conf` the `ingest` application
+already allows RTMP play from the private ranges (10.0.0.0/8 covers
 DigitalOcean VPC addresses). If the transcoder is NOT in the VPC, add
-`allow play <its public IP>;` to both applications, redeploy (the deploy script
+`allow play <its public IP>;` to the `ingest` application, redeploy (the deploy script
 restarts nginx-rtmp when the file changes) and open 1935 to that address only.
 
 On the transcode server, run:
@@ -101,9 +101,12 @@ on it.
 
 ## 7. Known limits
 
-- `worker_processes` is 1 in `deploy/nginx-rtmp.conf`. nginx-rtmp keeps a live
-  stream in the worker that accepted it, so with several workers an RTMP play from
-  another worker hangs. Do not set it back to `auto`.
+- Before you switch the relay or the ladder on, set `worker_processes 1;` in
+  `deploy/nginx-rtmp.conf` (it ships as `auto`, the old behaviour, so nothing
+  changes for existing streams). nginx-rtmp keeps a live stream in the worker that
+  accepted it, so with several workers an RTMP play from another worker hangs and
+  `/stat` shows the stream only some of the time. The relay and the transcoder both
+  play over RTMP. HLS viewers are not affected either way.
 - Server-made rungs need a stream whose publish name is its stream id (every
   stream made in the admin). A partner channel key that names streams freely is
   not supported by the ladder.

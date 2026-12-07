@@ -24,3 +24,10 @@ CREATE TABLE IF NOT EXISTS "stream_destinations" (
   "updated_at" text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "stream_destinations_stream_idx" ON "stream_destinations" ("stream_id");
+
+-- Last poll of the relay and the transcoder, so the dashboard can say whether
+-- the transcode service is running before it lets an admin switch a stream to it.
+CREATE TABLE IF NOT EXISTS "restream_agents" (
+  "name" text PRIMARY KEY NOT NULL,
+  "last_seen_at" text NOT NULL
+);

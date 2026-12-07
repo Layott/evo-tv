@@ -44,15 +44,17 @@ Segment bitrate over 2 s HLS segments, audio and TS overhead included, with
 maxrate 1.1x and a one second buffer (peak per rung against what nginx advertises
 in `hls_variant BANDWIDTH`):
 
-| Rung | Average kbps | Peak kbps | Was advertised | Now advertised |
+| Rung | Average kbps | Peak kbps | Advertised today (unchanged) | Would need if the server ladder is used |
 |---|---|---|---|---|
 | 360p | 946 | 1,024 | 1,000,000 | 1,100,000 |
 | 480p | 1,569 | 1,691 | 1,800,000 | 1,800,000 |
 | 720p | 2,858 | 3,261 | 3,200,000 | 3,400,000 |
 | 1080p | 5,045 | 5,519 | 5,600,000 | 5,600,000 |
 
-Two rungs peaked above their claim, so those two claims were raised (comment in
-`deploy/nginx-rtmp.conf`). With the first settings (a two second buffer) peaks
+Two rungs peaked above their claim. Those claims are NOT changed by this work, because
+the master playlist of every existing stream must stay as it is; raise them when
+the server ladder goes live, after re-measuring on real footage. These numbers are
+from a dev machine on synthetic high detail video, not the droplet. With the first settings (a two second buffer) peaks
 were 1,407 / 2,389 / 4,039 / 7,566 kbps, which is why the buffer is one second.
 Raising an advertised number only makes a player more careful; it cannot make a
 phone stall.
@@ -178,8 +180,10 @@ Nothing below has been done, and none of it can be done from the repository:
    `LADDER_PUBLISH_KEY`, `SECRET_BOX_KEY` (commands in `deploy/env.production.example`).
    `SECRET_BOX_KEY` encrypts every saved platform key; lose it and the keys are
    pasted again.
-2. Start the relay: `docker compose --profile rtmp up -d restream-relay` after the
-   deploy brings the new compose file.
+2. Change `worker_processes auto;` to `worker_processes 1;` in `deploy/nginx-rtmp.conf`
+   (a PR; nginx-rtmp must keep a stream in the one worker that relay and transcoder
+   play from), then start the relay: `docker compose --profile restream up -d restream-relay`.
+   It is a separate profile, so `--profile rtmp` alone never starts it.
 3. Paste the stream key and server URL for each platform into the stream's
    Restream section. TikTok per session.
 4. Decide on option B. If yes: approve the server size and price (84 or 168 USD a

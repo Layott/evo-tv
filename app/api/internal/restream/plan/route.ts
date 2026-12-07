@@ -4,7 +4,9 @@ import { db, schema } from "@/lib/db";
 import { isAgentRequest } from "@/lib/restream/agent-auth";
 import { destinationsToRelay, ladderToRun, type PlanDestination, type PlanStream } from "@/lib/restream/plan";
 import { buildPushUrl } from "@/lib/restream/platforms";
-import { plainKey } from "@/lib/restream/store";
+import { markAgentSeen, plainKey } from "@/lib/restream/store";
+import { resolvesInternal } from "@/lib/restream/resolve";
+import { SecretBoxKeyError } from "@/lib/crypto/secret-box";
 import { log } from "@/lib/log";
 
 /**
@@ -30,6 +32,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "scope must be relay or ladder" }, { status: 400 });
   }
 
+  await markAgentSeen(scope === "ladder" ? "ladder" : "relay");
+
   const streams: PlanStream[] = await db
     .select({
       id: schema.streams.id,
@@ -51,14 +55,24 @@ export async function GET(req: NextRequest) {
   const wanted = destinationsToRelay(streams, rows as unknown as (PlanDestination & (typeof rows)[number])[]);
   const out: Array<{ id: string; streamId: string; label: string; platform: string; pushUrl: string }> = [];
   for (const d of wanted) {
+    // The address is checked again here, against today's DNS answer, so a name
+    // that was public when saved and now points inside is never handed out.
+    if (await resolvesInternal(new URL(d.ingestUrl).hostname, process.env.RESTREAM_ALLOW_INTERNAL === "1")) {
+      await db
+        .update(schema.streamDestinations)
+        .set({ lastStatus: "error", lastError: "Ingest address points to a private network and was refused.", lastStatusAt: new Date().toISOString() })
+        .where(eq(schema.streamDestinations.id, d.id));
+      continue;
+    }
     try {
       out.push({ id: d.id, streamId: d.streamId, label: d.label, platform: d.platform, pushUrl: buildPushUrl(d.ingestUrl, plainKey(d)) });
     } catch (err) {
-      // A key that will not decrypt (SECRET_BOX_KEY changed) is reported on the row, not thrown.
-      log.error("restream.decrypt_failed", { destinationId: d.id, error: err instanceof Error ? err.message : String(err) });
+      // A key that will not decrypt (SECRET_BOX_KEY changed or missing) is reported on the row, not thrown.
+      const missing = err instanceof SecretBoxKeyError;
+      log.error("restream.decrypt_failed", { destinationId: d.id, error: missing ? "SECRET_BOX_KEY not set" : "decrypt failed" });
       await db
         .update(schema.streamDestinations)
-        .set({ lastStatus: "error", lastError: "Stored key cannot be read. Paste the key again.", lastStatusAt: new Date().toISOString() })
+        .set({ lastStatus: "error", lastError: missing ? "The server has no SECRET_BOX_KEY, so saved keys cannot be read. Ask the person who runs the server." : "Stored key cannot be read. Paste the key again.", lastStatusAt: new Date().toISOString() })
         .where(eq(schema.streamDestinations.id, d.id));
     }
   }

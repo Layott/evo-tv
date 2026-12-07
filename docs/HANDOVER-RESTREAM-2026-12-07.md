@@ -24,14 +24,20 @@ offered paths (forwarding only, forwarding plus server sizes, write-up first).
   They poll `GET /api/internal/restream/plan?scope=relay|ladder` and report to
   `POST /api/internal/restream/status` (bearer `RESTREAM_SECRET`).
 - nginx: new `ingest` application (HLS off) in `deploy/nginx-rtmp.conf` and the local twin.
-- Compose: `restream-relay` (profile `rtmp`) and `transcoder` (profile `transcode`).
+- Compose: `restream-relay` (profile `restream`, not `rtmp`) and `transcoder` (profile `transcode`).
 
 ## Found on the way (not in the ask)
 - nginx-rtmp with `worker_processes auto` hides a live stream from RTMP play and `/stat` in every
-  worker but the publisher's. HLS never noticed. Now `worker_processes 1`, commented.
-- RTMP play was open to the world on `live`; now private ranges only (viewers use HLS, where the
-  Premium gate on 720p and 1080p lives).
-- `hls_variant` BANDWIDTH for `_low` and `_hi` raised (measured peaks above their claim).
+  worker but the publisher's. HLS never noticed. `worker_processes` stays `auto` (default path
+  unchanged); it must be set to 1 before the relay or ladder is switched on (runbook).
+- RTMP play is open to the world on `live` (a way round the Premium gate on 1080p). Left as it was
+  on purpose; worth its own PR. The new `ingest` application is private-range play only.
+- `hls_variant` BANDWIDTH for `_low` and `_hi` is below the measured server-ladder peaks. Left
+  unchanged so existing master playlists are identical; raise it when the server ladder goes live.
+- Review pass (7 December 2026): compose `:?` interpolation would have broken `docker compose` for
+  every service when RESTREAM_SECRET is unset; relay profile moved off `rtmp`; SSRF checks widened
+  and repeated against live DNS in the plan endpoint; ladder refused while no transcoder polls;
+  audit rows carry no ciphertext.
 
 ## Verified locally
 See the PR body. Not verified: the admin screen in a browser (Chrome was out of bounds for this

@@ -5,6 +5,7 @@ import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { emit } from "@/lib/sse/bus";
 import { isValidRungSelection } from "@/lib/video/rungs";
+import { agentStatus, isFresh } from "@/lib/restream/store";
 import { PILLAR_INPUT_ERROR, pillarColumns, readPillarsFromBody, type Pillar } from "@/lib/pillars";
 
 /**
@@ -281,6 +282,21 @@ export async function PATCH(
   if ("serverLadderEnabled" in body) {
     if (typeof body.serverLadderEnabled !== "boolean") {
       return NextResponse.json({ error: "serverLadderEnabled must be a boolean" }, { status: 400 });
+    }
+    if (body.serverLadderEnabled) {
+      // Refused, not warned: a stream switched to the server ladder with no
+      // transcoder would publish the single input and nothing viewers can play.
+      const seen = (await agentStatus()).ladder;
+      if (!isFresh(seen)) {
+        return NextResponse.json(
+          {
+            error:
+              "The transcode server is not running or cannot reach this site, so the server cannot make the sizes yet. The encoder keeps sending the sizes as before.",
+            code: "ladder_service_unreachable",
+          },
+          { status: 409 },
+        );
+      }
     }
     update.serverLadderEnabled = body.serverLadderEnabled;
   }

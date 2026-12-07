@@ -70,3 +70,31 @@ describe("destination keys", () => {
     expect(out.ingestUrl).toBe("rtmp://x.com/app");
   });
 });
+
+describe("validateIngestUrl, the forms a simple regex misses", () => {
+  it("refuses mapped IPv6, odd IPv4 spellings, trailing dots, CGNAT and reserved ranges", () => {
+    for (const bad of [
+      "rtmp://[::ffff:127.0.0.1]/app",
+      "rtmp://[::ffff:169.254.169.254]/app",
+      "rtmp://[64:ff9b::7f00:1]/app",
+      "rtmp://[2002:7f00:1::]/app",
+      "rtmp://2130706433/app",
+      "rtmp://0x7f000001/app",
+      "rtmp://0177.0.0.1/app",
+      "rtmp://localhost./app",
+      "rtmp://100.64.0.1/app",
+      "rtmp://198.18.0.1/app",
+      "rtmp://224.0.0.1/app",
+      "rtmp://0.0.0.0/app",
+      "rtmp://[fe80::1]/app",
+      "rtmp://[fd00::1]/app",
+    ]) {
+      expect(validateIngestUrl(bad).ok, bad).toBe(false);
+    }
+  });
+  it("still accepts public hosts and public IPv6", () => {
+    expect(validateIngestUrl("rtmp://203.0.113.9/app").ok).toBe(true);
+    expect(validateIngestUrl("rtmp://[2606:4700::1111]/app").ok).toBe(true);
+    expect(isInternalHost("a.rtmp.youtube.com")).toBe(false);
+  });
+});

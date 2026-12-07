@@ -182,6 +182,7 @@ export interface RestreamState {
   streamId: string;
   ingestKind: "manual" | "cloudflare" | "rtmp";
   isLive: boolean;
+  capabilities: { keysStorable: boolean; agentConfigured: boolean; relayRunning: boolean; transcoderRunning: boolean };
   ladder: { enabled: boolean; rungs: string[]; inputServer: string };
   destinations: RestreamDestination[];
   presets: Array<{ platform: RestreamDestination["platform"]; label: string; ingestUrl: string; hint: string }>;

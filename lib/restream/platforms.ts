@@ -56,18 +56,40 @@ const PRIVATE_V4 = [
   /^10\./,
   /^192\.168\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
-  /^169\.254\./,
+  /^169\.254\./, // link-local, the cloud metadata address 169.254.169.254
   /^0\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // carrier-grade NAT 100.64.0.0/10
+  /^192\.0\.0\./,
+  /^198\.1[89]\./, // benchmarking 198.18.0.0/15
+  /^(22[4-9]|2[3-5]\d)\./, // multicast and reserved
 ];
 
-/** True for hosts that point inside a network: localhost, private and link-local addresses, bare names. */
+/**
+ * True for hosts that point inside a network: localhost, private, link-local
+ * and reserved addresses, bare names, and every IPv6 form that is not a plain
+ * global address. IPv4-mapped IPv6 (`::ffff:127.0.0.1`, which `new URL` turns
+ * into `::ffff:7f00:1`) is refused outright rather than unpicked.
+ */
 export function isInternalHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
-  if (h.includes(":")) return h === "::1" || h === "::" || /^(fc|fd|fe80)/.test(h);
+  if (h.includes(":")) {
+    // Global unicast is 2000::/3. Everything else (::1, ::, ::ffff:x, fc00::/7, fe80::/10, multicast) is refused.
+    if (!/^[23]/.test(h)) return true;
+    // 2002:: is 6to4 and 64:ff9b:: is NAT64: both can embed a private IPv4 address.
+    return /^2002:/.test(h);
+  }
+  // The `rtmp:` scheme is not a special scheme, so `new URL` leaves numeric hosts
+  // as typed, and the resolver later reads `0177.0.0.1` as octal and
+  // `0x7f000001` as hex. Only canonical dotted decimal counts as an address;
+  // any other all-numeric spelling is refused.
+  if (/^(0x[0-9a-f]*|\d+)(\.(0x[0-9a-f]*|\d+))*$/i.test(h)) {
+    const m = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(h);
+    if (!m || m.slice(1).some((p) => Number(p) > 255)) return true;
+  }
   if (PRIVATE_V4.some((re) => re.test(h))) return true;
   // A single label with no dot ("nginx-rtmp") resolves on the compose network.
-  if (!h.includes(".") && !h.includes(":")) return true;
+  if (!h.includes(".")) return true;
   return false;
 }
 

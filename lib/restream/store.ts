@@ -46,14 +46,14 @@ export function toView(r: Row): DestinationView {
   };
 }
 
-/** The row as the audit log should see it: the key as ciphertext (the writer redacts it), never plain. */
+/** The row as the audit log should see it: never the key, plain or encrypted. */
 export function auditShape(r: Row): Record<string, unknown> {
   return {
     platform: r.platform,
     label: r.label,
     ingestUrl: r.ingestUrl,
     enabled: r.enabled,
-    streamKey: r.streamKeyEnc,
+    // No ciphertext either: the last four characters say a key changed, nothing more.
     keyLast4: r.keyLast4,
   };
 }
@@ -131,4 +131,30 @@ export async function deleteDestination(id: string): Promise<void> {
 /** Plain key, for the relay only. */
 export function plainKey(r: Row): string {
   return decryptSecret(r.streamKeyEnc);
+}
+
+/** A plan poll from the relay or the transcoder. Best effort: never fails the poll. */
+export async function markAgentSeen(name: "relay" | "ladder"): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    await db
+      .insert(schema.restreamAgents)
+      .values({ name, lastSeenAt: now })
+      .onConflictDoUpdate({ target: schema.restreamAgents.name, set: { lastSeenAt: now } });
+  } catch {
+    // The table is a status light; a failed write must not stop streams going out.
+  }
+}
+
+/** How long ago an agent last polled counts as running. The agents poll every 5 seconds. */
+export const AGENT_FRESH_MS = 60_000;
+
+export async function agentStatus(): Promise<{ relay: string | null; ladder: string | null }> {
+  const rows = await db.select().from(schema.restreamAgents);
+  const at = (n: string) => rows.find((r) => r.name === n)?.lastSeenAt ?? null;
+  return { relay: at("relay"), ladder: at("ladder") };
+}
+
+export function isFresh(iso: string | null, now = Date.now()): boolean {
+  return !!iso && now - Date.parse(iso) < AGENT_FRESH_MS;
 }

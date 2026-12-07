@@ -190,6 +190,16 @@ export const streamDestinations = pgTable(
 );
 
 /**
+ * When the relay and the transcoder last asked for their plan. Written by the
+ * plan endpoint, read by the admin screen, so "Server makes the sizes" can be
+ * refused with a clear message while no transcoder is running.
+ */
+export const restreamAgents = pgTable("restream_agents", {
+  name: text("name", { enum: ["relay", "ladder"] }).primaryKey(),
+  lastSeenAt: text("last_seen_at").notNull(),
+});
+
+/**
  * Office playout media library. The office "media agent"
  * (scripts/report-media-library.mjs) scans the playout box's media folder and
  * upserts one row per video file here, so admins can pick a real file for a

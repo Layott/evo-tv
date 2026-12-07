@@ -4,7 +4,8 @@ import { db, schema } from "@/lib/db";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { isPlatform, PLATFORM_PRESETS, validateDestinationKey, validateIngestUrl } from "@/lib/restream/platforms";
-import { auditShape, createDestination, listForStream, toView } from "@/lib/restream/store";
+import { agentStatus, auditShape, createDestination, isFresh, listForStream, toView } from "@/lib/restream/store";
+import { resolveKey } from "@/lib/crypto/secret-box";
 import { SecretBoxKeyError } from "@/lib/crypto/secret-box";
 import { rtmpLadderInputServer } from "@/lib/video/ingest-address";
 
@@ -36,8 +37,22 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   )[0];
   if (!stream) return new NextResponse("Stream not found", { status: 404 });
   const rows = await listForStream(id);
+  const seen = await agentStatus();
+  let keysStorable = true;
+  try {
+    resolveKey();
+  } catch {
+    keysStorable = false;
+  }
   return NextResponse.json({
     streamId: id,
+    // What this server can do right now. Each false has a plain sentence on the screen.
+    capabilities: {
+      keysStorable,
+      agentConfigured: (process.env.RESTREAM_SECRET ?? "").length >= 16,
+      relayRunning: isFresh(seen.relay),
+      transcoderRunning: isFresh(seen.ladder),
+    },
     ingestKind: stream.ingestKind,
     isLive: stream.isLive,
     ladder: {
