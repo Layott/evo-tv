@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { listShows } from "@/lib/api/shows";
+import { pillarSchema } from "@/lib/pillars";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 
 const querySchema = z.object({
-  pillar: z.enum(["esports", "anime", "lifestyle"]).optional(),
+  pillar: pillarSchema.optional(),
   originType: z.enum(["evo_original", "licensed", "syndicated"]).optional(),
   status: z.enum(["airing", "completed", "upcoming", "hiatus"]).optional(),
 });

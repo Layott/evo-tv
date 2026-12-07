@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { artForTitle } from "@/lib/epg/artwork";
 import type { EpgPillar, ScheduleEntry } from "@/lib/epg/grid";
+import { hasPillar, pillarsLabel } from "@/lib/pillars";
 import { PILLARS, PILLAR_ORDER } from "./pillar";
 
 export interface WeekDay {
@@ -46,7 +47,7 @@ export default function Week({ days, nowIso }: Props) {
     if (!day) return [];
     return pillar === "all"
       ? day.entries
-      : day.entries.filter((e) => e.pillar === pillar);
+      : day.entries.filter((e) => hasPillar(e, pillar));
   }, [day, pillar]);
 
   if (!day) return null;
@@ -265,7 +266,7 @@ function SlotRow({
         ) : entry.source === "override" ? (
           <span className="text-[var(--paper-dim)]">Special</span>
         ) : (
-          PILLARS[entry.pillar].label
+          pillarsLabel(entry.pillars)
         )}
       </span>
     </>

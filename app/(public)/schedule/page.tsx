@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { LocalTime } from "@/components/ui/local-time";
+import { PILLARS as PILLAR_NAMES, PILLAR_LABELS } from "@/lib/pillars";
 import { useQuery } from "@tanstack/react-query";
 import {
   listScheduleForDay,
@@ -30,9 +31,7 @@ const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const PILLARS: Array<{ id: EpgPillar | "all"; label: string }> = [
   { id: "all", label: "Everything" },
-  { id: "esports", label: "Esports" },
-  { id: "anime", label: "Anime" },
-  { id: "lifestyle", label: "Lifestyle" },
+  ...PILLAR_NAMES.map((id) => ({ id, label: PILLAR_LABELS[id] })),
 ];
 
 /** YYYY-MM-DD for an instant as the channel's own clock sees it. */

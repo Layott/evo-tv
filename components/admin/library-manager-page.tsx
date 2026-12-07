@@ -58,9 +58,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
-import { PageHeader } from "./page-header";
+import { SectionHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { MediaUpload, THUMBNAIL_SPEC } from "./media-upload";
+import { PillarPicker } from "./pillar-picker";
+import { pillarsOf } from "@/lib/pillars";
 import { formatDate } from "./utils";
 
 /**
@@ -76,7 +78,6 @@ import { formatDate } from "./utils";
  * and the reason migration 0037 exists.
  */
 
-const PILLARS: ShowPillar[] = ["esports", "anime", "lifestyle"];
 const MATURITY: MaturityRating[] = ["kids", "pg", "teen", "mature"];
 
 function formatDuration(sec: number): string {
@@ -96,8 +97,8 @@ interface VodDraft {
   hlsUrl: string;
   thumbnailUrl: string;
   durationMin: string;
-  /** Null means unfiled. */
-  pillar: ShowPillar | null;
+  /** Every pillar it sits under. Empty means unfiled. */
+  pillars: ShowPillar[];
   maturityRating: MaturityRating;
   isPremium: boolean;
   /**
@@ -131,8 +132,8 @@ interface ClipDraft {
   thumbnailUrl: string;
   durationSec: string;
   creatorHandle: string;
-  /** Null means unfiled. */
-  pillar: ShowPillar | null;
+  /** Every pillar it sits under. Empty means unfiled. */
+  pillars: ShowPillar[];
   maturityRating: MaturityRating;
   /** "none" | "vod:<id>" | "show:<id>" | "episode:<id>" */
   source: string;
@@ -147,7 +148,7 @@ const emptyVod: VodDraft = {
   hlsUrl: "",
   thumbnailUrl: "",
   durationMin: "",
-  pillar: null,
+  pillars: [],
   maturityRating: "teen",
   isPremium: false,
   belongsTo: "standalone",
@@ -166,19 +167,23 @@ const emptyClip: ClipDraft = {
   thumbnailUrl: "",
   durationSec: "",
   creatorHandle: "",
-  pillar: "esports",
+  pillars: ["esports"],
   maturityRating: "teen",
   source: "none",
 };
 
-export function LibraryManagerPage() {
+export function LibraryManagerPage({
+  embedded = false,
+  tab: controlledTab,
+}: { embedded?: boolean; tab?: "videos" | "clips" } = {}) {
   const queryClient = useQueryClient();
   // Moderators can open this page to see what is published; publishing and
   // pulling are admin verbs on the API. Showing them the buttons anyway would
   // be a screen full of controls that answer 403.
   const { role } = useAuth();
   const canPublish = hasMinRole(role, "admin");
-  const [tab, setTab] = React.useState<"videos" | "clips">("videos");
+  const [ownTab, setTab] = React.useState<"videos" | "clips">("videos");
+  const tab = controlledTab ?? ownTab;
   const [search, setSearch] = React.useState("");
   const [showBin, setShowBin] = React.useState(false);
 
@@ -260,7 +265,7 @@ export function LibraryManagerPage() {
           runtimeSec,
           isPremium: input.isPremium,
           maturityRating: input.maturityRating,
-          pillar: input.pillar,
+          pillars: input.pillars,
           publishAt: input.publishAt
             ? new Date(input.publishAt).toISOString()
             : null,
@@ -273,7 +278,7 @@ export function LibraryManagerPage() {
                 newShow: {
                   title: input.newShowTitle.trim() || input.title.trim(),
                   synopsis: input.newShowSynopsis.trim(),
-                  pillar: input.pillar,
+                  pillars: input.pillars,
                   originType: input.newShowOrigin,
                   posterUrl: input.thumbnailUrl.trim(),
                   isPremium: input.isPremium,
@@ -292,7 +297,7 @@ export function LibraryManagerPage() {
         hlsUrl: input.hlsUrl.trim(),
         thumbnailUrl: input.thumbnailUrl.trim(),
         durationSec: Math.max(1, Math.round(Number(input.durationMin || 0) * 60)),
-        pillar: input.pillar,
+        pillars: input.pillars,
         maturityRating: input.maturityRating,
         isPremium: input.isPremium,
         // The picker is local time; the column is an instant.
@@ -346,7 +351,8 @@ export function LibraryManagerPage() {
       hlsUrl: vod.hlsUrl ?? "",
       thumbnailUrl: vod.thumbnailUrl ?? "",
       durationMin: vod.durationSec ? String(Math.round(vod.durationSec / 60)) : "",
-      pillar: (vod.pillar as ShowPillar) ?? "esports",
+      // What the row holds, including no pillar.
+      pillars: pillarsOf(vod),
       maturityRating: (vod.maturityRating as MaturityRating) ?? "teen",
       isPremium: Boolean(vod.isPremium),
     });
@@ -362,7 +368,7 @@ export function LibraryManagerPage() {
         thumbnailUrl: input.thumbnailUrl.trim(),
         durationSec: Math.max(1, Math.round(Number(input.durationSec || 0))),
         creatorHandle: input.creatorHandle.trim().replace(/^@/, ""),
-        pillar: input.pillar,
+        pillars: input.pillars,
         maturityRating: input.maturityRating,
         vodId: kind === "vod" ? id : null,
         showId: kind === "show" ? id : null,
@@ -642,7 +648,8 @@ export function LibraryManagerPage() {
 
   return (
     <div>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title="Library"
         description="Uploaded videos and the clips cut from them. Everything here is on the site the moment it saves."
         actions={
@@ -659,14 +666,16 @@ export function LibraryManagerPage() {
           ) : null
         }
       />
-      <HowTo page="library" />
+      {embedded ? null : <HowTo page="library" />}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "videos" | "clips")}>
         <div className="mb-4 flex flex-wrap items-center gap-3">
+          {embedded ? null : (
           <TabsList>
             <TabsTrigger value="videos">Videos ({vods.length})</TabsTrigger>
             <TabsTrigger value="clips">Clips ({clips.length})</TabsTrigger>
           </TabsList>
+          )}
 
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -970,32 +979,12 @@ export function LibraryManagerPage() {
                 />
 
                 <div className="space-y-2">
-                  <Label htmlFor="vod-pillar">Pillar</Label>
-                  <Select
-                    value={vodDraft.pillar ?? "none"}
-                    onValueChange={(v) =>
-                      setVodDraft({
-                        ...vodDraft,
-                        pillar: v === "none" ? null : (v as ShowPillar),
-                      })
-                    }
-                  >
-                    <SelectTrigger id="vod-pillar">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                    {/* Radix cannot hold an empty value, so "none" is the
-                        sentinel and null is what reaches the API. A programme
-                        that is none of the three used to be filed as esports
-                        because the field had no way to say otherwise. */}
-                      <SelectItem value="none">No pillar</SelectItem>
-                      {PILLARS.map((p) => (
-                        <SelectItem key={p} value={p} className="capitalize">
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="vod-pillar">Pillars</Label>
+                  <PillarPicker
+                    id="vod-pillar"
+                    value={vodDraft.pillars}
+                    onChange={(pillars) => setVodDraft({ ...vodDraft, pillars })}
+                  />
                 </div>
 
                 <div className="space-y-2">
@@ -1154,28 +1143,12 @@ export function LibraryManagerPage() {
                 />
 
                 <div className="space-y-2">
-                  <Label htmlFor="clip-pillar">Pillar</Label>
-                  <Select
-                    value={clipDraft.pillar ?? "none"}
-                    onValueChange={(v) =>
-                      setClipDraft({
-                        ...clipDraft,
-                        pillar: v === "none" ? null : (v as ShowPillar),
-                      })
-                    }
-                  >
-                    <SelectTrigger id="clip-pillar">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No pillar</SelectItem>
-                      {PILLARS.map((p) => (
-                        <SelectItem key={p} value={p} className="capitalize">
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="clip-pillar">Pillars</Label>
+                  <PillarPicker
+                    id="clip-pillar"
+                    value={clipDraft.pillars}
+                    onChange={(pillars) => setClipDraft({ ...clipDraft, pillars })}
+                  />
                 </div>
               </div>
 

@@ -1,4 +1,5 @@
 import type { EpgPillar } from "@/lib/epg/grid";
+import { PILLARS as PILLAR_NAMES, PILLAR_LABELS } from "@/lib/pillars";
 
 /**
  * Pillars carry a name and a description. Deliberately **no colour per pillar**.
@@ -12,19 +13,19 @@ export const PILLARS: Record<EpgPillar, { label: string; blurb: string }> = {
   // Every blurb describes what is actually on the grid. Nothing claims a show,
   // a viewer count or a partnership that does not exist.
   esports: {
-    label: "Esports",
+    label: PILLAR_LABELS.esports,
     blurb:
       "League nights, play-ins and finals. EA FC, Call of Duty Mobile, Free Fire and Apex Legends.",
   },
   anime: {
-    label: "Anime",
+    label: PILLAR_LABELS.anime,
     blurb: "Watch-alongs, reviews and long-form play. Otaku hours, on a schedule.",
   },
   lifestyle: {
-    label: "Lifestyle",
+    label: PILLAR_LABELS.lifestyle,
     blurb:
       "Creator hours. Talk, music and the culture around the game, between the runs.",
   },
 };
 
-export const PILLAR_ORDER: EpgPillar[] = ["esports", "anime", "lifestyle"];
+export const PILLAR_ORDER: EpgPillar[] = [...PILLAR_NAMES];

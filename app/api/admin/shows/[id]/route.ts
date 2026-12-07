@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/show-state";
 import { MAX_PRICE_WINDOWS } from "@/lib/shows/pricing";
 import { slugForShow } from "@/lib/api/slugs";
+import { pillarSchema, pillarUpdateFor, pillarsSchema } from "@/lib/pillars";
 
 /**
  * GET /api/admin/shows/[id] - everything the show editor needs, in one round trip.
@@ -63,7 +64,9 @@ const patchSchema = z
   .object({
     title: z.string().trim().min(2).max(200),
     synopsis: z.string().max(4000),
-    pillar: z.enum(["esports", "anime", "lifestyle"]).nullable(),
+    pillars: pillarsSchema,
+    /** Legacy single pillar, still accepted from older callers. */
+    pillar: pillarSchema.nullable(),
     originType: z.enum(["evo_original", "licensed", "syndicated"]),
     primaryCreatorHandle: z.string().trim().max(100),
     socialLinks: z.array(socialLink).max(8),
@@ -114,7 +117,10 @@ export async function PATCH(
   )[0];
   if (!existing) return new NextResponse("Show not found", { status: 404 });
 
-  const { priceWindows, ...columns } = parsed.data;
+  const { priceWindows, pillar: _legacyPillar, pillars: _pillars, ...rest } = parsed.data;
+  // Both pillar columns are written together, from whichever field was sent.
+  const pillarCols = pillarUpdateFor(parsed.data);
+  const columns = { ...rest, ...pillarCols };
 
   // The slug follows the title. `exceptShowId` so a rename that reduces to the
   // slug the row already holds is not treated as a collision with itself.
@@ -162,12 +168,20 @@ export async function PATCH(
    * Only the fields that were actually in the body: a save that did not touch
    * the title must not overwrite a slot title an operator set deliberately.
    */
-  const slotSync: { title?: string; pillar?: typeof existing.pillar } = {};
+  const slotSync: {
+    title?: string;
+    pillar?: typeof existing.pillar;
+    pillars?: typeof existing.pillars;
+  } = {};
   if (columns.title && columns.title !== existing.title) {
     slotSync.title = columns.title;
   }
-  if ("pillar" in columns && columns.pillar !== existing.pillar) {
-    slotSync.pillar = columns.pillar ?? null;
+  if (
+    pillarCols.pillars &&
+    pillarCols.pillars.join() !== (existing.pillars ?? []).join()
+  ) {
+    slotSync.pillars = pillarCols.pillars;
+    slotSync.pillar = pillarCols.pillar ?? null;
   }
   if (Object.keys(slotSync).length > 0) {
     await db

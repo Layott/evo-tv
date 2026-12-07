@@ -37,6 +37,10 @@ export const user = pgTable(
       .default("user"),
     handle: text("handle").unique(),
     deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
+    // Presence: the last time an authenticated request from this user was
+    // seen. Written only by `lib/auth/presence.ts`, throttled to one write per
+    // five minutes. Null until the first request after this column existed.
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [index("user_email_idx").on(t.email), index("user_handle_idx").on(t.handle)],
 );

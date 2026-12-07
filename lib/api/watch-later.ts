@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { pillarsOf, type Pillar } from "@/lib/pillars";
 
 export interface WatchLaterEntry {
   vodId: string;
@@ -11,14 +12,15 @@ export interface WatchLaterEntry {
   /** Null for anime, lifestyle and podcast recordings. */
   gameId: string | null;
   isPremium: boolean;
-  pillar: "esports" | "anime" | "lifestyle" | null;
+  pillar: Pillar | null;
+  pillars: Pillar[];
 }
 
 export async function listWatchLater(
   userId: string,
   limit = 50,
 ): Promise<WatchLaterEntry[]> {
-  return db
+  const rows = await db
     .select({
       vodId: schema.vodBookmarks.vodId,
       createdAt: schema.vodBookmarks.createdAt,
@@ -28,6 +30,7 @@ export async function listWatchLater(
       gameId: schema.vods.gameId,
       isPremium: schema.vods.isPremium,
       pillar: schema.vods.pillar,
+      pillars: schema.vods.pillars,
     })
     .from(schema.vodBookmarks)
     .innerJoin(schema.vods, eq(schema.vodBookmarks.vodId, schema.vods.id))
@@ -39,6 +42,7 @@ export async function listWatchLater(
     )
     .orderBy(desc(schema.vodBookmarks.createdAt))
     .limit(Math.max(1, Math.min(200, limit)));
+  return rows.map((r) => ({ ...r, pillars: pillarsOf(r) }));
 }
 
 export async function isBookmarked(

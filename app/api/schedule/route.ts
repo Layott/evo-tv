@@ -4,18 +4,11 @@ import {
   listScheduleForWeek,
   type EpgPillar,
 } from "@/lib/api/schedule";
-
-const PILLARS: ReadonlyArray<EpgPillar | "all"> = [
-  "all",
-  "esports",
-  "anime",
-  "lifestyle",
-];
+import { isPillar } from "@/lib/pillars";
 
 function parsePillar(value: string | null): EpgPillar | "all" | undefined {
   if (!value) return undefined;
-  const v = value as EpgPillar | "all";
-  return PILLARS.includes(v) ? v : undefined;
+  return value === "all" || isPillar(value) ? value : undefined;
 }
 
 function todayIso(): string {

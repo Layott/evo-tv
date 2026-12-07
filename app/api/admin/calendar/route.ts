@@ -199,7 +199,7 @@ export async function GET(req: NextRequest) {
       title: v.title,
       at: v.at!,
       durationMin: v.durationSec ? Math.round(v.durationSec / 60) : null,
-      href: "/admin/library",
+      href: "/admin/content?tab=videos",
       past: new Date(v.at!).getTime() < nowMs,
       detail: null,
     })),
@@ -209,7 +209,7 @@ export async function GET(req: NextRequest) {
       title: e.title,
       at: e.at!,
       durationMin: e.runtimeSec ? Math.round(e.runtimeSec / 60) : null,
-      href: e.showId ? `/admin/shows?show=${e.showId}` : "/admin/shows",
+      href: e.showId ? `/admin/content?tab=shows&show=${e.showId}` : "/admin/content?tab=shows",
       past: new Date(e.at!).getTime() < nowMs,
       detail: e.showTitle
         ? `${e.showTitle} · S${e.seasonNumber} E${e.episodeNumber}`

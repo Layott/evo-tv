@@ -128,8 +128,12 @@ export function proxy(req: NextRequest) {
   if (pathname.startsWith(ADMIN_PREFIX)) {
     if (!signedIn) {
       const url = req.nextUrl.clone();
+      // Keep the query in `next` (an admin tab address is `?tab=`), and drop it
+      // from the login address itself.
+      const next = pathname + req.nextUrl.search;
       url.pathname = "/login";
-      url.searchParams.set("next", pathname);
+      url.search = "";
+      url.searchParams.set("next", next);
       return NextResponse.redirect(url);
     }
   }

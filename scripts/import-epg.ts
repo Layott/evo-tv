@@ -27,6 +27,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 
 import * as schema from "../db/schema";
 import { MINUTES_PER_DAY } from "../lib/epg/grid";
+import type { Pillar } from "../lib/pillars";
 
 /* ── Pillar mapping ─────────────────────────────────────────────────────── */
 
@@ -37,7 +38,7 @@ import { MINUTES_PER_DAY } from "../lib/epg/grid";
  * NOTE: awaiting owner sign-off. Compound titles (`M-Pro League CODM D4 \ THE
  * MOTHERLAND GAMING`) take the pillar of their first segment.
  */
-const PILLAR_RULES: Array<[RegExp, "esports" | "anime" | "lifestyle"]> = [
+const PILLAR_RULES: Array<[RegExp, Pillar]> = [
   [/^otaku ?(and|&) ?chill/i, "anime"],
   [/^vga show/i, "anime"],
   [/^ghost of tsushima/i, "anime"],
@@ -70,7 +71,7 @@ const PILLAR_RULES: Array<[RegExp, "esports" | "anime" | "lifestyle"]> = [
   [/^need for speed/i, "esports"],
 ];
 
-function pillarFor(title: string): "esports" | "anime" | "lifestyle" {
+function pillarFor(title: string): Pillar {
   const first = cleanTitle(title.split("\\")[0] ?? title);
   for (const [re, pillar] of PILLAR_RULES) {
     if (re.test(first)) return pillar;
@@ -133,7 +134,7 @@ export interface ParsedSlot {
   startMinute: number;
   durationMin: number;
   title: string;
-  pillar: "esports" | "anime" | "lifestyle";
+  pillar: Pillar;
   parentalRating: number | null;
   genreId: number | null;
   subgenreId: number | null;
@@ -291,7 +292,9 @@ async function main() {
       await tx.delete(schema.epgSlots);
       // Chunked so a full week stays well under the parameter limit.
       for (let i = 0; i < slots.length; i += 50) {
-        await tx.insert(schema.epgSlots).values(slots.slice(i, i + 50));
+        await tx
+          .insert(schema.epgSlots)
+          .values(slots.slice(i, i + 50).map((s) => ({ ...s, pillars: [s.pillar] })));
       }
     });
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { listScheduleBetween, type EpgRow } from "@/lib/api/schedule";
 import { getGridSlots } from "@/lib/epg/slots";
+import { hasPillar } from "@/lib/pillars";
 import {
   applyOverrides,
   entryOnAir,
@@ -30,6 +31,7 @@ function toDatedEntry(row: EpgRow): DatedEntry {
     title: row.title,
     subtitle: row.subtitle,
     pillar: row.pillar,
+    pillars: row.pillars,
     airsAt: row.airsAt,
     durationMin: row.durationMin,
     watchUrl: row.watchUrl,
@@ -83,7 +85,7 @@ export async function getSchedule(
   return dateKeys.map((dateKey) => {
     const entries = applyOverrides(
       materializeDay(grid, dateKey, now).filter(
-        (e) => !pillar || pillar === "all" || e.pillar === pillar,
+        (e) => hasPillar(e, pillar),
       ),
       overrides.filter(
         (o) => o.airsAt >= dayStartIso(dateKey) && o.airsAt < dayEndIso(dateKey),

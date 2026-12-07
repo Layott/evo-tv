@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { ScheduleEntry } from "@/lib/epg/grid";
-import { PILLARS } from "./pillar";
+import { pillarsLabel } from "@/lib/pillars";
 
 interface Props {
   onAir: ScheduleEntry | null;
@@ -106,7 +106,7 @@ function OnAirBug({ onAir, next, upcoming }: Props & { onAir: ScheduleEntry }) {
                   {entry.title}
                 </span>
                 <span className="text-[0.82rem] text-[var(--paper-faint)]">
-                  {PILLARS[entry.pillar].label}
+                  {pillarsLabel(entry.pillars)}
                 </span>
               </span>
             ))}
