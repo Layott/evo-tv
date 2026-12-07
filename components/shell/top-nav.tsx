@@ -56,7 +56,11 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 bg-card">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
-        <Link href="/home" className="flex shrink-0 items-center gap-2">
+        <Link
+          href="/home"
+          aria-label="EVO TV home"
+          className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+        >
           <BrandMark size={28} withWordmark={false} />
           <span className="hidden text-sm font-semibold tracking-tight text-foreground sm:inline">
             EVO TV

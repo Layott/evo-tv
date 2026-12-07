@@ -5,13 +5,19 @@ export default function NotFound() {
     <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
       <div className="w-full max-w-md text-center">
         <div className="mb-6 flex justify-center">
-          <img
-            src="/evo-logo/evo-tv-152.png"
-            alt="EVO TV"
-            width={56}
-            height={56}
-            className="object-contain"
-          />
+          <Link
+            href="/"
+            aria-label="EVO TV home"
+            className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+          >
+            <img
+              src="/evo-logo/evo-tv-152.png"
+              alt=""
+              width={56}
+              height={56}
+              className="object-contain"
+            />
+          </Link>
         </div>
         <div className="mb-2 text-[11px] font-semibold text-sky-400">
           404 · Not found

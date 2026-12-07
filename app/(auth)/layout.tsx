@@ -24,7 +24,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div className="min-h-screen bg-[#05091a] text-foreground">
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-center gap-2">
+          <Link
+            href="/"
+            aria-label="EVO TV home"
+            className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+          >
             <BrandMark size={32} />
           </Link>
           <Link href="/home" className="text-xs text-muted-foreground hover:text-foreground">
