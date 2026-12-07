@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { PageHeader } from "@/components/admin/page-header";
+import { SectionHeader } from "@/components/admin/page-header";
 import { HowTo } from "@/components/admin/how-to";
 import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -84,7 +84,7 @@ function timeLabel(iso: string): string {
   });
 }
 
-export function CalendarPage() {
+export function CalendarPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [month, setMonth] = React.useState(() => startOfMonth(new Date()));
 
   const from = new Date(month.getFullYear(), month.getMonth(), 1).toISOString();
@@ -167,7 +167,8 @@ export function CalendarPage() {
 
   return (
     <div>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title="Calendar"
         description="What actually airs on a given day: the weekly grid, with one-off broadcasts and premieres laid over it. Times are the channel's, in Lagos."
         actions={
@@ -204,7 +205,7 @@ export function CalendarPage() {
           </div>
         }
       />
-      <HowTo page="calendar" />
+      {embedded ? null : <HowTo page="calendar" />}
 
       {query.isError ? (
         <div className="rounded-xl bg-card p-6">

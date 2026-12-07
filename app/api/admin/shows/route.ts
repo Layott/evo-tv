@@ -11,11 +11,13 @@ import { priceWindow, socialLink, urlOrPath } from "@/lib/api/shows-admin";
 import { refreshShowStatus, replacePriceWindows } from "@/lib/api/show-state";
 import { MAX_PRICE_WINDOWS } from "@/lib/shows/pricing";
 import { slugForShow } from "@/lib/api/slugs";
+import { pillarColumnsFor, pillarFieldsShape, pillarSchema } from "@/lib/pillars";
+import { pillarFilter } from "@/lib/pillars-sql";
 
 const listQuerySchema = z.object({
   /** Free-text over title and slug. The admin list is small enough for ILIKE. */
   q: z.string().trim().max(200).optional(),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).optional(),
+  pillar: pillarSchema.optional(),
   status: z.enum(["airing", "completed", "upcoming", "hiatus"]).optional(),
   originType: z.enum(["evo_original", "licensed", "syndicated"]).optional(),
   deleted: z.enum(["only", "include"]).optional(),
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
 
   const filters = [
     q ? or(ilike(schema.shows.title, `%${q}%`), ilike(schema.shows.slug, `%${q}%`)) : undefined,
-    pillar ? eq(schema.shows.pillar, pillar) : undefined,
+    pillarFilter(schema.shows.pillars, pillar),
     status ? eq(schema.shows.status, status) : undefined,
     originType ? eq(schema.shows.originType, originType) : undefined,
     deleted === "only"
@@ -85,7 +87,7 @@ export async function GET(req: NextRequest) {
 const createSchema = z.object({
   title: z.string().trim().min(2).max(200),
   synopsis: z.string().max(4000).default(""),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   originType: z
     .enum(["evo_original", "licensed", "syndicated"])
     .default("evo_original"),
@@ -152,7 +154,7 @@ export async function POST(req: NextRequest) {
     synopsis: input.synopsis,
     heroUrl: input.heroUrl,
     posterUrl: input.posterUrl,
-    pillar: input.pillar,
+    ...pillarColumnsFor(input),
     originType: input.originType,
     // Corrected immediately below by the derivation. A brand new show with no
     // episodes and no slot is upcoming, which is what this says.

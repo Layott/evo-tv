@@ -6,6 +6,7 @@ import { requireMinRole } from "@/lib/auth/guards";
 import { generateId, requireCapability } from "@/lib/api/admin";
 import { getVodById } from "@/lib/api/vods";
 import { slugForVod } from "@/lib/api/slugs";
+import { pillarColumnsFor, pillarFieldsShape } from "@/lib/pillars";
 
 const listQuerySchema = z.object({
   gameId: z.string().optional(),
@@ -97,7 +98,7 @@ const createSchema = z.object({
   thumbnailUrl: z.string().min(1),
   durationSec: z.number().int().positive(),
   description: z.string().max(2000).default(""),
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   /** When it should appear. Null, or omitted, means now. */
   publishAt: z.string().datetime().nullable().optional(),
   maturityRating: z.enum(["kids", "pg", "teen", "mature"]).default("teen"),
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
     viewCount: 0,
     likeCount: 0,
     isPremium: parsed.data.isPremium,
-    pillar: parsed.data.pillar,
+    ...pillarColumnsFor(parsed.data),
     maturityRating: parsed.data.maturityRating,
     contentTags: parsed.data.contentTags,
   });

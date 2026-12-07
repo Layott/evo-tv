@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
       gameId: schema.vods.gameId,
       isPremium: schema.vods.isPremium,
       pillar: schema.vods.pillar,
+      pillars: schema.vods.pillars,
     })
     .from(schema.vodProgress)
     .innerJoin(schema.vods, eq(schema.vodProgress.vodId, schema.vods.id))

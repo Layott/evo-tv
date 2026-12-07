@@ -4,6 +4,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { pillarsOf, type Pillar } from "@/lib/pillars";
 import { MINUTES_PER_DAY, minuteLabel } from "@/lib/epg/grid";
 import { MAX_DURATION_MIN, MIN_DURATION_MIN, dayName, type SlotSpan } from "@/lib/epg/admin";
 
@@ -62,16 +63,22 @@ export async function showFacts(
 ): Promise<{
   title: string;
   /** Null when the show is unfiled, which a slot copies as-is. */
-  pillar: "esports" | "anime" | "lifestyle" | null;
+  pillar: Pillar | null;
+  /** Every pillar of the show; a slot copies the whole list. */
+  pillars: Pillar[];
 } | null> {
   const row = (
     await db
-      .select({ title: schema.shows.title, pillar: schema.shows.pillar })
+      .select({
+        title: schema.shows.title,
+        pillar: schema.shows.pillar,
+        pillars: schema.shows.pillars,
+      })
       .from(schema.shows)
       .where(eq(schema.shows.id, showId))
       .limit(1)
   )[0];
-  return row ?? null;
+  return row ? { ...row, pillars: pillarsOf(row) } : null;
 }
 
 /** The columns collision checks need, for every slot currently on air. */

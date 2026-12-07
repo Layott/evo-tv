@@ -24,6 +24,15 @@ const nextConfig = {
   // One poll a second across this tree is cheap next to an hour of that.
   // `scripts/dev-css-guard.mjs` covers the other half, where the change lands
   // while the server is stopped and polling has nothing to notice.
+  // The Shows, Library and Calendar pages are tabs of /admin/content now. Any
+  // other query parameter on the old address (an id to open) is carried over.
+  async redirects() {
+    return [
+      { source: "/admin/shows", destination: "/admin/content?tab=shows", permanent: true },
+      { source: "/admin/library", destination: "/admin/content?tab=videos", permanent: true },
+      { source: "/admin/calendar", destination: "/admin/content?tab=calendar", permanent: true },
+    ];
+  },
   ...(process.env.NODE_ENV === "production"
     ? {}
     : { watchOptions: { pollIntervalMs: 1000 } }),

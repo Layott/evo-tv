@@ -1,9 +1,10 @@
 import "server-only";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { releasedCondition } from "@/lib/api/release";
 import type { Vod, Clip } from "@/lib/types";
 import { looksLikeId } from "@/lib/slug";
+import { pillarsOf } from "@/lib/pillars";
 
 function toVod(r: typeof schema.vods.$inferSelect): Vod {
   return {
@@ -24,6 +25,7 @@ function toVod(r: typeof schema.vods.$inferSelect): Vod {
     likeCount: r.likeCount,
     isPremium: r.isPremium,
     pillar: r.pillar as Vod["pillar"],
+    pillars: pillarsOf(r),
     maturityRating: (r.maturityRating ?? "teen") as Vod["maturityRating"],
     contentTags: r.contentTags ?? [],
   };
@@ -45,6 +47,7 @@ function toClip(r: typeof schema.clips.$inferSelect): Clip {
     createdAt: r.createdAt,
     gameId: r.gameId,
     pillar: r.pillar as Clip["pillar"],
+    pillars: pillarsOf(r),
     maturityRating: (r.maturityRating ?? "teen") as Clip["maturityRating"],
     contentTags: r.contentTags ?? [],
   };
@@ -136,8 +139,8 @@ export async function listRelatedVods(vodId: string, limit = 6): Promise<Vod[]> 
           // statement that these two are unrelated.
           base.gameId
             ? eq(schema.vods.gameId, base.gameId)
-            : base.pillar
-              ? eq(schema.vods.pillar, base.pillar)
+            : pillarsOf(base).length > 0
+              ? arrayOverlaps(schema.vods.pillars, pillarsOf(base))
               : undefined,
           ne(schema.vods.id, vodId),
           isNull(schema.vods.deletedAt),

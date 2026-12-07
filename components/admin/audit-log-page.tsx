@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { SECTIONS } from "@/lib/auth/capabilities";
 import { ASSIGNABLE_ROLES, roleLabel } from "@/lib/auth/role-catalog";
+import { pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
  * Who did what, in which section, and what the value was before.
@@ -153,6 +154,7 @@ const FIELD_LABELS: Record<string, string> = {
   hlsPath: "Video file",
   streamerName: "Streamer",
   pillar: "Pillar",
+  pillars: "Pillars",
   role: "Role",
   status: "Status",
   title: "Title",
@@ -239,6 +241,9 @@ function valueLabel(v: unknown, key?: string): string {
     if (label) return label;
   }
   if (v === "[redacted]") return "hidden (secret)";
+  if (key === "pillars" && Array.isArray(v)) {
+    return pillarsLabel(pillarsOf({ pillars: v })) || "empty";
+  }
   if (v === null || v === undefined) return "empty";
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (typeof v === "string") return v === "" ? "empty" : v;

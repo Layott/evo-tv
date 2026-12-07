@@ -62,7 +62,8 @@ export default async function LandingPage() {
   const weekHours: Record<EpgPillar, number> = { esports: 0, anime: 0, lifestyle: 0 };
   for (const day of week) {
     for (const entry of day.entries) {
-      weekHours[entry.pillar] += entry.durationMin / 60;
+      // A programme under two pillars counts its hours under both.
+      for (const p of entry.pillars) weekHours[p] += entry.durationMin / 60;
     }
   }
 

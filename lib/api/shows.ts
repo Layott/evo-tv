@@ -3,6 +3,8 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { releasedCondition } from "@/lib/api/release";
+import { pillarsOf } from "@/lib/pillars";
+import { pillarFilter } from "@/lib/pillars-sql";
 import type {
   ContentPillar,
   Episode,
@@ -22,6 +24,7 @@ function toShow(r: typeof schema.shows.$inferSelect): Show {
     heroUrl: r.heroUrl,
     posterUrl: r.posterUrl,
     pillar: r.pillar as ContentPillar,
+    pillars: pillarsOf(r),
     originType: r.originType as ShowOriginType,
     status: r.status as ShowStatus,
     primaryCreatorHandle: r.primaryCreatorHandle,
@@ -75,7 +78,8 @@ export async function listShows(filter?: {
   status?: ShowStatus;
 }): Promise<Show[]> {
   const conds = [isNull(schema.shows.deletedAt)];
-  if (filter?.pillar) conds.push(eq(schema.shows.pillar, filter.pillar));
+  const inPillar = pillarFilter(schema.shows.pillars, filter?.pillar);
+  if (inPillar) conds.push(inPillar);
   if (filter?.originType)
     conds.push(eq(schema.shows.originType, filter.originType));
   if (filter?.status) conds.push(eq(schema.shows.status, filter.status));

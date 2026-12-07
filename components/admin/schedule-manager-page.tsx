@@ -44,6 +44,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { pillarsLabel, pillarsOf } from "@/lib/pillars";
 import { PageHeader } from "./page-header";
 import { HowTo } from "./how-to";
 
@@ -399,8 +400,8 @@ export function ScheduleManagerPage() {
                       {slot.subtitle}
                     </p>
                   ) : null}
-                  <p className="text-xs capitalize text-muted-foreground">
-                    {slot.pillar}
+                  <p className="text-xs text-muted-foreground">
+                    {pillarsLabel(pillarsOf(slot)) || "No pillar"}
                     {slot.parentalRating ? ` · ${slot.parentalRating}+` : ""}
                     {` · ${slot.durationMin} min`}
                     {slot.showId ? "" : " · from the imported grid, not linked to a show"}
@@ -495,7 +496,7 @@ export function ScheduleManagerPage() {
                   {shows.length === 0
                     ? "No shows yet. Create one under Shows and it appears here."
                     : draft.showId
-                      ? `Filed under ${showById.get(draft.showId)?.pillar ?? ""}, from the show.`
+                      ? `Filed under ${pillarsLabel(pillarsOf(showById.get(draft.showId) ?? {})) || "no pillar"}, from the show.`
                       : "Programming is picked from the shows catalogue."}
                 </p>
               </div>

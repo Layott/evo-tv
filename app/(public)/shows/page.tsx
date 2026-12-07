@@ -5,6 +5,7 @@ import Link from "next/link";
 import { listShows } from "@/lib/api/shows";
 import { showArtBySlug } from "@/lib/epg/artwork";
 import { MediaImage } from "@/components/ui/media-image";
+import { PILLARS as PILLAR_NAMES, PILLAR_LABELS, hasPillar } from "@/lib/pillars";
 
 /**
  * The catalogue.
@@ -39,11 +40,7 @@ export const metadata: Metadata = {
   },
 };
 
-const PILLARS: { key: "esports" | "anime" | "lifestyle"; label: string }[] = [
-  { key: "esports", label: "Esports" },
-  { key: "anime", label: "Anime" },
-  { key: "lifestyle", label: "Lifestyle" },
-];
+const PILLARS = PILLAR_NAMES.map((key) => ({ key, label: PILLAR_LABELS[key] }));
 
 function statusLabel(status: string): string {
   switch (status) {
@@ -63,7 +60,8 @@ export default async function ShowsPage() {
 
   const groups = PILLARS.map((p) => ({
     ...p,
-    shows: shows.filter((s) => s.pillar === p.key),
+    // A show under two pillars is listed under both.
+    shows: shows.filter((s) => hasPillar(s, p.key)),
   })).filter((g) => g.shows.length > 0);
 
   return (
