@@ -4,7 +4,14 @@ import * as React from "react";
 import { looksLikeVideo } from "@/lib/media/file-kind";
 import { LowerThird, UpNextCard } from "@/components/stream/channel-overlays";
 import { useFirstFrameWatchdog } from "@/components/stream/use-first-frame-watchdog";
-import type { OverlayStyle, UpNextStyle } from "@/lib/channel-breaks-shape";
+import {
+  lowerThirdOffsets,
+  pickDesign,
+  upNextOffsets,
+  type ChannelBreaks as ChannelBreaksSettings,
+  type OverlayStyle,
+  type UpNextStyle,
+} from "@/lib/channel-breaks-shape";
 
 /**
  * The channel's rhythm, wrapped around the player.
@@ -13,9 +20,12 @@ import type { OverlayStyle, UpNextStyle } from "@/lib/channel-breaks-shape";
  *
  * 1. **A break at an interval.** Every `adIntervalMin`, an ad takes the screen
  *    for up to `adMaxSec`, then the live feed comes back at the live edge.
- * 2. **An on-air card.** Every `overlayIntervalMin`, a small card says what is
- *    on and what is next, for `overlayDurationSec`. This is the thing a viewer
- *    who tuned in mid-programme actually wants.
+ * 2. **On-air cards.** A lower third says what is on and what is next, a set
+ *    number of times through each programme (or on a clock). A full-screen card
+ *    announces the next programme, one or more times before it starts. Each has
+ *    its own switch, an ordered list of designs and its own timing, all from
+ *    `channel-breaks-shape.ts`, which also decides which settings apply to this
+ *    stream. This is the thing a viewer who tuned in mid-programme wants.
  * 3. **Filler when the feed drops.** The playout box is supposed to keep
  *    pushing so the manifest never dies. When it dies anyway, a viewer should
  *    see something running rather than a black rectangle, so the `live_filler`
@@ -27,27 +37,13 @@ import type { OverlayStyle, UpNextStyle } from "@/lib/channel-breaks-shape";
  * be silenced while an ad is on top of it: an ad playing over the commentary is
  * worse than no ad at all.
  *
- * A viewer whose subscription is ad-free never sees 1 or 3, and the server
- * decides that, not this component.
+ * A viewer whose subscription is ad-free never sees 1, and the server decides
+ * that, not this component. They do see 3: the filler is the channel's own
+ * loop, not advertising (owner, 7 December 2026).
  */
 
-interface BreaksConfig {
-  enabled: boolean;
-  adIntervalMin: number;
-  adMaxSec: number;
-  overlayIntervalMin: number;
-  overlayDurationSec: number;
-  fillerOnDrop: boolean;
-  adFree: boolean;
-  lowerThirdStyles?: OverlayStyle[];
-  lowerThirdStyle?: OverlayStyle;
-  lowerThirdUrl?: string;
-  upNextStyles?: UpNextStyle[];
-  upNextStyle?: UpNextStyle;
-  upNextUrl?: string;
-  upNextLeadMin?: number;
-  upNextSec?: number;
-}
+/** What `GET /api/channel/breaks` returns: the settings in force plus the viewer. */
+type BreaksConfig = ChannelBreaksSettings & { adFree: boolean };
 
 interface Ad {
   id: string;
@@ -57,7 +53,15 @@ interface Ad {
 }
 
 interface NowNext {
-  now: { title: string; subtitle: string; endLabel?: string } | null;
+  now: {
+    title: string;
+    subtitle: string;
+    endLabel?: string;
+    /** ISO instant the programme started, so the lower third can spread through it. */
+    startsAt?: string;
+    /** Its length from the schedule. */
+    durationMin?: number;
+  } | null;
   next: {
     title: string;
     startLabel: string;
@@ -73,18 +77,6 @@ interface NowNext {
   lineup?: { startLabel: string; title: string }[];
 }
 
-/**
- * The layout for this appearance.
- *
- * An empty list means the operator switched that card off, and the caller has
- * already decided whether to render at all, so the fallback keeps it honest
- * rather than silently reviving a disabled card.
- */
-function pickStyle<T extends string>(list: T[] | undefined, fallback: T, shown: number): T {
-  if (!list || list.length === 0) return fallback;
-  return list[shown % list.length]!;
-}
-
 /** How often the watchdog looks, and how long a still picture means a dead feed. */
 const STALL_TICK_MS = 2_000;
 const STALL_LIMIT_MS = 12_000;
@@ -93,6 +85,11 @@ interface Props {
   children: React.ReactNode;
   /** Shown on the on-air card. Passing null hides the card entirely. */
   nowNext?: NowNext | null;
+  /**
+   * Which stream this is, so a stream with its own on-air cards gets them. The
+   * server picks the settings; this only says who is asking.
+   */
+  streamId?: string;
 }
 
 
@@ -109,7 +106,7 @@ async function fetchAd(placement: "mid_roll" | "live_filler"): Promise<Ad | null
   }
 }
 
-export function ChannelBreaks({ children, nowNext }: Props) {
+export function ChannelBreaks({ children, nowNext, streamId }: Props) {
   const wrapRef = React.useRef<HTMLDivElement>(null);
   /** The ad's own element, so the watchdog can ask whether it ever started. */
   const adVideoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -127,15 +124,30 @@ export function ChannelBreaks({ children, nowNext }: Props) {
    * random means the sequence is predictable, which matters when somebody is
    * checking that a particular card looks right on air.
    */
+  /** How many times each card has gone up, which picks the next design. */
   const lowerThirdShown = React.useRef(0);
   const upNextShown = React.useRef(0);
+  /** The design chosen for the card currently on screen. */
+  const [lowerThirdDesign, setLowerThirdDesign] = React.useState<OverlayStyle>("bar");
+  const [upNextDesign, setUpNextDesign] = React.useState<UpNextStyle>("centre");
   const [secondsToNext, setSecondsToNext] = React.useState(0);
-  /** The programme the full-screen card has already announced. */
-  const announced = React.useRef<string | null>(null);
+  /** Which full-screen cards have already gone up: "airsAt|secondsBefore". */
+  const announced = React.useRef<Set<string>>(new Set());
+  const upNextTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lowerThirdHide = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  /*
+   * Plain values out of `nowNext`, because the parent builds that object afresh
+   * on every render and an effect keyed on it would re-arm every timer each time.
+   */
+  const onAirNow = Boolean(nowNext?.now);
+  const programmeStart = nowNext?.now?.startsAt;
+  const programmeMin = nowNext?.now?.durationMin;
+  const nextAirsAt = nowNext?.next?.airsAt;
 
   React.useEffect(() => {
     let cancelled = false;
-    void fetch("/api/channel/breaks", { cache: "no-store" })
+    const query = streamId ? `?streamId=${encodeURIComponent(streamId)}` : "";
+    void fetch(`/api/channel/breaks${query}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((c: BreaksConfig | null) => {
         if (!cancelled && c) setConfig(c);
@@ -144,7 +156,7 @@ export function ChannelBreaks({ children, nowNext }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [streamId]);
 
   /** The live `<video>` under this wrapper, whatever player rendered it. */
   const liveVideo = React.useCallback(
@@ -232,48 +244,84 @@ export function ChannelBreaks({ children, nowNext }: Props) {
   }, [ad, adKind, config, endAd]);
 
   /*
-   * The full-screen card, in the last minutes before a programme starts.
+   * The full-screen card, before a programme starts.
    *
-   * Once per programme, not on a cycle: an announcement that repeats every few
-   * minutes stops being an announcement and becomes an interruption. The
-   * programme's own start time is the key, so a schedule change re-arms it and
-   * a page left open overnight does not replay last night's card.
+   * It goes up as many times as the operator set, at the moments
+   * `upNextOffsets` works out (for example 2 minutes and 30 seconds out). Each
+   * moment fires once, keyed by the programme's own start time, so a schedule
+   * change re-arms it and a page left open overnight does not replay last
+   * night's card. Joining part way through a run shows the most recent moment
+   * that has passed, not all of them.
    */
   React.useEffect(() => {
-    if (config?.upNextStyles && config.upNextStyles.length === 0) return;
-    const lead = config?.upNextLeadMin ?? 0;
-    const airsAt = nowNext?.next?.airsAt;
-    if (!lead || !airsAt) return;
+    const cfg = config?.upNext;
+    const airsAt = nextAirsAt;
+    if (!cfg?.enabled || cfg.designs.length === 0 || !airsAt) return;
+    const offsets = upNextOffsets(cfg.times, cfg.leadMin * 60, cfg.holdSec);
+    if (offsets.length === 0) return;
 
     const tick = () => {
       const seconds = Math.round((new Date(airsAt).getTime() - Date.now()) / 1000);
       setSecondsToNext(Math.max(0, seconds));
-      if (seconds <= 0 || seconds > lead * 60) return;
-      if (announced.current === airsAt) return;
-      announced.current = airsAt;
+      if (seconds <= 0) return;
+      const due = offsets.filter((o) => seconds <= o && !announced.current.has(`${airsAt}|${o}`));
+      if (due.length === 0) return;
+      for (const o of due) announced.current.add(`${airsAt}|${o}`);
+      setUpNextDesign(pickDesign(cfg.designs, upNextShown.current, "centre"));
       upNextShown.current += 1;
       setUpNextVisible(true);
-      setTimeout(() => setUpNextVisible(false), (config?.upNextSec ?? 10) * 1000);
+      if (upNextTimer.current) clearTimeout(upNextTimer.current);
+      upNextTimer.current = setTimeout(() => setUpNextVisible(false), cfg.holdSec * 1000);
     };
 
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [config, nowNext]);
+  }, [config, nextAirsAt]);
 
-  // ------------------------------------------------------------ on-air card
+  // ------------------------------------------------------------ lower third
+  /*
+   * Two ways to decide when, chosen by the operator.
+   *
+   * "Times per programme" spreads N appearances evenly through the programme on
+   * air, from its start time and length in the schedule (`lowerThirdOffsets`).
+   * Appearances already past when the page opened are skipped. "Every few
+   * minutes" is the older clock: one appearance every N minutes whatever is on.
+   */
   React.useEffect(() => {
-    if (!config?.enabled || config.overlayIntervalMin <= 0 || !nowNext?.now) return;
-    // An empty rotation is the operator turning the lower third off.
-    if (config.lowerThirdStyles && config.lowerThirdStyles.length === 0) return;
-    const every = config.overlayIntervalMin * 60_000;
-    const id = setInterval(() => {
+    const cfg = config?.lowerThird;
+    if (!cfg?.enabled || cfg.designs.length === 0 || !onAirNow) return;
+
+    const show = () => {
+      setLowerThirdDesign(pickDesign(cfg.designs, lowerThirdShown.current, "bar"));
       lowerThirdShown.current += 1;
       setCardVisible(true);
-      setTimeout(() => setCardVisible(false), config.overlayDurationSec * 1000);
-    }, every);
-    return () => clearInterval(id);
-  }, [config, nowNext]);
+      // Its own timer, kept out of the cleanup below: the schedule re-arming
+      // must never leave a card stuck on screen.
+      if (lowerThirdHide.current) clearTimeout(lowerThirdHide.current);
+      lowerThirdHide.current = setTimeout(() => setCardVisible(false), cfg.durationSec * 1000);
+    };
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let clock: ReturnType<typeof setInterval> | null = null;
+
+    if (cfg.mode === "everyMinutes") {
+      clock = setInterval(show, cfg.everyMin * 60_000);
+    } else {
+      const startsAt = programmeStart ? new Date(programmeStart).getTime() : Number.NaN;
+      const lengthSec = (programmeMin ?? 0) * 60;
+      if (Number.isFinite(startsAt) && lengthSec > 0) {
+        const elapsedMs = Date.now() - startsAt;
+        for (const at of lowerThirdOffsets(cfg.times, lengthSec, cfg.durationSec)) {
+          const wait = at * 1000 - elapsedMs;
+          if (wait > 0) timers.push(setTimeout(show, wait));
+        }
+      }
+    }
+    return () => {
+      if (clock) clearInterval(clock);
+      for (const t of timers) clearTimeout(t);
+    };
+  }, [config, onAirNow, programmeStart, programmeMin]);
 
   // ------------------------------------------------------------ filler
   React.useEffect(() => {
@@ -431,11 +479,7 @@ export function ChannelBreaks({ children, nowNext }: Props) {
       */}
       {cardVisible && nowNext?.next ? (
         <LowerThird
-          style={pickStyle(
-            config?.lowerThirdStyles,
-            config?.lowerThirdStyle ?? "bar",
-            lowerThirdShown.current,
-          )}
+          style={lowerThirdDesign}
           copy={{
             title: nowNext.next.title,
             subtitle: nowNext.next.subtitle,
@@ -445,18 +489,14 @@ export function ChannelBreaks({ children, nowNext }: Props) {
             posterUrl: nowNext.next.posterUrl,
             pillar: nowNext.next.pillar,
             pillars: nowNext.next.pillars,
-            templateUrl: config?.lowerThirdUrl || undefined,
+            templateUrl: config?.lowerThird.url || undefined,
           }}
         />
       ) : null}
 
       {upNextVisible && nowNext?.next ? (
         <UpNextCard
-          style={pickStyle(
-            config?.upNextStyles,
-            config?.upNextStyle ?? "centre",
-            upNextShown.current,
-          )}
+          style={upNextDesign}
           secondsToStart={secondsToNext}
           copy={{
             title: nowNext.next.title,
@@ -467,7 +507,7 @@ export function ChannelBreaks({ children, nowNext }: Props) {
             pillar: nowNext.next.pillar,
             pillars: nowNext.next.pillars,
             lineup: nowNext.lineup,
-            templateUrl: config?.upNextUrl || undefined,
+            templateUrl: config?.upNext.url || undefined,
           }}
         />
       ) : null}

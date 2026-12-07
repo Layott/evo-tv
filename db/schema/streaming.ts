@@ -62,6 +62,11 @@ export const streams = pgTable(
     posterUrl: text("poster_url").notNull().default(""),
     /** One line under the title on the hero. Empty renders nothing. */
     tagline: text("tagline").notNull().default(""),
+    /**
+     * This stream's own on-air cards (lower third and full-screen card), or null
+     * to use the channel settings. Shape and rules: `lib/channel-breaks-shape.ts`.
+     */
+    onAirSettings: jsonb("on_air_settings").$type<Record<string, unknown> | null>(),
     isLive: boolean("is_live").notNull().default(false),
     startedAt: text("started_at"),
     endedAt: text("ended_at"),

@@ -175,6 +175,7 @@ export const HOW_TO = {
       { term: "Placement", detail: "Choose it first. It decides whether the creative is a video or an image, and what size it should be." },
       { term: "Weight", detail: "How often this ad is picked against others in the same placement. Two ads at 100 and 50 serve twice as often as each other. It is not a priority or a budget." },
       { term: "Channel break", detail: "The ad that plays at the interval set below, on the always-on channel only." },
+      { term: "On-air cards", detail: "The lower third and the full-screen card. Each has an On and Off switch, how many times it goes up, and an ordered list of designs it works through, wrapping round. They can be set for the whole channel or for one stream." },
       { term: "Filler when the feed drops", detail: "What covers the screen when the encoder stops. It works whether or not ad breaks are switched on." },
     ],
     watchOut:

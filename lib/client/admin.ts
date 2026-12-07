@@ -161,8 +161,14 @@ export async function adminDeleteStream(id: string): Promise<void> {
   await apiSend("DELETE", `/api/admin/streams/${encodeURIComponent(id)}`);
 }
 
-export async function adminRestoreStream(id: string): Promise<void> {
-  await apiSend("POST", `/api/admin/streams/${encodeURIComponent(id)}/restore`);
+export async function adminRestoreStream(
+  id: string,
+): Promise<{ isMainChannel: boolean }> {
+  const res = await apiSend<{ isMainChannel?: boolean } | undefined>(
+    "POST",
+    `/api/admin/streams/${encodeURIComponent(id)}/restore`,
+  );
+  return { isMainChannel: Boolean(res?.isMainChannel) };
 }
 
 export async function adminForceEndStream(id: string): Promise<void> {
