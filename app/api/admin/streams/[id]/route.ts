@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { emit } from "@/lib/sse/bus";
+import { isValidRungSelection } from "@/lib/video/rungs";
 import { PILLAR_INPUT_ERROR, pillarColumns, readPillarsFromBody, type Pillar } from "@/lib/pillars";
 
 /**
@@ -121,6 +122,8 @@ export async function PATCH(
     isMainChannel?: boolean;
     posterUrl?: string;
     tagline?: string;
+    serverLadderEnabled?: boolean;
+    serverLadderRungs?: string[];
   } | null;
   if (!body) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
@@ -152,6 +155,8 @@ export async function PATCH(
     isMainChannel?: boolean;
     posterUrl?: string;
     tagline?: string;
+    serverLadderEnabled?: boolean;
+    serverLadderRungs?: string[];
   } = {};
 
   /*
@@ -266,6 +271,27 @@ export async function PATCH(
         .where(eq(schema.streams.isMainChannel, true));
     }
     update.isMainChannel = body.isMainChannel;
+  }
+
+  /*
+   * Server-side ladder: the office sends one input and the transcoder makes the
+   * rungs listed here. A selection must name at least one known rung; an empty
+   * one would switch the ladder on and publish nothing.
+   */
+  if ("serverLadderEnabled" in body) {
+    if (typeof body.serverLadderEnabled !== "boolean") {
+      return NextResponse.json({ error: "serverLadderEnabled must be a boolean" }, { status: 400 });
+    }
+    update.serverLadderEnabled = body.serverLadderEnabled;
+  }
+  if ("serverLadderRungs" in body) {
+    if (!isValidRungSelection(body.serverLadderRungs)) {
+      return NextResponse.json(
+        { error: "serverLadderRungs must list at least one of _low, _mid, _hi, _fhd" },
+        { status: 400 },
+      );
+    }
+    update.serverLadderRungs = body.serverLadderRungs;
   }
 
   if ("posterUrl" in body) {
