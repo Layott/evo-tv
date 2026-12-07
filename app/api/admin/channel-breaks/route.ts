@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
 
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
@@ -7,17 +6,21 @@ import {
   CHANNEL_BREAKS_FLAG_KEY,
   readChannelBreaks,
   normalizeChannelBreaks,
-  OVERLAY_STYLES,
-  UP_NEXT_STYLES,
 } from "@/lib/channel-breaks";
+import {
+  channelBreaksV1Schema,
+  channelBreaksV2Schema,
+} from "@/lib/channel-breaks-schema";
 import { writeAudit } from "@/lib/api/audit";
 
 /**
  * GET  /api/admin/channel-breaks - support_admin+. The channel's rhythm.
  * PUT  /api/admin/channel-breaks - support_admin+. Replaces it.
  *
- * Viewers read the same values through `GET /api/channel/breaks`, which also
- * tells them whether their own subscription removes the ads.
+ * These are the channel-wide settings. A stream's own on-air cards are under
+ * `/api/admin/channel-breaks/streams/[id]`. Viewers read the settings in force
+ * through `GET /api/channel/breaks`, which also tells them whether their own
+ * subscription removes the ads.
  */
 
 export async function GET() {
@@ -25,27 +28,6 @@ export async function GET() {
   if (!guard.ok) return guard.response;
   return NextResponse.json(await readChannelBreaks());
 }
-
-const putSchema = z.object({
-  enabled: z.boolean(),
-  // Zero is a real value: it turns that one thing off without disabling the
-  // rest, which is how you run announcements without ads, or the reverse.
-  adIntervalMin: z.number().int().min(0).max(240),
-  adMaxSec: z.number().int().min(5).max(180),
-  overlayIntervalMin: z.number().int().min(0).max(240),
-  overlayDurationSec: z.number().int().min(3).max(60),
-  fillerOnDrop: z.boolean(),
-  // The on-screen furniture. Optional so an older client, or a form that has
-  // not been redeployed yet, keeps working and simply leaves them at default.
-  lowerThirdStyles: z.array(z.enum(OVERLAY_STYLES)).max(10).optional(),
-  lowerThirdStyle: z.enum(OVERLAY_STYLES).optional(),
-  lowerThirdUrl: z.string().trim().max(500).optional(),
-  upNextStyles: z.array(z.enum(UP_NEXT_STYLES)).max(10).optional(),
-  upNextStyle: z.enum(UP_NEXT_STYLES).optional(),
-  upNextUrl: z.string().trim().max(500).optional(),
-  upNextLeadMin: z.number().int().min(0).max(60).optional(),
-  upNextSec: z.number().int().min(3).max(60).optional(),
-});
 
 export async function PUT(req: NextRequest) {
   const guard = await requireMinRole("support_admin");
@@ -57,7 +39,12 @@ export async function PUT(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const parsed = putSchema.safeParse(body);
+
+  // The current form sends version 2. The shipped app's admin screen still
+  // sends version 1, which is upgraded by the same parser that reads old rows.
+  const isV2 =
+    typeof body === "object" && body !== null && (body as { version?: unknown }).version === 2;
+  const parsed = (isV2 ? channelBreaksV2Schema : channelBreaksV1Schema).safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
@@ -77,7 +64,7 @@ export async function PUT(req: NextRequest) {
     .values({
       key: CHANNEL_BREAKS_FLAG_KEY,
       enabled: true,
-      description: "Channel ad breaks, on-air card, and filler when the feed drops",
+      description: "Channel ad breaks, on-air cards, and filler when the feed drops",
       payload,
     })
     .onConflictDoUpdate({

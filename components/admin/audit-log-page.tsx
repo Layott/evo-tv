@@ -157,6 +157,15 @@ const FIELD_LABELS: Record<string, string> = {
   upNextStyles: "Full-screen cards in rotation",
   upNextLeadMin: "Full-screen card, minutes before",
   upNextSec: "Full-screen card holds for",
+  lowerThird: "Lower third",
+  upNext: "Full-screen card",
+  designs: "Designs in order",
+  times: "Times it goes up",
+  everyMin: "Minutes between appearances",
+  durationSec: "How long it stays",
+  holdSec: "How long it holds",
+  leadMin: "First one, minutes before",
+  mode: "How often",
   enabled: "Switched on",
 
   // Broadcast state.
