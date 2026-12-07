@@ -7,6 +7,7 @@ import { ArrowLeft, BarChart3, Coins, Film, Lock, Mic2, Users } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/components/providers";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -28,7 +29,8 @@ export function DashboardShell({ children, title, description, actions }: Dashbo
   const pathname = usePathname();
   const router = useRouter();
 
-  const allowed = role === "admin" || role === "premium";
+  // Admin and above, not just the word "admin": a head admin was refused.
+  const allowed = hasMinRole(role, "admin") || role === "premium";
 
   if (!allowed) {
     return (

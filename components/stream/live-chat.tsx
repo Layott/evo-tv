@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { MessageItem } from "@/components/chat/message-item";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
 import { cn } from "@/lib/utils";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 
 const MAX_MSGS = 200;
 const CHAR_LIMIT = 400;
@@ -48,8 +49,11 @@ export function LiveChat({
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const stuckToBottom = React.useRef(true);
 
-  const isAdmin = role === "admin";
-  const canToggleSubs = role === "admin" || role === "premium";
+  // Pin, delete and ban answer to moderator and up on the server, so the
+  // buttons do too. `role === "admin"` hid them from the head admin and from
+  // the moderators they exist for.
+  const isAdmin = hasMinRole(role, "moderator");
+  const canToggleSubs = hasMinRole(role, "admin") || role === "premium";
 
   // Initial load
   React.useEffect(() => {
@@ -244,7 +248,7 @@ export function LiveChat({
 
   const visibleMessages = subsOnly
     ? messages.filter(
-        (m) => m.userRole === "premium" || m.userRole === "admin"
+        (m) => m.userRole === "premium" || hasMinRole(m.userRole, "admin")
       )
     : messages;
 
