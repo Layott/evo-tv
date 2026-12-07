@@ -86,6 +86,20 @@ export async function GET(req: NextRequest) {
         maturityRating: schema.streams.maturityRating,
         reconnectWindowSec: schema.streams.reconnectWindowSec,
         pillar: schema.streams.pillar,
+        /*
+         * Which stream is the main channel. Missing here, the screen could not
+         * mark it: "Make main channel" said "This is now the main channel" and
+         * the row and the editor went on looking exactly as before, with the
+         * button still offering to make it the main channel. The rest of this
+         * block is every other column the editor writes, for the same reason;
+         * `pnpm readback:coverage` fails when one is left out.
+         */
+        isMainChannel: schema.streams.isMainChannel,
+        posterUrl: schema.streams.posterUrl,
+        tagline: schema.streams.tagline,
+        contentTags: schema.streams.contentTags,
+        offlineByOperator: schema.streams.offlineByOperator,
+        feedLostAt: schema.streams.feedLostAt,
         scheduledStartAt: schema.streams.scheduledStartAt,
         scheduledDurationMin: schema.streams.scheduledDurationMin,
         createdAt: schema.streams.createdAt,

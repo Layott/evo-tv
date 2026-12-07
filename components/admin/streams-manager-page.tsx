@@ -215,7 +215,17 @@ export function StreamsManagerPage() {
             <img src={row.thumbnailUrl} alt="" className="h-full w-full object-cover" />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium text-foreground">{row.title}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-medium text-foreground">{row.title}</span>
+              {/* The flagship, marked where the operator looks for it. Without
+                  this the list gave no sign which stream the home page hero,
+                  /channel and the app's channel tab were pointing at. */}
+              {row.isMainChannel ? (
+                <StatusBadge tone="blue" className="shrink-0">
+                  Main channel
+                </StatusBadge>
+              ) : null}
+            </div>
             <div className="truncate text-xs text-muted-foreground">{row.streamerName}</div>
           </div>
         </div>
@@ -574,13 +584,18 @@ export function StreamsManagerPage() {
 
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <Info label="Status">
-                    {selected.isLive ? (
-                      <StatusBadge tone="red" dot>
-                        LIVE
-                      </StatusBadge>
-                    ) : (
-                      <StatusBadge tone="neutral">Offline</StatusBadge>
-                    )}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {selected.isLive ? (
+                        <StatusBadge tone="red" dot>
+                          LIVE
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone="neutral">Offline</StatusBadge>
+                      )}
+                      {selected.isMainChannel ? (
+                        <StatusBadge tone="blue">Main channel</StatusBadge>
+                      ) : null}
+                    </span>
                   </Info>
                   <Info label="Tier">
                     {selected.isPremium ? (
@@ -786,24 +801,19 @@ export function StreamsManagerPage() {
                       variant="outline"
                       size="sm"
                       className={
-                        (selected as Stream & { isMainChannel?: boolean })
-                          .isMainChannel
-                          ? "bg-sky-500/25 text-sky-100 hover:bg-sky-500/25"
+                        selected.isMainChannel
+                          ? "bg-blue-500/25 text-blue-100 hover:bg-blue-500/30"
                           : "bg-card text-foreground hover:bg-accent"
                       }
                       onClick={() =>
                         mainChannelMut.mutate({
                           row: selected,
-                          value: !(selected as Stream & { isMainChannel?: boolean })
-                            .isMainChannel,
+                          value: !selected.isMainChannel,
                         })
                       }
                     >
                       <Pin className="h-3.5 w-3.5" />
-                      {(selected as Stream & { isMainChannel?: boolean })
-                        .isMainChannel
-                        ? "Main channel"
-                        : "Make main channel"}
+                      {selected.isMainChannel ? "Remove as main channel" : "Make main channel"}
                     </Button>
                     {/* Force-end a broadcast. The app's admin has always had
                         this; on the web a stream stuck live could only be
