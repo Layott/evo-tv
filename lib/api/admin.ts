@@ -6,7 +6,7 @@ import { hasMinRole } from "@/lib/auth/roles";
 import { eq } from "drizzle-orm";
 import { hasCapability, type Capability } from "@/lib/auth/capabilities";
 import type { SessionUser } from "@/lib/auth";
-import { sectionForAudit } from "@/lib/api/audit-section";
+import { writeAudit } from "@/lib/api/audit-write";
 
 export type AdminGuardOk = {
   ok: true;
@@ -103,18 +103,7 @@ export async function requireCapability(
   };
 }
 
-/**
- * Generate a prefixed random id using crypto.getRandomValues (16 hex chars = 8 bytes).
- */
-export function generateId(prefix: string): string {
-  return (
-    prefix +
-    "_" +
-    Array.from(crypto.getRandomValues(new Uint8Array(8)))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("")
-  );
-}
+export { generateId } from "@/lib/api/ids";
 
 /**
  * What was acted on. A free string rather than a union, because the log has to
@@ -124,86 +113,13 @@ export function generateId(prefix: string): string {
 export type AuditTargetType = string;
 export type AuditAction = string;
 
-/**
- * The fields that actually changed, and what they were.
- *
- * A log that stores the whole row twice is unreadable and leaks columns nobody
- * asked about; one that stores only the new value cannot answer "what was it
- * before". This keeps the intersection: every key whose value moved, on both
- * sides.
- */
-export function diffFields(
-  before: Record<string, unknown> | null | undefined,
-  after: Record<string, unknown> | null | undefined,
-): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
-  if (!before || !after) return null;
-  const b: Record<string, unknown> = {};
-  const a: Record<string, unknown> = {};
-  for (const key of Object.keys(after)) {
-    const was = before[key];
-    const now = after[key];
-    if (JSON.stringify(was) === JSON.stringify(now)) continue;
-    b[key] = was ?? null;
-    a[key] = now ?? null;
-  }
-  return Object.keys(a).length > 0 ? { before: b, after: a } : null;
-}
+export { diffFields } from "@/lib/api/audit-diff";
 
 /**
- * Insert a row into audit_log. Best-effort: we wrap in try/catch so an audit
- * failure never blocks the underlying mutation response.
+ * The single audit writer lives in `lib/api/audit-write.ts`; this is the same
+ * function, so every import path records the same complete row.
  */
-export async function writeAudit(params: {
-  actorId: string;
-  /** The role held at the time. History does not move when somebody is promoted. */
-  actorRole?: string | null;
-  /** Which room this belonged to, so the log can be read one room at a time. */
-  capability?: Capability | null;
-  action: AuditAction;
-  targetType: AuditTargetType;
-  targetId: string;
-  /** The record as it was, and as it became. Pass whole rows; only the changes are stored. */
-  before?: Record<string, unknown> | null;
-  after?: Record<string, unknown> | null;
-  meta?: Record<string, unknown> | null;
-}): Promise<void> {
-  try {
-    const changed = diffFields(params.before, params.after);
-    // Where the request came from. Behind Caddy the first hop is the client.
-    let ip: string | null = null;
-    let userAgent: string | null = null;
-    try {
-      const { headers } = await import("next/headers");
-      const h = await headers();
-      ip =
-        h.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-        h.get("x-real-ip") ??
-        null;
-      userAgent = h.get("user-agent");
-    } catch {
-      // Outside a request (a cron job, a script). The action still gets logged.
-    }
-    await db.insert(schema.auditLog).values({
-      id: generateId("audit"),
-      actorId: params.actorId,
-      actorRole: params.actorRole ?? (await currentRole(params.actorId)),
-      capability:
-        params.capability ??
-        (sectionForAudit(params.action, params.targetType) as Capability | null),
-      action: params.action,
-      targetType: params.targetType,
-      targetId: params.targetId,
-      before: changed?.before ?? null,
-      after: changed?.after ?? null,
-      ip,
-      userAgent,
-      meta: (params.meta ?? null) as Record<string, unknown> | null,
-      createdAt: new Date().toISOString(),
-    });
-  } catch {
-    // Swallow audit errors so they cannot break the primary mutation.
-  }
-}
+export { writeAudit } from "@/lib/api/audit-write";
 
 /**
  * The same thing, with the actor and the room filled in from the guard.

@@ -21,7 +21,7 @@
     "email:authorize": "node --conditions=react-server --import tsx scripts/gmail-authorize.ts",
     "db:reset": "node -e \"require('fs').rmSync('./data',{recursive:true,force:true})\" && pnpm db:migrate",
     "db:studio": "drizzle-kit studio",
-    "audit:coverage": "node scripts/audit-coverage.mjs --max 0",
+    "audit:coverage": "node scripts/audit-coverage.mjs --max 0 --max-bare 27",
     "geoip:download": "bash deploy/geoip-refresh.sh ./data/city.mmdb",
     "seo:coverage": "node scripts/seo-coverage.mjs --max 0"
   },

@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
     actorId: guard.user.id,
     actorRole: guard.role,
     capability: "commerce",
-    action: "create",
+    action: "ad.create",
     targetType: "ad",
     targetId: id,
     before: null,

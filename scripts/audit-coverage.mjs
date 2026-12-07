@@ -55,6 +55,8 @@ function callBody(src, from) {
 }
 
 const missing = [];
+/** Actions written as a bare verb, which the log cannot say what they acted on. */
+const bare = [];
 let total = 0;
 
 for (const dir of SEARCH_DIRS) {
@@ -86,6 +88,13 @@ for (const dir of SEARCH_DIRS) {
         body.includes(`${key}:`) ||
         body.includes(`${key},`) ||
         body.includes(`${key} }`);
+      if (action !== "(dynamic)" && !action.includes(".")) {
+        bare.push({
+          action,
+          file: path.relative(ROOT, file).replace(/\\/g, "/"),
+          line: src.slice(0, match.index).split("\n").length,
+        });
+      }
       const hasBefore = carries("before");
       const hasAfter = carries("after");
       const oneSided = ONE_SIDED.some((verb) => action.endsWith(verb));
@@ -109,6 +118,19 @@ for (const row of missing) {
 console.log(
   `\n${total} audit writes, ${missing.length} record nothing about what changed.`,
 );
+
+console.log(`${bare.length} audit writes use a bare verb instead of <thing>.<verb>.`);
+for (const row of bare) console.log(`  bare: ${row.action.padEnd(10)} ${row.file}:${row.line}`);
+
+const bareFlag = process.argv.indexOf("--max-bare");
+if (bareFlag !== -1) {
+  const maxBare = Number(process.argv[bareFlag + 1] ?? 0);
+  if (bare.length > maxBare) {
+    console.error(`
+Over the ceiling of ${maxBare} bare-verb actions. Name the thing: "ad.create", not "create".`);
+    process.exit(1);
+  }
+}
 
 const maxFlag = process.argv.indexOf("--max");
 if (maxFlag !== -1) {
