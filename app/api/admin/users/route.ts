@@ -7,6 +7,7 @@ import { requireCapability } from "@/lib/api/admin";
 import { requireMinRole } from "@/lib/auth/guards";
 import { canGrantRole, roleRank, type PlatformRole } from "@/lib/auth/roles";
 import { writeAudit } from "@/lib/api/audit";
+import { newestIso } from "@/lib/auth/presence-rules";
 import { LAST_ADMIN_MESSAGE, wouldEmptyAdminRoster } from "@/lib/api/admin-roster";
 
 const PLATFORM_ROLES: [PlatformRole, ...PlatformRole[]] = [
@@ -153,7 +154,10 @@ export async function GET(req: NextRequest) {
       // Falling back to where they actually signed in from beats "NG" for all.
       country: r.profiles?.country || loginCountry.get(r.user.id) || "",
       suspended: suspended.has(r.user.id),
-      lastActive: lastActive.get(r.user.id) ?? null,
+      lastActive: newestIso(
+        r.user.lastSeenAt ? r.user.lastSeenAt.toISOString() : null,
+        lastActive.get(r.user.id) ?? null,
+      ),
       deletedAt: r.user.deletedAt
         ? new Date(r.user.deletedAt).toISOString()
         : null,

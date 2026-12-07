@@ -17,6 +17,7 @@ import {
 } from "@/lib/client";
 import { listTrendingClips } from "@/lib/client";
 import { listEvents } from "@/lib/client";
+import { pillarsLabel } from "@/lib/pillars";
 
 function fmtViewers(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -147,15 +148,19 @@ export default function ChannelPage() {
             <div className="mb-2 flex items-center gap-3">
               {/* The mark is a light logo, so its tile stays ink on either theme
                   rather than following the surface tokens. */}
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink p-2">
+              <Link
+                href="/home"
+                aria-label="EVO TV home"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+              >
                 <Image
                   src="/evo-logo/evo-tv-152.png"
-                  alt="EVO TV"
+                  alt=""
                   width={56}
                   height={56}
                   className="object-contain"
                 />
-              </div>
+              </Link>
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
                   {channel?.title ?? "EVO TV Channel"}
@@ -273,7 +278,7 @@ export default function ChannelPage() {
                         </span>
                       ) : (
                         <span className="inline-flex rounded-md border border-border bg-card px-2 py-0.5 text-[10px] text-muted-foreground">
-                          {row.pillar}
+                          {pillarsLabel(row.pillars)}
                         </span>
                       )}
                     </td>

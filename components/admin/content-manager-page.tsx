@@ -59,16 +59,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
-import { PageHeader } from "./page-header";
+import { SectionHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { StatusBadge } from "./status-badge";
 import { formatDate, formatNgn, formatNumber } from "./utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
-type ContentTab = "games" | "teams" | "players" | "events";
+export type ContentTab = "games" | "teams" | "players" | "events";
 
-export function ContentManagerPage() {
-  const [tab, setTab] = React.useState<ContentTab>("games");
+/**
+ * Embedded, the host page owns the tab bar and passes the active tab in.
+ */
+export function ContentManagerPage({
+  embedded = false,
+  tab: controlledTab,
+}: { embedded?: boolean; tab?: ContentTab } = {}) {
+  const [ownTab, setTab] = React.useState<ContentTab>("games");
+  const tab = controlledTab ?? ownTab;
 
   const queryClient = useQueryClient();
 
@@ -200,21 +207,24 @@ export function ContentManagerPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title="Content"
         description="Manage games, teams, players and esports events."
         actions={newButton}
       />
-      <HowTo page="content" />
+      {embedded ? null : <HowTo page="content" />}
       
       <Tabs value={tab} onValueChange={(v) => setTab(v as ContentTab)}>
         <div className="flex flex-wrap items-center gap-3">
+          {embedded ? null : (
           <TabsList className="bg-card">
             <TabsTrigger value="games">Games</TabsTrigger>
             <TabsTrigger value="teams">Teams</TabsTrigger>
             <TabsTrigger value="players">Players</TabsTrigger>
             <TabsTrigger value="events">Events</TabsTrigger>
           </TabsList>
+          )}
           <div className="relative ml-auto w-full max-w-xs">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input

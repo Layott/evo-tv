@@ -1,3 +1,5 @@
+import type { Pillar } from "@/lib/pillars";
+
 import { apiGet } from "./_fetch";
 
 /**
@@ -13,13 +15,16 @@ import { apiGet } from "./_fetch";
  * a Postgres client at build time.
  */
 
-export type EpgPillar = "esports" | "anime" | "lifestyle";
+export type EpgPillar = Pillar;
 export type EpgKind = "live_stream" | "episode" | "match" | "grid";
 
 export interface EpgRow {
   id: string;
   kind: EpgKind;
+  /** The first pillar, for older readers. */
   pillar: EpgPillar;
+  /** Every pillar the programme sits under. */
+  pillars: EpgPillar[];
   title: string;
   subtitle: string;
   thumbnailUrl: string;

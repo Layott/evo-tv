@@ -24,11 +24,15 @@ export function AdminSidebar() {
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-background md:flex">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-4">
+      <Link
+        href="/home"
+        aria-label="EVO TV home"
+        className="flex items-center gap-2 border-b border-border px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400"
+      >
         {}
         <img
           src="/evo-logo/evo-tv-152.png"
-          alt="EVO TV"
+          alt=""
           width={28}
           height={28}
           className="object-contain"
@@ -37,7 +41,7 @@ export function AdminSidebar() {
           <div className="text-sm font-semibold text-foreground">EVO TV</div>
           <div className="text-[10px] text-sky-400">Admin CMS</div>
         </div>
-      </div>
+      </Link>
 
       <nav className="flex-1 overflow-y-auto px-2 py-3">
         {items.map((item) => (

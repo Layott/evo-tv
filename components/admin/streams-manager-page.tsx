@@ -58,7 +58,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
+import { pillarsOf, type Pillar } from "@/lib/pillars";
 import { PageHeader } from "./page-header";
+import { PillarPicker } from "./pillar-picker";
 import { HowTo } from "./how-to";
 import { StatusBadge } from "./status-badge";
 import { formatCompact, timeAgo } from "./utils";
@@ -215,7 +217,17 @@ export function StreamsManagerPage() {
             <img src={row.thumbnailUrl} alt="" className="h-full w-full object-cover" />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium text-foreground">{row.title}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-medium text-foreground">{row.title}</span>
+              {/* The flagship, marked where the operator looks for it. Without
+                  this the list gave no sign which stream the home page hero,
+                  /channel and the app's channel tab were pointing at. */}
+              {row.isMainChannel ? (
+                <StatusBadge tone="blue" className="shrink-0">
+                  Main channel
+                </StatusBadge>
+              ) : null}
+            </div>
             <div className="truncate text-xs text-muted-foreground">{row.streamerName}</div>
           </div>
         </div>
@@ -297,7 +309,7 @@ export function StreamsManagerPage() {
         title: payload.title,
         description: payload.description,
         gameId: payload.gameId,
-        pillar: payload.pillar,
+        pillars: payload.pillars,
         eventId: payload.eventId || null,
         streamerName: payload.streamerName,
         isPremium: payload.isPremium,
@@ -393,7 +405,7 @@ export function StreamsManagerPage() {
         title: payload.title,
         description: payload.description,
         gameId: payload.gameId,
-        pillar: payload.pillar,
+        pillars: payload.pillars,
         eventId: payload.eventId || null,
         streamerName: payload.streamerName,
         isPremium: payload.isPremium,
@@ -574,13 +586,18 @@ export function StreamsManagerPage() {
 
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <Info label="Status">
-                    {selected.isLive ? (
-                      <StatusBadge tone="red" dot>
-                        LIVE
-                      </StatusBadge>
-                    ) : (
-                      <StatusBadge tone="neutral">Offline</StatusBadge>
-                    )}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {selected.isLive ? (
+                        <StatusBadge tone="red" dot>
+                          LIVE
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone="neutral">Offline</StatusBadge>
+                      )}
+                      {selected.isMainChannel ? (
+                        <StatusBadge tone="blue">Main channel</StatusBadge>
+                      ) : null}
+                    </span>
                   </Info>
                   <Info label="Tier">
                     {selected.isPremium ? (
@@ -786,24 +803,19 @@ export function StreamsManagerPage() {
                       variant="outline"
                       size="sm"
                       className={
-                        (selected as Stream & { isMainChannel?: boolean })
-                          .isMainChannel
-                          ? "bg-sky-500/25 text-sky-100 hover:bg-sky-500/25"
+                        selected.isMainChannel
+                          ? "bg-blue-500/25 text-blue-100 hover:bg-blue-500/30"
                           : "bg-card text-foreground hover:bg-accent"
                       }
                       onClick={() =>
                         mainChannelMut.mutate({
                           row: selected,
-                          value: !(selected as Stream & { isMainChannel?: boolean })
-                            .isMainChannel,
+                          value: !selected.isMainChannel,
                         })
                       }
                     >
                       <Pin className="h-3.5 w-3.5" />
-                      {(selected as Stream & { isMainChannel?: boolean })
-                        .isMainChannel
-                        ? "Main channel"
-                        : "Make main channel"}
+                      {selected.isMainChannel ? "Remove as main channel" : "Make main channel"}
                     </Button>
                     {/* Force-end a broadcast. The app's admin has always had
                         this; on the web a stream stuck live could only be
@@ -1149,8 +1161,8 @@ interface NewStreamPayload {
   eventId: string;
   streamerName: string;
   isPremium: boolean;
-  /** Null means unfiled: none of the three pillars. */
-  pillar: "esports" | "anime" | "lifestyle" | null;
+  /** Every pillar the programme sits under. Empty means unfiled. */
+  pillars: Pillar[];
   thumbnailUrl: string;
 }
 
@@ -1188,11 +1200,8 @@ function CreateStreamDrawer({
   const [eventId, setEventId] = React.useState<string>("none");
   const [streamerName, setStreamerName] = React.useState("EVO TV Official");
   const [isPremium, setIsPremium] = React.useState(false);
-  // "none" is the sentinel for unfiled: Radix Select cannot carry an empty
-  // value, and null is what the API is sent.
-  const [pillar, setPillar] = React.useState<
-    NonNullable<NewStreamPayload["pillar"]> | "none"
-  >("none");
+  // Any number of pillars; an empty list is "No pillar" (unfiled).
+  const [pillars, setPillars] = React.useState<Pillar[]>([]);
 
   // Seeded from the stream when correcting one, blank when creating. Keyed on
   // `open` so reopening always reflects the row as it stands, not what was
@@ -1206,9 +1215,9 @@ function CreateStreamDrawer({
     setEventId(initial?.eventId ?? "none");
     setStreamerName(initial?.streamerName ?? "EVO TV Official");
     setIsPremium(initial?.isPremium ?? false);
-    setPillar(
-      (initial?.pillar as NewStreamPayload["pillar"] | undefined) ?? "esports",
-    );
+    // A stream being corrected shows what it holds, including none. Only a
+    // brand new stream starts on esports.
+    setPillars(initial ? pillarsOf(initial) : ["esports"]);
   }, [open, initial]);
 
   // Only the title is genuinely required. A game is meaningless for two of the
@@ -1282,26 +1291,12 @@ function CreateStreamDrawer({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Pillar</Label>
-            <Select
-              value={pillar}
-              onValueChange={(v) =>
-                setPillar(v as NonNullable<NewStreamPayload["pillar"]> | "none")
-              }
-            >
-              <SelectTrigger className="w-full border-border bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">No pillar</SelectItem>
-                <SelectItem value="esports">Esports</SelectItem>
-                <SelectItem value="anime">Anime</SelectItem>
-                <SelectItem value="lifestyle">Lifestyle</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label>Pillars</Label>
+            <PillarPicker value={pillars} onChange={setPillars} />
             <p className="text-xs text-muted-foreground">
-              What the programme is. Drives the filters on the schedule and the
-              week grid. Leave it as No pillar for anything that is none of the
+              What the programme is. Pick one, or several when it belongs to more
+              than one: it then shows under each of those filters on the schedule
+              and the week grid. Pick none for anything that is none of the
               three: it will show under Everything and under no filter.
             </p>
           </div>
@@ -1356,7 +1351,7 @@ function CreateStreamDrawer({
                 eventId: eventId === "none" ? "" : eventId,
                 streamerName: streamerName.trim() || "EVO TV Official",
                 isPremium,
-                pillar: pillar === "none" ? null : pillar,
+                pillars,
                 thumbnailUrl,
               })
             }

@@ -65,21 +65,27 @@ export function AdminMobileNav() {
           className="w-[17rem] border-border bg-background p-0 text-foreground"
         >
           <SheetHeader className="border-b border-border px-4 py-4">
-            <SheetTitle className="flex items-center gap-2 text-left text-foreground">
-              {}
-              <img
-                src="/evo-logo/evo-tv-152.png"
-                alt=""
-                width={28}
-                height={28}
-                className="object-contain"
-              />
-              <span>
-                <span className="block text-sm font-semibold">EVO TV</span>
-                <span className="block text-[10px] text-sky-400">
-                  Admin CMS
+            <SheetTitle className="text-left text-foreground">
+              <Link
+                href="/home"
+                aria-label="EVO TV home"
+                className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+              >
+                {}
+                <img
+                  src="/evo-logo/evo-tv-152.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="object-contain"
+                />
+                <span>
+                  <span className="block text-sm font-semibold">EVO TV</span>
+                  <span className="block text-[10px] text-sky-400">
+                    Admin CMS
+                  </span>
                 </span>
-              </span>
+              </Link>
             </SheetTitle>
           </SheetHeader>
 
