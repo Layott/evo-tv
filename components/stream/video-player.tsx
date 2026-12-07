@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import type HlsType from "hls.js";
 import { toast } from "sonner";
+import { overlaysVisible } from "@/lib/video/controls-visibility";
 import {
   getCaptionPhrasesSync,
   listCaptionLanguages,
@@ -781,6 +782,19 @@ export function VideoPlayer({
     return () => el.removeEventListener("keydown", handler);
   }, [togglePlay, toggleMute, toggleFullscreen, seekBy, adjustVolume]);
 
+  // A touch that lands while the overlays are hidden only reveals them; the
+  // click the browser synthesises right after must not also pause playback.
+  const touchRevealedRef = React.useRef(false);
+  const onContainerTouch = () => {
+    touchRevealedRef.current = !overlaysVisible(showControls, playing);
+    if (touchRevealedRef.current) {
+      setTimeout(() => {
+        touchRevealedRef.current = false;
+      }, 500);
+    }
+    scheduleHide();
+  };
+
   // Auto-hide controls
   const scheduleHide = React.useCallback(() => {
     if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
@@ -852,6 +866,8 @@ export function VideoPlayer({
       tabIndex={0}
       onMouseMove={scheduleHide}
       onClick={scheduleHide}
+      onTouchStart={onContainerTouch}
+      onFocus={scheduleHide}
       className={cn(
         "relative w-full bg-black outline-none select-none group",
         "aspect-video overflow-hidden",
@@ -886,6 +902,10 @@ export function VideoPlayer({
         className="absolute inset-0 h-full w-full object-contain bg-black"
         onClick={(e) => {
           e.stopPropagation();
+          if (touchRevealedRef.current) {
+            touchRevealedRef.current = false;
+            return;
+          }
           togglePlay();
         }}
       />
@@ -943,7 +963,13 @@ export function VideoPlayer({
        * act on it. Staff read the real figures in the live control room.
        */}
       {isLive && (
-        <div className="absolute top-3 left-3 z-20 flex items-center gap-2">
+        <div
+          className={cn(
+            "pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 transition-opacity motion-reduce:transition-none",
+            // Same state as the control bar below: one idle timer, not two.
+            overlaysVisible(showControls, playing) ? "opacity-100" : "opacity-0",
+          )}
+        >
           <div className="flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
             <span className="size-2 rounded-full bg-paper" />
             Live
@@ -1009,8 +1035,8 @@ export function VideoPlayer({
       {/* Controls overlay */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-20 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity",
-          showControls || !playing ? "opacity-100" : "opacity-0"
+          "absolute inset-x-0 bottom-0 z-20 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity motion-reduce:transition-none",
+          overlaysVisible(showControls, playing) ? "opacity-100" : "opacity-0"
         )}
         onClick={(e) => e.stopPropagation()}
       >
