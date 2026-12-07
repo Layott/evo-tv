@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/components/providers";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { FillerScreen } from "@/components/stream/filler-screen";
+import { decideFiller } from "@/lib/media/channel-filler";
 import { ChannelBreaks } from "@/components/stream/channel-breaks";
 import { PollResultOverlay } from "@/components/stream/poll-result-overlay";
 import { useStreamHeartbeat } from "@/hooks/use-stream-heartbeat";
@@ -193,6 +194,55 @@ export default function StreamPage() {
     );
   }
 
+  /*
+   * The main channel's off-air loop is decided by the same rule as the home hero
+   * (lib/media/channel-filler.ts). Other streams keep their own behaviour.
+   */
+  const mainFiller = stream.isMainChannel
+    ? decideFiller({
+        channel: { isLive: stream.isLive, hlsUrl: stream.hlsUrl ?? "" },
+        signedIn: !requiresAuth,
+      })
+    : null;
+  const playFeed = Boolean(stream.hlsUrl) && !mainFiller?.filler;
+
+  const gateCard = (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <Lock className="size-6 text-muted-foreground" />
+      <p className="text-base font-semibold text-foreground">Sign in to watch</p>
+      <p className="max-w-sm text-sm text-muted-foreground">
+        {stream.isLive
+          ? "This broadcast is live now. Free to watch with an account."
+          : "Create a free account to watch when this goes live."}
+      </p>
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        <Button asChild className="bg-sky-600 hover:bg-sky-500">
+          <Link href={`/login?next=/stream/${streamId}`}>Sign in</Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="bg-card text-foreground hover:bg-accent"
+        >
+          <Link href={`/signup?next=/stream/${streamId}`}>Create an account</Link>
+        </Button>
+      </div>
+    </div>
+  );
+  const gateFallback = (
+    <div className="relative flex aspect-video w-full items-center justify-center bg-background">
+      {stream.thumbnailUrl ? (
+        <MediaImage
+          src={stream.thumbnailUrl}
+          alt=""
+          seed={stream.id}
+          className="absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+      ) : null}
+      <div className="relative px-6">{gateCard}</div>
+    </div>
+  );
+
   const showPaywall = stream.isPremium && !isPremium;
   const showAd = !showPaywall && ad && !adDone;
 
@@ -224,7 +274,7 @@ export default function StreamPage() {
                 skippable={adSkippable}
                 onSkip={() => setAdDone(true)}
               />
-            ) : stream.hlsUrl ? (
+            ) : playFeed ? (
               /*
                * The real manifest. A live stream used to embed a YouTube
                * rickroll here, and an offline one played /demo/sample.mp4, so
@@ -239,7 +289,7 @@ export default function StreamPage() {
                * one of the two behaved like a channel.
                */
               stream.isMainChannel ? (
-                <ChannelBreaks nowNext={null}>
+                <ChannelBreaks nowNext={null} streamId={stream.id}>
                   {/* The poll result takes the picture at the close, for
                       everybody at the same second. */}
                   <PollResultOverlay streamId={streamId} />
@@ -268,43 +318,18 @@ export default function StreamPage() {
                *
                * The poster still renders behind it, and the title, streamer and
                * schedule are all still on the page, because the point is to ask
-               * someone to sign in, not to hide that anything exists.
+               * someone to sign in, not to hide that anything exists. On the
+               * main channel the filler loops behind the card instead.
                */
-              <div className="relative flex aspect-video w-full items-center justify-center bg-background">
-                {stream.thumbnailUrl ? (
-                  <MediaImage
-                    src={stream.thumbnailUrl}
-                    alt=""
-                    seed={stream.id}
-                    className="absolute inset-0 h-full w-full object-cover opacity-30"
-                  />
-                ) : null}
-                <div className="relative flex flex-col items-center gap-3 px-6 text-center">
-                  <Lock className="size-6 text-muted-foreground" />
-                  <p className="text-base font-semibold text-foreground">
-                    Sign in to watch
-                  </p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {stream.isLive
-                      ? "This broadcast is live now. Free to watch with an account."
-                      : "Create a free account to watch when this goes live."}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                    <Button asChild className="bg-sky-600 hover:bg-sky-500">
-                      <Link href={`/login?next=/stream/${streamId}`}>Sign in</Link>
-                    </Button>
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="bg-card text-foreground hover:bg-accent"
-                    >
-                      <Link href={`/signup?next=/stream/${streamId}`}>
-                        Create an account
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              </div>
+              stream.isMainChannel ? (
+                <FillerScreen
+                  overlay={mainFiller?.signInGate ? gateCard : undefined}
+                >
+                  {gateFallback}
+                </FillerScreen>
+              ) : (
+                gateFallback
+              )
             ) : (
               /*
                * Nothing to play. On the always-on channel that is exactly what
