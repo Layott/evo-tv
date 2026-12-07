@@ -15,6 +15,8 @@ import { useT } from "@/components/providers/i18n-provider";
 import { countUnread } from "@/lib/client";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { isStaffRole } from "@/lib/auth/capabilities";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 
 /**
  * The nav only lists what exists.
@@ -116,9 +118,11 @@ export function TopNav() {
                   Premium
                 </span>
               )}
-              {role === "admin" && (
+              {/* Admin and head admin both. This was `role === "admin"`, so the
+                  head admin, the highest role there is, got no badge. */}
+              {hasMinRole(role, "admin") && (
                 <span className="rounded-sm bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-300">
-                  Admin
+                  {role === "head_admin" ? "Head admin" : "Admin"}
                 </span>
               )}
             </button>
@@ -154,7 +158,11 @@ export function TopNav() {
                 >
                   <Settings className="h-4 w-4" /> Settings
                 </Link>
-                {role === "admin" && (
+                {/* Anyone who can open a section of the dashboard. This was
+                    `role === "admin"`, which hid it from the head admin and from
+                    every single-section role (programmer, broadcast operator,
+                    moderator, finance, support), who had to type /admin. */}
+                {isStaffRole(role) && (
                   <Link
                     href="/admin"
                     onClick={() => setMenu(false)}

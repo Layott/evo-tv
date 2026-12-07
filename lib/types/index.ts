@@ -1,7 +1,15 @@
 export type UUID = string;
 export type ISODate = string;
 
-export type Role = "guest" | "user" | "premium" | "creator" | "admin";
+import type { PlatformRole } from "@/lib/auth/role-catalog";
+
+/**
+ * The signed-in role, which is the platform ladder. This was its own five-name
+ * union with no head_admin, so the client could not even name the highest
+ * role: the session carried "head_admin" and every check typed against this
+ * one could only compare it with "admin", and lose.
+ */
+export type Role = PlatformRole;
 
 /**
  * Content maturity rating. Ordered kids<pg<teen<mature

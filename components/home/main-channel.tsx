@@ -13,6 +13,7 @@ import { PollResultOverlay } from "@/components/stream/poll-result-overlay";
 import { MediaImage } from "@/components/ui/media-image";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { hasCapability } from "@/lib/auth/capabilities";
 
 /**
  * The flagship channel, fixed at the top of the site.
@@ -138,7 +139,8 @@ export function MainChannelHero() {
   // No flagship designated. Say so to an admin, show nothing to everyone else,
   // rather than rendering an empty frame that looks broken.
   if (!channel) {
-    if (role !== "admin") return null;
+    // Whoever can set one (broadcast), head admin included.
+    if (!hasCapability(role, "broadcast")) return null;
     return (
       <div className="mb-8 rounded-2xl bg-card/60 px-6 py-8 text-center">
         <p className="text-sm font-semibold text-foreground">

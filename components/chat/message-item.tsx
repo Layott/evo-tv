@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Pin, Trash2, Ban } from "@/components/icons";
 import { toast } from "sonner";
 import { pinMessage, deleteMessage, banFromChat } from "@/lib/client";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 
 function fmtTime(iso: string) {
   try {
@@ -19,7 +20,7 @@ function fmtTime(iso: string) {
 }
 
 function roleColor(role: ChatMessage["userRole"]) {
-  if (role === "admin") return "text-sky-300";
+  if (hasMinRole(role, "admin")) return "text-sky-300";
   if (role === "premium") return "text-amber-300";
   return "text-foreground";
 }
@@ -155,7 +156,7 @@ export function MessageItem({
               prem
             </span>
           )}
-          {msg.userRole === "admin" && (
+          {hasMinRole(msg.userRole, "admin") && (
             <span className="ml-1 text-[9px] text-sky-400">
               admin
             </span>

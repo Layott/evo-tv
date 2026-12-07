@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { generateStreamKey, hashStreamKey } from "@/lib/video/stream-key";
-import { getCurrentUser } from "@/lib/auth/guards";
+import { writeAudit } from "@/lib/api/audit";
 import { requireCapability } from "@/lib/api/admin";
 import {
   defaultChannelId,
@@ -157,11 +157,10 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  const role = (user as { role?: string } | null)?.role;
-  if (!user || role !== "admin") {
-    return new NextResponse("Admin required", { status: 403 });
-  }
+  // Same door as the list above. `role !== "admin"` refused the head admin
+  // and the broadcast operator, the two roles most likely to be creating one.
+  const guard = await requireCapability("broadcast");
+  if (!guard.ok) return guard.response;
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);
@@ -218,6 +217,28 @@ export async function POST(req: NextRequest) {
       contentTags: parsed.data.contentTags,
       createdAt: nowIso,
     });
+
+  // Every admin write is audited (owner rule, 21 August 2026). A create had
+  // none. The key hash stays out of the log.
+  await writeAudit({
+    actorId: guard.user.id,
+    action: "stream.create",
+    targetType: "stream",
+    targetId: id,
+    before: null,
+    after: {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      pillar: parsed.data.pillar ?? null,
+      gameId: parsed.data.gameId ?? null,
+      eventId: parsed.data.eventId ?? null,
+      ingestKind: details.kind,
+      streamerName: parsed.data.streamerName,
+      isPremium: parsed.data.isPremium,
+      maturityRating: parsed.data.maturityRating,
+    },
+    meta: { title: parsed.data.title },
+  });
 
   return NextResponse.json({
     id,
