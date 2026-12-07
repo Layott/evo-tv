@@ -71,20 +71,20 @@ export function AdminMobileNav() {
                 aria-label="EVO TV home"
                 className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
               >
-              {}
-              <img
-                src="/evo-logo/evo-tv-152.png"
-                alt=""
-                width={28}
-                height={28}
-                className="object-contain"
-              />
-              <span>
-                <span className="block text-sm font-semibold">EVO TV</span>
-                <span className="block text-[10px] text-sky-400">
-                  Admin CMS
+                {}
+                <img
+                  src="/evo-logo/evo-tv-152.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="object-contain"
+                />
+                <span>
+                  <span className="block text-sm font-semibold">EVO TV</span>
+                  <span className="block text-[10px] text-sky-400">
+                    Admin CMS
+                  </span>
                 </span>
-              </span>
               </Link>
             </SheetTitle>
           </SheetHeader>
