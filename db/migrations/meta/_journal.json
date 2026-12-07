@@ -379,6 +379,13 @@
       "when": 1787356800009,
       "tag": "0053_watch_event_client",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1787356800010,
+      "tag": "0054_user_last_seen",
+      "breakpoints": true
     }
   ]
 }

@@ -7,13 +7,17 @@ import { auth, type SessionUser } from "./index";
 import { revokeIdleWebSession } from "./idle";
 import { db, schema } from "@/lib/db";
 import { hasMinRole, type PlatformRole } from "./roles";
+import { touchLastSeen } from "./presence";
 
 export async function getSession() {
   const h = await headers();
   // Browsers idle for three hours are signed out here, before Better-Auth
   // reads (and thereby refreshes) the same row. See `lib/auth/idle.ts`.
   await revokeIdleWebSession(h);
-  return auth.api.getSession({ headers: h });
+  const session = await auth.api.getSession({ headers: h });
+  // Presence: every authenticated request, cookie or bearer, resolves here.
+  if (session?.user) touchLastSeen(session.user.id);
+  return session;
 }
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
