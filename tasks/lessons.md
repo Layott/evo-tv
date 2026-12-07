@@ -153,3 +153,7 @@ decision.
 A technical blocker (here, the SMTP block) is a question for the owner, never a licence to bring
 the refused vendor back. Before naming any third party in a step the owner must act on, check the
 memory for a decision about it.
+
+## 7 December 2026: close agents when done
+
+Owner: "also please learn to close your agents when you are done with them". Ten finished Sonnet builders and reviewers were left idle. Rule: TaskStop a builder once its reviewer has started, and a reviewer once its report is acted on. Never leave a finished agent running.
