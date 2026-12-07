@@ -291,7 +291,7 @@ export async function adminOverview(): Promise<AdminOverview> {
       tone: "amber",
       title: `${emptyEpisodes} released episode${emptyEpisodes === 1 ? "" : "s"} with no video`,
       body: "Listed on the site with nothing to play.",
-      href: "/admin/shows",
+      href: "/admin/content?tab=shows",
     });
   }
 

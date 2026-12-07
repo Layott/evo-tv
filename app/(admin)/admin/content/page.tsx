@@ -1,11 +1,15 @@
+import { Suspense } from "react";
+
 import { AdminGuard } from "@/components/admin/admin-guard";
-import { ContentManagerPage } from "@/components/admin/content-manager-page";
+import { ContentHubPage } from "@/components/admin/content-hub-page";
 
 export default function AdminContentRoute() {
   return (
     <div className="p-6 lg:p-8">
       <AdminGuard capability="editorial">
-        <ContentManagerPage />
+        <Suspense fallback={null}>
+          <ContentHubPage />
+        </Suspense>
       </AdminGuard>
     </div>
   );

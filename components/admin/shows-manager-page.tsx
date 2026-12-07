@@ -55,7 +55,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
-import { PageHeader } from "./page-header";
+import { SectionHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { HERO_SPEC, MediaUpload, POSTER_SPEC } from "./media-upload";
 import { ShowEpisodesPanel } from "./show-episodes-panel";
@@ -305,7 +305,7 @@ function parseTags(value: string): string[] {
     .slice(0, 30);
 }
 
-export function ShowsManagerPage() {
+export function ShowsManagerPage({ embedded = false }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = React.useState("");
@@ -516,7 +516,8 @@ export function ShowsManagerPage() {
 
   return (
     <div>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title="Shows"
         description="Series and their episodes. A show published here appears on the site and in the app immediately."
         actions={
@@ -526,7 +527,7 @@ export function ShowsManagerPage() {
           </Button>
         }
       />
-      <HowTo page="shows" />
+      {embedded ? null : <HowTo page="shows" />}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">

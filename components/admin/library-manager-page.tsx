@@ -58,7 +58,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
-import { PageHeader } from "./page-header";
+import { SectionHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { MediaUpload, THUMBNAIL_SPEC } from "./media-upload";
 import { formatDate } from "./utils";
@@ -171,14 +171,18 @@ const emptyClip: ClipDraft = {
   source: "none",
 };
 
-export function LibraryManagerPage() {
+export function LibraryManagerPage({
+  embedded = false,
+  tab: controlledTab,
+}: { embedded?: boolean; tab?: "videos" | "clips" } = {}) {
   const queryClient = useQueryClient();
   // Moderators can open this page to see what is published; publishing and
   // pulling are admin verbs on the API. Showing them the buttons anyway would
   // be a screen full of controls that answer 403.
   const { role } = useAuth();
   const canPublish = hasMinRole(role, "admin");
-  const [tab, setTab] = React.useState<"videos" | "clips">("videos");
+  const [ownTab, setTab] = React.useState<"videos" | "clips">("videos");
+  const tab = controlledTab ?? ownTab;
   const [search, setSearch] = React.useState("");
   const [showBin, setShowBin] = React.useState(false);
 
@@ -642,7 +646,8 @@ export function LibraryManagerPage() {
 
   return (
     <div>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title="Library"
         description="Uploaded videos and the clips cut from them. Everything here is on the site the moment it saves."
         actions={
@@ -659,14 +664,16 @@ export function LibraryManagerPage() {
           ) : null
         }
       />
-      <HowTo page="library" />
+      {embedded ? null : <HowTo page="library" />}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "videos" | "clips")}>
         <div className="mb-4 flex flex-wrap items-center gap-3">
+          {embedded ? null : (
           <TabsList>
             <TabsTrigger value="videos">Videos ({vods.length})</TabsTrigger>
             <TabsTrigger value="clips">Clips ({clips.length})</TabsTrigger>
           </TabsList>
+          )}
 
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
