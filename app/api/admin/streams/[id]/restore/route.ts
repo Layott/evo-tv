@@ -11,6 +11,13 @@ import { writeAudit } from "@/lib/api/audit";
  * restart the broadcast - admin can manually go live again, or leave it
  * as a historical row visible in the admin UI.
  *
+ * The main channel: `is_main_channel` survives a soft delete, and a unique
+ * partial index (migration 0034) allows one true row in the whole table.
+ * Setting another stream as main clears every true row, deleted ones included,
+ * so a restored stream is the main channel only if nothing replaced it while it
+ * was in the bin, and two can never coexist. The answer says which, so the UI
+ * can tell the operator instead of leaving them to find out on the home page.
+ *
  * Requires admin+.
  */
 export async function POST(
@@ -36,12 +43,16 @@ export async function POST(
     actorRole: guard.role,
     capability: "broadcast",
     action: "stream.restore",
-    before: { deletedAt: row.deletedAt },
-    after: { deletedAt: null },
+    before: { deletedAt: row.deletedAt, isMainChannel: row.isMainChannel },
+    after: { deletedAt: null, isMainChannel: row.isMainChannel },
     targetType: "stream",
     targetId: id,
     meta: { role: guard.role, streamerName: row.streamerName, channelId: row.channelId },
   });
 
-  return NextResponse.json({ ok: true, streamId: id });
+  return NextResponse.json({
+    ok: true,
+    streamId: id,
+    isMainChannel: row.isMainChannel,
+  });
 }

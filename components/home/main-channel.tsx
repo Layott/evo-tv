@@ -14,6 +14,7 @@ import { MediaImage } from "@/components/ui/media-image";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { hasCapability } from "@/lib/auth/capabilities";
+import { decideFiller } from "@/lib/media/channel-filler";
 
 /**
  * The flagship channel, fixed at the top of the site.
@@ -137,32 +138,42 @@ export function MainChannelHero() {
   const onNow = data?.onNow ?? null;
   const upNext = data?.upNext ?? [];
 
-  // No flagship designated. Say so to an admin, show nothing to everyone else,
-  // rather than rendering an empty frame that looks broken.
-  if (!channel) {
-    // Whoever can set one (broadcast), head admin included.
-    if (!hasCapability(role, "broadcast")) return null;
-    return (
-      <div className="mb-8 rounded-2xl bg-card/60 px-6 py-8 text-center">
-        <p className="text-sm font-semibold text-foreground">
-          No main channel set
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Mark a stream as the main channel in Admin to give it this position.
-        </p>
-        <Button asChild className="mt-4 bg-sky-600 hover:bg-sky-500">
-          <Link href="/admin/streams">Open Streams</Link>
+  /*
+   * One rule for every surface (lib/media/channel-filler.ts): the channel's own
+   * off-air loop plays whenever there is no playable video, for every viewer.
+   * No main channel at all is one of those cases, so the block always renders;
+   * a hero that returns null leaves the home page blank, which is how it was
+   * reported ("nothing is playing or showing").
+   */
+  const decision = decideFiller({ channel, signedIn });
+  const canManage = hasCapability(role, "broadcast");
+  const heading = channel?.title ?? "EVO TV";
+
+  const gateCard = (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <Lock className="size-6 text-foreground/80" />
+      <p className="text-lg font-semibold text-foreground">
+        Live now. Sign in to watch.
+      </p>
+      <div className="mt-1 flex flex-wrap justify-center gap-2">
+        <Button asChild className="bg-sky-600 hover:bg-sky-500">
+          <Link href="/login?next=/home">Sign in</Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="bg-card text-foreground hover:bg-accent"
+        >
+          <Link href="/signup?next=/home">Create an account</Link>
         </Button>
       </div>
-    );
-  }
-
-  const canWatch = channel.isLive && channel.hlsUrl && signedIn;
+    </div>
+  );
 
   return (
     <section className="mb-10">
       <div className="overflow-hidden rounded-2xl bg-background">
-        {canWatch ? (
+        {channel && !decision.filler ? (
           // The channel is the one surface with breaks, an on-air card and
           // filler. Everything else on the site is a video page.
           <ChannelBreaks
@@ -212,74 +223,77 @@ export function MainChannelHero() {
           </ChannelBreaks>
         ) : (
           /*
-           * Off air, or signed out. The filler covers the first of those: an
-           * always-on channel showing a poster and the words "Off air" is the
-           * situation the filler creative exists for, and it was only ever
-           * wired to a feed that dropped while still marked live.
+           * No playable video: the filler loops, for everyone. A live stream
+           * that needs an account keeps its sign-in card, drawn over the loop
+           * rather than instead of it. With no creative, or one that will not
+           * play, the poster card below is the fallback.
            */
-          <FillerScreen enabled={!(channel.isLive && !signedIn)}>
-          <div className="relative flex aspect-video w-full items-center justify-center">
-            <MediaImage
-              src={channel.posterUrl || channel.thumbnailUrl}
-              alt=""
-              seed={channel.id}
-              className="absolute inset-0 h-full w-full object-cover opacity-40"
-            />
-            <div className="relative flex flex-col items-center gap-3 px-6 text-center">
-              {channel.isLive && !signedIn ? (
-                <>
-                  <Lock className="size-6 text-foreground/80" />
-                  <p className="text-lg font-semibold text-foreground">
-                    Live now. Sign in to watch.
-                  </p>
-                  <div className="mt-1 flex flex-wrap justify-center gap-2">
-                    <Button asChild className="bg-sky-600 hover:bg-sky-500">
-                      <Link href="/login?next=/home">Sign in</Link>
-                    </Button>
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="bg-card text-foreground hover:bg-accent"
-                    >
-                      <Link href="/signup?next=/home">Create an account</Link>
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Off air
-                  </p>
-                  {upNext[0] ? (
-                    <p className="text-lg font-semibold text-foreground">
-                      Back at {clock(upNext[0].airsAt)} with {upNext[0].title}
+          <FillerScreen overlay={decision.signInGate ? gateCard : undefined}>
+            <div className="relative flex aspect-video w-full items-center justify-center">
+              {channel ? (
+                <MediaImage
+                  src={channel.posterUrl || channel.thumbnailUrl}
+                  alt=""
+                  seed={channel.id}
+                  className="absolute inset-0 h-full w-full object-cover opacity-40"
+                />
+              ) : null}
+              <div className="relative flex flex-col items-center gap-3 px-6 text-center">
+                {decision.signInGate ? (
+                  gateCard
+                ) : (
+                  <>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      Off air
                     </p>
-                  ) : (
-                    <p className="text-lg font-semibold text-foreground">
-                      {channel.title}
-                    </p>
-                  )}
-                </>
-              )}
+                    {upNext[0] ? (
+                      <p className="text-lg font-semibold text-foreground">
+                        Back at {clock(upNext[0].airsAt)} with {upNext[0].title}
+                      </p>
+                    ) : (
+                      <p className="text-lg font-semibold text-foreground">
+                        {heading}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
           </FillerScreen>
         )}
       </div>
 
+      {/* Staff only: say why the hero is running on the filler. */}
+      {!channel && canManage ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              No main channel set
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Viewers see the filler. Mark a stream as the main channel in Admin
+              to give it this position.
+            </p>
+          </div>
+          <Button asChild className="bg-sky-600 hover:bg-sky-500">
+            <Link href="/admin/streams">Open Streams</Link>
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-            {channel.isLive ? (
+            {channel?.isLive && decision.reason !== "no-source" ? (
               <span className="inline-flex items-center gap-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                 <Radio className="size-3" />
                 Live
               </span>
             ) : null}
-            {onNow?.title ?? channel.title}
+            {onNow?.title ?? heading}
           </h2>
           <p className="mt-1 truncate text-sm text-muted-foreground">
-            {onNow?.subtitle || channel.tagline || "The EVO TV channel"}
+            {onNow?.subtitle || channel?.tagline || "The EVO TV channel"}
           </p>
         </div>
         <Link

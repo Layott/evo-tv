@@ -37,8 +37,9 @@ import {
  * be silenced while an ad is on top of it: an ad playing over the commentary is
  * worse than no ad at all.
  *
- * A viewer whose subscription is ad-free never sees 1 or 3, and the server
- * decides that, not this component.
+ * A viewer whose subscription is ad-free never sees 1, and the server decides
+ * that, not this component. They do see 3: the filler is the channel's own
+ * loop, not advertising (owner, 7 December 2026).
  */
 
 /** What `GET /api/channel/breaks` returns: the settings in force plus the viewer. */
