@@ -148,6 +148,9 @@ export function MainChannelHero() {
   const decision = decideFiller({ channel, signedIn });
   const canManage = hasCapability(role, "broadcast");
   const heading = channel?.title ?? "EVO TV";
+  // Stream pages are addressed by id everywhere (the route, chat, polls and
+  // heartbeat all key on it), same as every other link to /stream.
+  const streamHref = channel ? `/stream/${channel.id}` : null;
 
   const gateCard = (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -281,7 +284,7 @@ export function MainChannelHero() {
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
             {channel?.isLive && decision.reason !== "no-source" ? (
@@ -290,18 +293,36 @@ export function MainChannelHero() {
                 Live
               </span>
             ) : null}
-            {onNow?.title ?? heading}
+            {streamHref ? (
+              <Link href={streamHref} className="hover:underline">
+                {onNow?.title ?? heading}
+              </Link>
+            ) : (
+              onNow?.title ?? heading
+            )}
           </h2>
           <p className="mt-1 truncate text-sm text-muted-foreground">
             {onNow?.subtitle || channel?.tagline || "The EVO TV channel"}
           </p>
         </div>
-        <Link
-          href="/schedule"
-          className="shrink-0 text-sm font-medium text-sky-400 hover:text-sky-300"
-        >
-          Full schedule
-        </Link>
+        <div className="flex shrink-0 items-center gap-4">
+          {streamHref ? (
+            // The full stream page: chat, polls, shop. Signed-out visitors
+            // land there too and meet its own sign-in gate.
+            <Button
+              asChild
+              className="h-11 min-w-44 bg-sky-600 px-5 text-base hover:bg-sky-500"
+            >
+              <Link href={streamHref}>Watch with chat</Link>
+            </Button>
+          ) : null}
+          <Link
+            href="/schedule"
+            className="shrink-0 py-3 text-sm font-medium text-sky-400 hover:text-sky-300"
+          >
+            Full schedule
+          </Link>
+        </div>
       </div>
 
       {/* What is next, on the channel it belongs to. */}
