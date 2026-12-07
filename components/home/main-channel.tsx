@@ -166,6 +166,7 @@ export function MainChannelHero() {
           // The channel is the one surface with breaks, an on-air card and
           // filler. Everything else on the site is a video page.
           <ChannelBreaks
+            streamId={channel.id}
             /*
              * Everything the on-air cards need, from the schedule the guide
              * already read. Nothing is written per show: a programme added this
@@ -173,7 +174,12 @@ export function MainChannelHero() {
              */
             nowNext={{
               now: onNow
-                ? { title: onNow.title, subtitle: onNow.subtitle }
+                ? {
+                    title: onNow.title,
+                    subtitle: onNow.subtitle,
+                    startsAt: onNow.airsAt,
+                    durationMin: onNow.durationMin,
+                  }
                 : null,
               next: upNext[0]
                 ? {

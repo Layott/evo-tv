@@ -239,7 +239,7 @@ export default function StreamPage() {
                * one of the two behaved like a channel.
                */
               stream.isMainChannel ? (
-                <ChannelBreaks nowNext={null}>
+                <ChannelBreaks nowNext={null} streamId={stream.id}>
                   {/* The poll result takes the picture at the close, for
                       everybody at the same second. */}
                   <PollResultOverlay streamId={streamId} />
