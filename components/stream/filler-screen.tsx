@@ -26,6 +26,7 @@ export function FillerScreen({
   children,
   label = "Back shortly",
   enabled = true,
+  overlay,
 }: {
   children: React.ReactNode;
   label?: string;
@@ -37,6 +38,14 @@ export function FillerScreen({
    * hide the reason a signed-out visitor cannot see the picture.
    */
   enabled?: boolean;
+  /**
+   * Drawn centred over the looping video, on a dimmed layer.
+   *
+   * For the sign-in card: a signed-out viewer of a live broadcast still sees
+   * the channel running behind the reason they cannot watch, not an empty gate.
+   * `children` stays the answer when there is no video to put it over.
+   */
+  overlay?: React.ReactNode;
 }) {
   const [ad, setAd] = React.useState<Ad | null>(null);
   const [failed, setFailed] = React.useState(false);
@@ -67,10 +76,12 @@ export function FillerScreen({
           fetch("/api/ads/serve?placement=live_filler", { cache: "no-store" }),
         ]);
         const breaks = breaksRes.ok
-          ? ((await breaksRes.json()) as { fillerOnDrop?: boolean; adFree?: boolean })
+          ? ((await breaksRes.json()) as { fillerOnDrop?: boolean })
           : null;
-        // Off by the operator's switch, or the viewer pays not to see ads.
-        if (!breaks?.fillerOnDrop || breaks.adFree) return;
+        // Off by the operator's switch only. The filler is the channel's own
+        // loop, not an advertisement, so a paid plan or a staff role does not
+        // hide it (owner, 7 December 2026). Plans skip the ad breaks, not this.
+        if (!breaks?.fillerOnDrop) return;
 
         const body = adRes.ok ? ((await adRes.json()) as { ad: Ad | null }) : null;
         const next = body?.ad ?? null;
@@ -106,6 +117,11 @@ export function FillerScreen({
       <span className="pointer-events-none absolute left-3 top-3 rounded bg-black/70 px-2 py-1 text-[0.7rem] text-white/80">
         {label}
       </span>
+      {overlay ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-6">
+          {overlay}
+        </div>
+      ) : null}
     </div>
   );
 }

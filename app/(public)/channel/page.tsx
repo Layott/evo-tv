@@ -18,6 +18,8 @@ import {
 import { listTrendingClips } from "@/lib/client";
 import { listEvents } from "@/lib/client";
 import { pillarsLabel } from "@/lib/pillars";
+import { FillerScreen } from "@/components/stream/filler-screen";
+import { decideFiller } from "@/lib/media/channel-filler";
 
 function fmtViewers(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -82,6 +84,22 @@ export default function ChannelPage() {
     queryKey: ["schedule", "channel-today"],
     queryFn: () => listScheduleForDay(todayKey()),
   });
+
+  const filler = decideFiller({
+    channel: channel
+      ? { isLive: channel.isLive, hlsUrl: channel.hlsUrl ?? "" }
+      : null,
+    signedIn: role !== "guest",
+  });
+  const preview = (
+    <Image
+      src="/evo-logo/evo-tv-hero.png"
+      alt="EVO TV channel preview"
+      width={640}
+      height={360}
+      className="h-full w-full object-cover"
+    />
+  );
 
   const uptime = React.useMemo(() => {
     if (!channel?.isLive || !channel.startedAt) return null;
@@ -227,13 +245,13 @@ export default function ChannelPage() {
           </div>
 
           <div className="relative hidden overflow-hidden rounded-xl md:block">
-            <Image
-              src="/evo-logo/evo-tv-hero.png"
-              alt="EVO TV channel preview"
-              width={640}
-              height={360}
-              className="h-full w-full object-cover"
-            />
+            {/* The same rule as the home hero: with nothing playable, the
+                channel's own loop runs here, for every viewer. */}
+            {filler.filler && !channelQ.isPending ? (
+              <FillerScreen>{preview}</FillerScreen>
+            ) : (
+              preview
+            )}
           </div>
         </div>
       </section>

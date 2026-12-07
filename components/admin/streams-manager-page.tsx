@@ -64,6 +64,15 @@ import { PillarPicker } from "./pillar-picker";
 import { HowTo } from "./how-to";
 import { StatusBadge } from "./status-badge";
 import { formatCompact, timeAgo } from "./utils";
+import {
+  DeletedChip,
+  DeletedMarker,
+  RestoreButton,
+  toastDeleted,
+} from "./deleted-bin";
+import { restoredStreamMessage } from "@/lib/admin/soft-delete";
+
+type StreamRow = Stream & { deletedAt?: string | null };
 
 function resolveGameName(games: Game[], id: string | null | undefined) {
   // A stream in the anime or lifestyle pillar has no game.
@@ -107,6 +116,14 @@ export function StreamsManagerPage() {
           : { limit: 200 },
       ),
   });
+
+  // The number on the Deleted chip. Its own query so the chip counts the bin
+  // whichever list is showing.
+  const deletedCountQ = useQuery({
+    queryKey: ["admin", "streams-all", "deleted-count"],
+    queryFn: () => adminListStreams({ limit: 1, deleted: "only" }),
+  });
+  const deletedCount = deletedCountQ.data?.total ?? 0;
 
   const games = gamesQ.data ?? [];
   const events = eventsQ.data ?? [];
@@ -229,6 +246,17 @@ export function StreamsManagerPage() {
               ) : null}
             </div>
             <div className="truncate text-xs text-muted-foreground">{row.streamerName}</div>
+            {(row as StreamRow).deletedAt ? (
+              <div className="text-xs">
+                <DeletedMarker deletedAt={(row as StreamRow).deletedAt} />
+                {row.isMainChannel ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · Was the main channel. Restoring puts it back.
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
       ),
@@ -286,20 +314,26 @@ export function StreamsManagerPage() {
     {
       key: "actions",
       header: "",
-      cell: (row) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirmDelete(row);
-          }}
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
-          aria-label="Delete"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      ),
-      className: "w-12 text-right",
+      cell: (row) =>
+        (row as StreamRow).deletedAt ? (
+          <RestoreButton
+            onRestore={() => restoreMut.mutate(row.id)}
+            pending={restoreMut.isPending}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setConfirmDelete(row);
+            }}
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+            aria-label="Delete"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ),
+      className: "text-right",
     },
   ];
 
@@ -371,8 +405,8 @@ export function StreamsManagerPage() {
 
   const deleteMut = useMutation({
     mutationFn: (row: Stream) => adminDeleteStream(row.id),
-    onSuccess: async () => {
-      toast.success("Stream deleted");
+    onSuccess: async (_res, row) => {
+      toastDeleted("Stream deleted", () => restoreMut.mutate(row.id));
       setConfirmDelete(null);
       setSelected(null);
       await refreshStreams();
@@ -464,9 +498,11 @@ export function StreamsManagerPage() {
 
   const restoreMut = useMutation({
     mutationFn: (id: string) => adminRestoreStream(id),
-    onSuccess: async () => {
-      toast.success("Stream restored");
+    onSuccess: async (res) => {
+      toast.success(restoredStreamMessage(res.isMainChannel));
       await queryClient.invalidateQueries({ queryKey: ["admin", "streams-all"] });
+      // The home page hero and /channel read the main channel from this key.
+      await queryClient.invalidateQueries({ queryKey: ["channel", "main"] });
     },
     onError: (err: Error) => toast.error(err.message || "Could not restore it"),
   });
@@ -555,6 +591,14 @@ export function StreamsManagerPage() {
           </SelectContent>
         </Select>
 
+        <DeletedChip
+          count={deletedCount}
+          active={statusFilter === "deleted"}
+          onToggle={() =>
+            setStatusFilter(statusFilter === "deleted" ? "all" : "deleted")
+          }
+        />
+
         <div className="ml-auto text-xs text-muted-foreground">{filtered.length} streams</div>
       </div>
 
@@ -564,7 +608,11 @@ export function StreamsManagerPage() {
         rowKey={(r) => r.id}
         onRowClick={(r) => setSelected(r)}
         loading={streamsQ.isLoading}
-        emptyMessage="No streams match these filters."
+        emptyMessage={
+          statusFilter === "deleted"
+            ? "Nothing deleted."
+            : "No streams match these filters."
+        }
       />
 
       {/* Detail sheet */}

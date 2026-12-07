@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Plus, RotateCcw, Search, Trash2 } from "@/components/icons";
+import { Loader2, Plus, Search, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -64,6 +64,12 @@ import { MediaUpload, THUMBNAIL_SPEC } from "./media-upload";
 import { PillarPicker } from "./pillar-picker";
 import { pillarsOf } from "@/lib/pillars";
 import { formatDate } from "./utils";
+import {
+  DeletedChip,
+  DeletedMarker,
+  RestoreButton,
+  toastDeleted,
+} from "./deleted-bin";
 
 /**
  * The library: uploaded videos, and the clips cut from them.
@@ -187,14 +193,28 @@ export function LibraryManagerPage({
   const [search, setSearch] = React.useState("");
   const [showBin, setShowBin] = React.useState(false);
 
+  // The Deleted chip swaps the list for the bin, so a deleted row is always
+  // somewhere an admin can find it, with Restore beside it.
   const vodsQ = useQuery({
     queryKey: ["admin", "vods", { showBin }],
-    queryFn: () => adminListVods({ deleted: showBin ? "include" : undefined }),
+    queryFn: () => adminListVods({ deleted: showBin ? "only" : undefined }),
   });
   const clipsQ = useQuery({
     queryKey: ["admin", "clips", { showBin }],
-    queryFn: () => adminListClips({ deleted: showBin ? "include" : undefined }),
+    queryFn: () => adminListClips({ deleted: showBin ? "only" : undefined }),
   });
+  // What the chip counts. Its own query so the number is right whichever list
+  // is showing; both share the ["admin", kind] prefix so refresh() reaches them.
+  const deletedVodsQ = useQuery({
+    queryKey: ["admin", "vods", "deleted-count"],
+    queryFn: () => adminListVods({ limit: 1, deleted: "only" }),
+  });
+  const deletedClipsQ = useQuery({
+    queryKey: ["admin", "clips", "deleted-count"],
+    queryFn: () => adminListClips({ limit: 1, deleted: "only" }),
+  });
+  const deletedCount =
+    (tab === "videos" ? deletedVodsQ.data?.total : deletedClipsQ.data?.total) ?? 0;
   const gamesQ = useQuery({
     queryKey: ["admin", "games"],
     queryFn: () => adminListGames(),
@@ -388,7 +408,9 @@ export function LibraryManagerPage({
     mutationFn: ({ kind, id }: { kind: "vod" | "clip"; id: string }) =>
       kind === "vod" ? adminDeleteVod(id) : adminDeleteClip(id),
     onSuccess: async (_r, v) => {
-      toast.success(v.kind === "vod" ? "Video pulled" : "Clip pulled");
+      toastDeleted(v.kind === "vod" ? "Video deleted" : "Clip deleted", () =>
+        restore.mutate({ kind: v.kind, id: v.id }),
+      );
       setConfirm(null);
       await refresh(v.kind === "vod" ? "vods" : "clips");
     },
@@ -425,7 +447,12 @@ export function LibraryManagerPage({
           ) : (
             <div className="h-9 w-16 shrink-0 rounded bg-muted" />
           )}
-          <p className="truncate font-medium text-foreground">{row.title}</p>
+          <div className="min-w-0">
+            <p className="truncate font-medium text-foreground">{row.title}</p>
+            <DeletedMarker
+              deletedAt={(row as Vod & { deletedAt?: string | null }).deletedAt}
+            />
+          </div>
         </div>
       ),
     },
@@ -499,15 +526,10 @@ export function LibraryManagerPage({
               </Button>
             )}
             {deleted ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => restore.mutate({ kind: "vod", id: row.id })}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Restore
-              </Button>
+              <RestoreButton
+                onRestore={() => restore.mutate({ kind: "vod", id: row.id })}
+                pending={restore.isPending}
+              />
             ) : (
               <Button
                 type="button"
@@ -548,6 +570,7 @@ export function LibraryManagerPage({
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{row.title}</p>
             <p className="truncate text-xs text-muted-foreground">@{row.creatorHandle}</p>
+            <DeletedMarker deletedAt={row.deletedAt} />
           </div>
         </div>
       ),
@@ -598,15 +621,10 @@ export function LibraryManagerPage({
         !canPublish ? null : (
         <div className="flex justify-end">
           {row.deletedAt ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => restore.mutate({ kind: "clip", id: row.id })}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restore
-            </Button>
+            <RestoreButton
+              onRestore={() => restore.mutate({ kind: "clip", id: row.id })}
+              pending={restore.isPending}
+            />
           ) : (
             <Button
               type="button"
@@ -687,12 +705,11 @@ export function LibraryManagerPage({
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <Switch id="library-bin" checked={showBin} onCheckedChange={setShowBin} />
-            <Label htmlFor="library-bin" className="text-sm text-muted-foreground">
-              Include pulled
-            </Label>
-          </div>
+          <DeletedChip
+            count={deletedCount}
+            active={showBin}
+            onToggle={() => setShowBin((v) => !v)}
+          />
         </div>
 
         <TabsContent value="videos">
@@ -701,7 +718,7 @@ export function LibraryManagerPage({
             columns={vodColumns}
             rowKey={(row) => row.id}
             loading={vodsQ.isLoading}
-            emptyMessage="No videos yet. Upload one and it appears on the site."
+            emptyMessage={showBin ? "Nothing deleted." : "No videos yet. Upload one and it appears on the site."}
           />
         </TabsContent>
 
@@ -711,7 +728,7 @@ export function LibraryManagerPage({
             columns={clipColumns}
             rowKey={(row) => row.id}
             loading={clipsQ.isLoading}
-            emptyMessage="No clips yet."
+            emptyMessage={showBin ? "Nothing deleted." : "No clips yet."}
           />
         </TabsContent>
       </Tabs>
