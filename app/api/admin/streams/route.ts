@@ -99,6 +99,8 @@ export async function GET(req: NextRequest) {
         isMainChannel: schema.streams.isMainChannel,
         posterUrl: schema.streams.posterUrl,
         tagline: schema.streams.tagline,
+        serverLadderEnabled: schema.streams.serverLadderEnabled,
+        serverLadderRungs: schema.streams.serverLadderRungs,
         contentTags: schema.streams.contentTags,
         offlineByOperator: schema.streams.offlineByOperator,
         feedLostAt: schema.streams.feedLostAt,
