@@ -164,7 +164,8 @@ export function tvSeries(opts: {
   description?: string | null;
   path: string;
   image?: string | null;
-  genre?: string | null;
+  /** One name, or several for a programme under more than one pillar. */
+  genre?: string | string[] | null;
   seasons?: number;
   startDate?: string | null;
 }): Json {

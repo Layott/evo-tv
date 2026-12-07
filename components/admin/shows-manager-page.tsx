@@ -59,6 +59,8 @@ import { PageHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { HERO_SPEC, MediaUpload, POSTER_SPEC } from "./media-upload";
 import { ShowEpisodesPanel } from "./show-episodes-panel";
+import { PillarPicker } from "./pillar-picker";
+import { PILLARS, PILLAR_LABELS, pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
  * The Shows CMS.
@@ -74,7 +76,6 @@ import { ShowEpisodesPanel } from "./show-episodes-panel";
  * missing.
  */
 
-const PILLARS: ShowPillar[] = ["esports", "anime", "lifestyle"];
 const STATUSES: ShowStatus[] = ["upcoming", "airing", "hiatus", "completed"];
 const ORIGIN_TYPES: ShowOriginType[] = ["evo_original", "licensed", "syndicated"];
 const MATURITY: MaturityRating[] = ["kids", "pg", "teen", "mature"];
@@ -97,8 +98,8 @@ interface ShowDraft {
   id: string | null;
   title: string;
   synopsis: string;
-  /** Null means unfiled. */
-  pillar: ShowPillar | null;
+  /** Every pillar it sits under. Empty means unfiled. */
+  pillars: ShowPillar[];
   originType: ShowOriginType;
   socialLinks: SocialLink[];
   posterUrl: string;
@@ -118,7 +119,9 @@ function draftFrom(
     id: show?.id ?? null,
     title: show?.title ?? "",
     synopsis: show?.synopsis ?? "",
-    pillar: show?.pillar ?? "esports",
+    // An existing show keeps what it holds, including no pillar; only a new
+    // show starts on esports.
+    pillars: show ? pillarsOf(show) : ["esports"],
     originType: show?.originType ?? "evo_original",
     socialLinks: show?.socialLinks ?? [],
     posterUrl: show?.posterUrl ?? "",
@@ -370,7 +373,7 @@ export function ShowsManagerPage() {
       const payload = {
         title: input.title.trim(),
         synopsis: input.synopsis.trim(),
-        pillar: input.pillar,
+        pillars: input.pillars,
         originType: input.originType,
         socialLinks: input.socialLinks
           .filter((s) => s.platform.trim() && s.url.trim())
@@ -439,10 +442,10 @@ export function ShowsManagerPage() {
     },
     {
       key: "pillar",
-      header: "Pillar",
+      header: "Pillars",
       sortable: true,
-      accessor: (row) => row.pillar,
-      cell: (row) => <span className="capitalize">{row.pillar}</span>,
+      accessor: (row) => pillarsLabel(pillarsOf(row)),
+      cell: (row) => <span>{pillarsLabel(pillarsOf(row)) || "None"}</span>,
     },
     {
       key: "status",
@@ -546,8 +549,8 @@ export function ShowsManagerPage() {
           <SelectContent>
             <SelectItem value="all">All pillars</SelectItem>
             {PILLARS.map((p) => (
-              <SelectItem key={p} value={p} className="capitalize">
-                {p}
+              <SelectItem key={p} value={p}>
+                {PILLAR_LABELS[p]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -634,32 +637,16 @@ export function ShowsManagerPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="show-pillar">Pillar</Label>
-                  <Select
-                    value={draft.pillar ?? "none"}
-                    onValueChange={(v) =>
-                      setDraft({
-                        ...draft,
-                        pillar: v === "none" ? null : (v as ShowPillar),
-                      })
-                    }
-                  >
-                    <SelectTrigger id="show-pillar">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                    {/* Radix cannot hold an empty value, so "none" is the
-                        sentinel and null is what reaches the API. A programme
-                        that is none of the three used to be filed as esports
-                        because the field had no way to say otherwise. */}
-                      <SelectItem value="none">No pillar</SelectItem>
-                      {PILLARS.map((p) => (
-                        <SelectItem key={p} value={p} className="capitalize">
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="show-pillar">Pillars</Label>
+                  <PillarPicker
+                    id="show-pillar"
+                    value={draft.pillars}
+                    onChange={(pillars) => setDraft({ ...draft, pillars })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Pick one or several. A show under two pillars appears under
+                    both filters. Pick none if it is none of the three.
+                  </p>
                 </div>
 
 

@@ -66,6 +66,7 @@ interface NowNext {
     subtitle?: string;
     durationMin?: number;
     pillar?: string;
+    pillars?: string[];
     posterUrl?: string;
   } | null;
   /** The rest of the evening, for the line-up card. */
@@ -443,6 +444,7 @@ export function ChannelBreaks({ children, nowNext }: Props) {
             durationMin: nowNext.next.durationMin,
             posterUrl: nowNext.next.posterUrl,
             pillar: nowNext.next.pillar,
+            pillars: nowNext.next.pillars,
             templateUrl: config?.lowerThirdUrl || undefined,
           }}
         />
@@ -463,6 +465,7 @@ export function ChannelBreaks({ children, nowNext }: Props) {
             durationMin: nowNext.next.durationMin,
             posterUrl: nowNext.next.posterUrl,
             pillar: nowNext.next.pillar,
+            pillars: nowNext.next.pillars,
             lineup: nowNext.lineup,
             templateUrl: config?.upNextUrl || undefined,
           }}

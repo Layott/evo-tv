@@ -34,6 +34,7 @@ interface EpgRow {
   title: string;
   subtitle: string;
   pillar: string;
+  pillars?: string[];
   airsAt: string;
   durationMin: number;
   state: string;
@@ -180,6 +181,7 @@ export function MainChannelHero() {
                     subtitle: upNext[0].subtitle,
                     durationMin: upNext[0].durationMin,
                     pillar: upNext[0].pillar,
+                    pillars: upNext[0].pillars,
                     posterUrl: upNext[0].thumbnailUrl || undefined,
                   }
                 : null,

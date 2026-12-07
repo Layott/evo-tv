@@ -16,6 +16,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { BackButton } from "@/components/shell/back-button";
 import { MediaImage } from "@/components/ui/media-image";
 import { JsonLd, breadcrumbs, tvSeries } from "@/lib/seo/json-ld";
+import { PILLAR_LABELS, pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
  * A show's own page, inside the app.
@@ -34,12 +35,6 @@ export const dynamic = "force-dynamic";
 
 /** How far ahead to look for airings. Two weeks covers a weekly show twice. */
 const LOOKAHEAD_DAYS = 14;
-
-const PILLAR_LABEL: Record<string, string> = {
-  esports: "Esports",
-  anime: "Anime",
-  lifestyle: "Lifestyle",
-};
 
 const STATUS_LABEL: Record<string, string> = {
   airing: "On the channel",
@@ -92,9 +87,12 @@ async function load(slug: string) {
   const title = row?.title ?? art?.title ?? slug;
   const poster = row?.posterUrl || art?.posterSmall || "";
   const synopsis = row?.synopsis || art?.tagline || "";
-  const pillar = row?.pillar ?? art?.pillar ?? "esports";
+  // Every pillar the show sits under. A show that holds none falls back to its
+  // committed artwork, and failing that is unfiled rather than called esports.
+  const held = row ? pillarsOf(row) : [];
+  const pillars = held.length > 0 ? held : art ? [art.pillar] : [];
 
-  return { row, art, title, poster, synopsis, pillar };
+  return { row, art, title, poster, synopsis, pillars };
 }
 
 export async function generateMetadata({
@@ -139,7 +137,7 @@ export default async function ShowPage({
   const { slug } = await params;
   const data = await load(slug);
   if (!data) notFound();
-  const { row, art, title, poster, synopsis, pillar } = data;
+  const { row, art, title, poster, synopsis, pillars } = data;
 
   const seasons = row ? await listSeasonsForShow(row.id) : [];
   const seasonEpisodes = await Promise.all(
@@ -211,7 +209,7 @@ export default async function ShowPage({
             description: synopsis,
             path: `/show/${slug}`,
             image: poster,
-            genre: PILLAR_LABEL[pillar] ?? undefined,
+            genre: pillars.length > 0 ? pillars.map((p) => PILLAR_LABELS[p]) : undefined,
             seasons: row?.totalSeasons ?? seasons.length,
           }),
           breadcrumbs([
@@ -241,9 +239,11 @@ export default async function ShowPage({
         </div>
 
         <div>
-          <p className="text-xs font-semibold text-sky-400">
-            {PILLAR_LABEL[pillar] ?? pillar}
-          </p>
+          {pillars.length > 0 ? (
+            <p className="text-xs font-semibold text-sky-400">
+              {pillarsLabel(pillars)}
+            </p>
+          ) : null}
           <h1 className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">
             {title}
           </h1>
