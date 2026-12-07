@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { emit } from "@/lib/sse/bus";
+import { PILLAR_INPUT_ERROR, parsePillarInput, type Pillar } from "@/lib/pillars";
 
 /**
  * DELETE /api/admin/streams/[id]
@@ -144,7 +145,7 @@ export async function PATCH(
     feedLostAt?: string | null;
     reconnectWindowSec?: number;
     viewerCount?: number;
-    pillar?: "esports" | "anime" | "lifestyle";
+    pillar?: Pillar | null;
     gameId?: string | null;
     isMainChannel?: boolean;
     posterUrl?: string;
@@ -217,15 +218,14 @@ export async function PATCH(
 
   // Pillar and game are editable, so a programme filed under the wrong one can
   // be corrected. Without these the only fix was to delete it and start again.
+  // Null is "No pillar" (unfiled), which the form sends and the column allows.
+  // This refused it, so saving a stream with No pillar always failed.
   if ("pillar" in body) {
-    const PILLARS = ["esports", "anime", "lifestyle"] as const;
-    if (!PILLARS.includes(body.pillar as (typeof PILLARS)[number])) {
-      return NextResponse.json(
-        { error: `pillar must be one of ${PILLARS.join(", ")}` },
-        { status: 400 },
-      );
+    const parsed = parsePillarInput(body.pillar);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: PILLAR_INPUT_ERROR }, { status: 400 });
     }
-    update.pillar = body.pillar as (typeof PILLARS)[number];
+    update.pillar = parsed.value;
   }
 
   if ("gameId" in body) {
