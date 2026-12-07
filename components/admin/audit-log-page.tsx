@@ -161,6 +161,10 @@ const FIELD_LABELS: Record<string, string> = {
   active: "Active",
   clickUrl: "Click-through",
   mediaUrl: "Creative",
+  placement: "Where it shows",
+  advertiser: "Advertiser",
+  startAt: "Starts",
+  endAt: "Ends",
 
   // The channel's rhythm, as the Ads screen words it.
   adIntervalMin: "Ad break every",
@@ -234,6 +238,7 @@ function valueLabel(v: unknown, key?: string): string {
     const label = reconnectLabel(v);
     if (label) return label;
   }
+  if (v === "[redacted]") return "hidden (secret)";
   if (v === null || v === undefined) return "empty";
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (typeof v === "string") return v === "" ? "empty" : v;

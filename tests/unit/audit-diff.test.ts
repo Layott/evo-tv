@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { diffFields, requestOrigin } from "@/lib/api/audit-diff";
+import { diffFields, redactSecrets, requestOrigin } from "@/lib/api/audit-diff";
 
 describe("diffFields", () => {
   it("a create stores the whole created row as after, nothing as before", () => {
@@ -126,5 +126,101 @@ describe("writeAudit", () => {
     };
     for (const d of ["app", "lib", "components"]) walk(path.join(root, d));
     expect(found).toEqual(["lib/api/audit-write.ts"]);
+  });
+});
+
+describe("secrets never reach the audit table", () => {
+  const row = {
+    id: "k1",
+    name: "Main",
+    keyHash: "abc123",
+    streamKeyHash: "def456",
+    password: "hunter2",
+    verifyToken: "tok",
+    accessToken: "at",
+    nested: { clientSecret: "s", label: "ok" },
+  };
+  const hidden = ["abc123", "def456", "hunter2", "tok", "at"];
+
+  it("a create hides every secret-looking key and keeps the rest", () => {
+    const out = diffFields(null, row)!;
+    const text = JSON.stringify(out);
+    for (const v of hidden) expect(text).not.toContain(v);
+    expect(out.after).toMatchObject({ id: "k1", name: "Main", keyHash: "[redacted]", nested: { clientSecret: "[redacted]", label: "ok" } });
+  });
+
+  it("a delete hides them on the before side", () => {
+    const text = JSON.stringify(diffFields(row, null));
+    for (const v of hidden) expect(text).not.toContain(v);
+    expect(text).toContain("[redacted]");
+  });
+
+  it("an update that moves a secret says it moved without saying to what", () => {
+    const out = diffFields({ id: "k1", keyHash: "old" }, { id: "k1", keyHash: "new" })!;
+    expect(out).toEqual({ before: { keyHash: "[redacted]" }, after: { keyHash: "[redacted]" } });
+  });
+
+  it("leaves a null secret alone and ordinary keys untouched", () => {
+    expect(redactSecrets({ password: null, key: "feature.x", name: "n" })).toEqual({
+      password: null,
+      key: "feature.x",
+      name: "n",
+    });
+  });
+});
+
+describe("writeAudit failure and actor role", () => {
+  async function load(opts: { insertFails?: boolean; role?: string | null }) {
+    vi.resetModules();
+    const values = opts.insertFails
+      ? vi.fn().mockRejectedValue(new Error("db down"))
+      : vi.fn().mockResolvedValue(undefined);
+    const error = vi.fn();
+    vi.doMock("server-only", () => ({}));
+    vi.doMock("@/lib/db", () => ({
+      db: { insert: () => ({ values }) },
+      schema: { auditLog: {}, user: {} },
+    }));
+    vi.doMock("@/lib/api/current-role", () => ({ currentRole: async () => opts.role ?? null }));
+    vi.doMock("@/lib/log", () => ({ log: { error } }));
+    vi.doMock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
+    const mod = await import("@/lib/api/audit-write");
+    return { writeAudit: mod.writeAudit, values, error };
+  }
+  const base = { actorId: "u1", action: "ad.update", targetType: "ad", targetId: "ad_1" };
+
+  it("does not throw when the insert fails, but logs action and target, never the payload", async () => {
+    const { writeAudit, error } = await load({ insertFails: true });
+    await expect(
+      writeAudit({ ...base, before: { a: 1, keyHash: "SECRETVALUE" }, after: { a: 2, keyHash: "SECRETVALUE2" } }),
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    const [evt, fields] = error.mock.calls[0];
+    expect(evt).toBe("audit.write_failed");
+    expect(fields).toMatchObject({ action: "ad.update", targetType: "ad", targetId: "ad_1", error: "db down" });
+    expect(JSON.stringify(fields)).not.toContain("SECRET");
+    expect(fields).not.toHaveProperty("before");
+    expect(fields).not.toHaveProperty("after");
+  });
+
+  it("a deleted actor account records a null role, like currentRole says", async () => {
+    const { writeAudit, values } = await load({ role: null });
+    await writeAudit({ ...base, before: { a: 1 }, after: { a: 2 } });
+    expect(values.mock.calls[0][0].actorRole).toBeNull();
+  });
+
+  it("a live actor gets the current role, and the system gets 'system'", async () => {
+    const live = await load({ role: "admin" });
+    await live.writeAudit({ ...base, before: { a: 1 }, after: { a: 2 } });
+    expect(live.values.mock.calls[0][0].actorRole).toBe("admin");
+    const sys = await load({});
+    await sys.writeAudit({ ...base, actorId: null, before: { a: 1 }, after: { a: 2 } });
+    expect(sys.values.mock.calls[0][0].actorRole).toBe("system");
+  });
+
+  it("redacts secrets in meta", async () => {
+    const { writeAudit, values } = await load({ role: "admin" });
+    await writeAudit({ ...base, meta: { token: "T0K", note: "n" } });
+    expect(values.mock.calls[0][0].meta).toEqual({ token: "[redacted]", note: "n" });
   });
 });

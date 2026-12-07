@@ -1,7 +1,8 @@
 import "server-only";
 import { db, schema } from "@/lib/db";
-import { eq } from "drizzle-orm";
-import { diffFields, requestOrigin } from "@/lib/api/audit-diff";
+import { diffFields, redactSecrets, requestOrigin } from "@/lib/api/audit-diff";
+import { currentRole } from "@/lib/api/current-role";
+import { log } from "@/lib/log";
 import { sectionForAudit } from "@/lib/api/audit-section";
 import { generateId } from "@/lib/api/ids";
 
@@ -13,7 +14,9 @@ import { generateId } from "@/lib/api/ids";
  * that did not, so rows written through the second could not say which device
  * made the change. Both paths now re-export this one.
  *
- * Best-effort: an audit failure never blocks the mutation it describes.
+ * Best-effort: an audit failure never blocks the mutation it describes, but it is
+ * logged loudly (`audit.write_failed`) so a lost row is never silent. Every
+ * caller already ignored the old return value or swallowed the old throw.
  */
 export async function writeAudit(params: {
   /** Null for the system (cron, scripts). */
@@ -43,7 +46,7 @@ export async function writeAudit(params: {
     await db.insert(schema.auditLog).values({
       id: generateId("audit"),
       actorId: params.actorId,
-      actorRole: params.actorRole ?? (await roleAtTimeOf(params.actorId)),
+      actorRole: params.actorRole ?? (params.actorId ? await currentRole(params.actorId) : "system"),
       capability: params.capability ?? sectionForAudit(params.action, params.targetType),
       action: params.action,
       targetType: params.targetType,
@@ -52,23 +55,19 @@ export async function writeAudit(params: {
       after: changed?.after ?? null,
       ip,
       userAgent,
-      meta: (params.meta ?? null) as Record<string, unknown> | null,
+      meta: params.meta ? redactSecrets(params.meta) : null,
       createdAt: new Date().toISOString(),
     });
-  } catch {
-    // Swallow audit errors so they cannot break the primary mutation.
+  } catch (err) {
+    // The admin action must not fail because its log could not be written, but
+    // a lost audit row must never be silent. Log what was lost, never the
+    // before/after payload (it can hold personal data) or any secret.
+    log.error("audit.write_failed", {
+      action: params.action,
+      targetType: params.targetType,
+      targetId: params.targetId,
+      actorId: params.actorId,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
-}
-
-/** Read at write time: the value held now is what the column means. */
-async function roleAtTimeOf(actorId: string | null): Promise<string | null> {
-  if (!actorId) return "system";
-  const row = (
-    await db
-      .select({ role: schema.user.role })
-      .from(schema.user)
-      .where(eq(schema.user.id, actorId))
-      .limit(1)
-  )[0];
-  return row?.role ?? null;
 }
