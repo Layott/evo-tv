@@ -6,6 +6,7 @@ import { requireMinRole } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/api/audit";
 import { requireCapability } from "@/lib/api/admin";
 import { getVodById } from "@/lib/api/vods";
+import { pillarSchema, pillarUpdateFor, pillarsSchema } from "@/lib/pillars";
 
 /** http(s) URL or an absolute /path. "" clears the field. */
 const urlOrPath = z
@@ -34,7 +35,9 @@ const patchSchema = z
     title: z.string().trim().min(3).max(200),
     description: z.string().max(2000),
     gameId: z.string().min(1),
-    pillar: z.enum(["esports", "anime", "lifestyle"]).nullable(),
+    pillars: pillarsSchema,
+    /** Legacy single pillar, still accepted from older callers. */
+    pillar: pillarSchema.nullable(),
     isPremium: z.boolean(),
     durationSec: z.number().int().positive().max(24 * 60 * 60),
     hlsUrl: urlOrPath,
@@ -87,9 +90,11 @@ export async function PATCH(
   )[0];
   if (!existing) return new NextResponse("VOD not found", { status: 404 });
 
-  const { hlsUrl, mp4Url, ...columns } = parsed.data;
+  const { hlsUrl, mp4Url, pillar: _legacyPillar, pillars: _pillars, ...columns } = parsed.data;
   const patch = {
     ...columns,
+    // Both pillar columns together, from whichever field was sent.
+    ...pillarUpdateFor(parsed.data),
     ...(hlsUrl === undefined ? {} : { hlsPath: hlsUrl }),
     ...(mp4Url === undefined ? {} : { mp4Path: mp4Url }),
   };

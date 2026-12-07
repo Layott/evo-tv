@@ -1,7 +1,17 @@
+import type { Pillar } from "@/lib/pillars";
+
 export type UUID = string;
 export type ISODate = string;
 
-export type Role = "guest" | "user" | "premium" | "creator" | "admin";
+import type { PlatformRole } from "@/lib/auth/role-catalog";
+
+/**
+ * The signed-in role, which is the platform ladder. This was its own five-name
+ * union with no head_admin, so the client could not even name the highest
+ * role: the session carried "head_admin" and every check typed against this
+ * one could only compare it with "admin", and lose.
+ */
+export type Role = PlatformRole;
 
 /**
  * Content maturity rating. Ordered kids<pg<teen<mature
@@ -134,7 +144,7 @@ export interface Match {
 export type StreamerType = "official" | "creator";
 
 /** Phase 9a - top-level content pillar. */
-export type ContentPillar = "esports" | "anime" | "lifestyle";
+export type ContentPillar = Pillar;
 
 export interface Stream {
   id: UUID;
@@ -172,6 +182,8 @@ export interface Stream {
   tags: string[];
   isPremium: boolean;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
   /**
@@ -226,6 +238,8 @@ export interface Vod {
   likeCount: number;
   isPremium: boolean;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
 }
@@ -252,6 +266,8 @@ export interface Clip {
   createdAt: ISODate;
   gameId: UUID;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
 }
@@ -275,6 +291,7 @@ export interface Show {
   heroUrl: string;
   posterUrl: string;
   pillar: ContentPillar;
+  pillars: ContentPillar[];
   originType: ShowOriginType;
   status: ShowStatus;
   primaryCreatorHandle: string;

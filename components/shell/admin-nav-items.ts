@@ -3,11 +3,8 @@ import {
   Fingerprint,
   Landmark,
   Bell,
-  Calendar,
   CalendarRange,
   CreditCard,
-  FileText,
-  Film,
   LayoutDashboard,
   Megaphone,
   Radio,
@@ -67,10 +64,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // admin-gated, so it stays in the roster room rather than being a page of
   // errors for everybody else.
   { href: "/admin", label: "Overview", Icon: LayoutDashboard, exact: true },
-  { href: "/admin/shows", label: "Shows", Icon: Tv, capability: "editorial" },
+  { href: "/admin/content", label: "Content", Icon: Tv, capability: "editorial" },
   { href: "/admin/schedule", label: "Schedule", Icon: CalendarRange, capability: "editorial" },
-  { href: "/admin/calendar", label: "Calendar", Icon: Calendar, capability: "editorial" },
-  { href: "/admin/library", label: "Library", Icon: Film, capability: "editorial" },
   {
     href: "/admin/streams",
     label: "Streams",
@@ -85,7 +80,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       },
     ],
   },
-  { href: "/admin/content", label: "Content", Icon: FileText, capability: "editorial" },
   { href: "/admin/polls", label: "Polls", Icon: Vote, capability: "editorial" },
   { href: "/admin/announcements", label: "Announcements", Icon: Bell, capability: "editorial" },
   { href: "/admin/ads", label: "Ads", Icon: Megaphone, capability: "commerce" },

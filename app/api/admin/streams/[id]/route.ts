@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { emit } from "@/lib/sse/bus";
+import { PILLAR_INPUT_ERROR, pillarColumns, readPillarsFromBody, type Pillar } from "@/lib/pillars";
 
 /**
  * DELETE /api/admin/streams/[id]
@@ -114,7 +115,8 @@ export async function PATCH(
     maturityRating?: string;
     contentTags?: string[];
     isLive?: boolean;
-    pillar?: string;
+    pillar?: string | null;
+    pillars?: string[];
     gameId?: string | null;
     isMainChannel?: boolean;
     posterUrl?: string;
@@ -144,7 +146,8 @@ export async function PATCH(
     feedLostAt?: string | null;
     reconnectWindowSec?: number;
     viewerCount?: number;
-    pillar?: "esports" | "anime" | "lifestyle";
+    pillar?: Pillar | null;
+    pillars?: Pillar[];
     gameId?: string | null;
     isMainChannel?: boolean;
     posterUrl?: string;
@@ -217,15 +220,18 @@ export async function PATCH(
 
   // Pillar and game are editable, so a programme filed under the wrong one can
   // be corrected. Without these the only fix was to delete it and start again.
-  if ("pillar" in body) {
-    const PILLARS = ["esports", "anime", "lifestyle"] as const;
-    if (!PILLARS.includes(body.pillar as (typeof PILLARS)[number])) {
-      return NextResponse.json(
-        { error: `pillar must be one of ${PILLARS.join(", ")}` },
-        { status: 400 },
-      );
-    }
-    update.pillar = body.pillar as (typeof PILLARS)[number];
+  // Null is "No pillar" (unfiled), which the form sends and the column allows.
+  // This refused it, so saving a stream with No pillar always failed.
+  // `pillars` (a list) is what the dashboard sends; the old single `pillar` is
+  // still read. Both columns are written together from whichever arrived.
+  const pillarsIn = readPillarsFromBody(body);
+  if (!pillarsIn.ok) {
+    return NextResponse.json({ error: PILLAR_INPUT_ERROR }, { status: 400 });
+  }
+  if (pillarsIn.provided) {
+    const cols = pillarColumns(pillarsIn.value);
+    update.pillars = cols.pillars;
+    update.pillar = cols.pillar;
   }
 
   if ("gameId" in body) {

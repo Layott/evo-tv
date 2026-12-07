@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { SECTIONS } from "@/lib/auth/capabilities";
 import { ASSIGNABLE_ROLES, roleLabel } from "@/lib/auth/role-catalog";
+import { pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
  * Who did what, in which section, and what the value was before.
@@ -49,61 +50,78 @@ interface AuditEntry {
   createdAt: string;
 }
 
+const VERBS: Record<string, string> = {
+  create: "Created",
+  create_with_episode: "Created, with an episode",
+  update: "Edited",
+  delete: "Deleted",
+  restore: "Restored",
+  grant: "Granted",
+  approve: "Approved",
+  ban: "Banned",
+  remove: "Removed",
+  escalate: "Escalated",
+  dismissed: "Dismissed",
+  resolved: "Resolved",
+  schedule_update: "Rescheduled",
+};
+
+const SUBJECTS: Record<string, string> = {
+  show: "show",
+  stream: "stream",
+  vod: "video",
+  clip: "clip",
+  episode: "episode",
+  role: "role",
+  ad: "ad",
+  report: "report",
+  order: "order",
+  product: "product",
+  game: "game",
+  event: "event",
+  chat: "chat message",
+  chat_rules: "chat rules",
+  email_template: "email template",
+  feature_flag: "feature flag",
+  epg: "schedule slot",
+  branding: "branding",
+  season: "season",
+  subscription: "subscription",
+  channel: "channel",
+  playout: "playout",
+  uploads: "uploads",
+  announcement: "announcement",
+  user: "account",
+};
+
+function subjectFor(subject: string): string {
+  return SUBJECTS[subject] ?? subject.replace(/_/g, " ");
+}
+
+/** The fields a row recorded: both sides, since a delete keeps only `before`. */
+function changedKeys(entry: Pick<AuditEntry, "before" | "after">): string[] {
+  return Array.from(
+    new Set([...Object.keys(entry.after ?? {}), ...Object.keys(entry.before ?? {})]),
+  );
+}
+
 /**
  * `show.update` as a sentence.
  *
  * The log is read by people deciding whether something was meant, and a
  * dotted identifier is a thing to decode before that can start.
  */
-function actionLabel(action: string): string {
+function actionLabel(action: string, targetType?: string): string {
   const [subject, verb] = action.split(".");
-  if (!verb) return action;
-  const verbs: Record<string, string> = {
-    create: "Created",
-    create_with_episode: "Created, with an episode",
-    update: "Edited",
-    delete: "Deleted",
-    restore: "Restored",
-    grant: "Granted",
-    approve: "Approved",
-    ban: "Banned",
-    remove: "Removed",
-    escalate: "Escalated",
-    dismissed: "Dismissed",
-    resolved: "Resolved",
-    schedule_update: "Rescheduled",
-  };
-  const subjects: Record<string, string> = {
-    show: "show",
-    stream: "stream",
-    vod: "video",
-    clip: "clip",
-    episode: "episode",
-    role: "role",
-    ad: "ad",
-    report: "report",
-    order: "order",
-    product: "product",
-    game: "game",
-    event: "event",
-    chat: "chat message",
-    chat_rules: "chat rules",
-    email_template: "email template",
-    feature_flag: "feature flag",
-    epg: "schedule slot",
-    branding: "branding",
-    season: "season",
-    subscription: "subscription",
-    channel: "channel",
-    playout: "playout",
-    uploads: "uploads",
-    announcement: "announcement",
-    user: "account",
-  };
+  // Old rows wrote the bare verb ("create") and kept the subject in the target
+  // type; read them as "<verb> <subject>" so they still say what happened.
+  if (!verb) {
+    return targetType && VERBS[action] ? `${VERBS[action]} ${subjectFor(targetType)}` : action;
+  }
   // A subject nobody mapped still reads as words rather than a column name:
   // the log showed "Edited chat_rules" until this was here.
-  const subjectLabel = subjects[subject] ?? subject.replace(/_/g, " ");
-  return `${verbs[verb] ?? verb} ${subjectLabel}`;
+  const subjectLabel = subjectFor(subject);
+  return `${VERBS[verb] ?? verb} ${subjectLabel}`;
 }
 
 function timeLabel(iso: string): string {
@@ -136,6 +154,7 @@ const FIELD_LABELS: Record<string, string> = {
   hlsPath: "Video file",
   streamerName: "Streamer",
   pillar: "Pillar",
+  pillars: "Pillars",
   role: "Role",
   status: "Status",
   title: "Title",
@@ -144,6 +163,10 @@ const FIELD_LABELS: Record<string, string> = {
   active: "Active",
   clickUrl: "Click-through",
   mediaUrl: "Creative",
+  placement: "Where it shows",
+  advertiser: "Advertiser",
+  startAt: "Starts",
+  endAt: "Ends",
 
   // The channel's rhythm, as the Ads screen words it.
   adIntervalMin: "Ad break every",
@@ -216,6 +239,10 @@ function valueLabel(v: unknown, key?: string): string {
   if (key === "reconnectWindowSec") {
     const label = reconnectLabel(v);
     if (label) return label;
+  }
+  if (v === "[redacted]") return "hidden (secret)";
+  if (key === "pillars" && Array.isArray(v)) {
+    return pillarsLabel(pillarsOf({ pillars: v })) || "empty";
   }
   if (v === null || v === undefined) return "empty";
   if (typeof v === "boolean") return v ? "yes" : "no";
@@ -291,7 +318,7 @@ export function AuditLogPage() {
       cell: (r) => (
         <span className="block">
           <span className="block text-sm text-foreground">
-            {actionLabel(r.action)}
+            {actionLabel(r.action, r.targetType)}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
             {/* The name, with the id kept only when there is no name to show:
@@ -306,7 +333,7 @@ export function AuditLogPage() {
       header: "Changed",
       width: "110px",
       cell: (r) => {
-        const n = r.after ? Object.keys(r.after).length : 0;
+        const n = changedKeys(r).length;
         if (n === 0) {
           return <span className="text-xs text-muted-foreground">no fields</span>;
         }
@@ -406,12 +433,12 @@ export function AuditLogPage() {
 
 function ChangeDetail({ entry }: { entry: AuditEntry | null }) {
   if (!entry) return null;
-  const keys = Object.keys(entry.after ?? {});
+  const keys = changedKeys(entry);
 
   return (
     <div className="mt-4 rounded-xl bg-card p-5">
       <h3 className="text-sm font-semibold text-foreground">
-        {actionLabel(entry.action)}:{" "}
+        {actionLabel(entry.action, entry.targetType)}:{" "}
         {entry.targetName ?? `${entry.targetType} ${entry.targetId}`}
       </h3>
       {entry.targetName ? (

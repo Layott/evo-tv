@@ -5,6 +5,7 @@ import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { hasMinRole } from "@/lib/auth/roles";
 import { log } from "@/lib/log";
+import type { Pillar } from "@/lib/pillars";
 
 /**
  * POST /api/admin/db/seed-originals - one-shot seed for Phase 9b shows.
@@ -24,7 +25,7 @@ interface ShowSeed {
   synopsis: string;
   heroUrl: string;
   posterUrl: string;
-  pillar: "esports" | "anime" | "lifestyle";
+  pillar: Pillar;
   originType: "evo_original" | "licensed" | "syndicated";
   status: "airing" | "completed" | "upcoming" | "hiatus";
   primaryCreatorHandle: string;
@@ -240,6 +241,7 @@ export async function POST() {
           heroUrl: s.heroUrl,
           posterUrl: s.posterUrl,
           pillar: s.pillar,
+          pillars: [s.pillar],
           originType: s.originType,
           status: s.status,
           primaryCreatorHandle: s.primaryCreatorHandle,

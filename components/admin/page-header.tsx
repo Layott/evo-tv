@@ -19,3 +19,26 @@ export function PageHeader({
     </header>
   );
 }
+
+/**
+ * A page header that can be embedded in a tabbed page.
+ *
+ * Embedded, the title and description belong to the host page (one header for
+ * the whole page, following the active tab), so only the page's own actions
+ * are kept, as a right-aligned row.
+ */
+export function SectionHeader({
+  embedded,
+  title,
+  description,
+  actions,
+}: {
+  embedded?: boolean;
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+}) {
+  if (!embedded) return <PageHeader title={title} description={description} actions={actions} />;
+  if (!actions) return null;
+  return <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>;
+}

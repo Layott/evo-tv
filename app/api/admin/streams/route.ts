@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { generateStreamKey, hashStreamKey } from "@/lib/video/stream-key";
-import { getCurrentUser } from "@/lib/auth/guards";
+import { writeAudit } from "@/lib/api/audit";
 import { requireCapability } from "@/lib/api/admin";
 import {
   defaultChannelId,
@@ -11,6 +11,7 @@ import {
   provisionIngest,
 } from "@/lib/video/ingest";
 import { slugForStream } from "@/lib/api/slugs";
+import { pillarFieldsShape, pillarColumnsFor } from "@/lib/pillars";
 
 const listQuerySchema = z.object({
   gameId: z.string().optional(),
@@ -86,6 +87,21 @@ export async function GET(req: NextRequest) {
         maturityRating: schema.streams.maturityRating,
         reconnectWindowSec: schema.streams.reconnectWindowSec,
         pillar: schema.streams.pillar,
+        pillars: schema.streams.pillars,
+        /*
+         * Which stream is the main channel. Missing here, the screen could not
+         * mark it: "Make main channel" said "This is now the main channel" and
+         * the row and the editor went on looking exactly as before, with the
+         * button still offering to make it the main channel. The rest of this
+         * block is every other column the editor writes, for the same reason;
+         * `pnpm readback:coverage` fails when one is left out.
+         */
+        isMainChannel: schema.streams.isMainChannel,
+        posterUrl: schema.streams.posterUrl,
+        tagline: schema.streams.tagline,
+        contentTags: schema.streams.contentTags,
+        offlineByOperator: schema.streams.offlineByOperator,
+        feedLostAt: schema.streams.feedLostAt,
         scheduledStartAt: schema.streams.scheduledStartAt,
         scheduledDurationMin: schema.streams.scheduledDurationMin,
         createdAt: schema.streams.createdAt,
@@ -130,7 +146,7 @@ const createSchema = z.object({
   // the pillar filters on /schedule and the landing week grid could never see
   // an anime or lifestyle programme. This is the field that classifies a
   // programme now that a game is optional.
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   eventId: z.string().nullable().optional(),
   streamerName: z.string().min(1).max(100),
   streamerAvatarUrl: z.string().default(""),
@@ -157,11 +173,10 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  const role = (user as { role?: string } | null)?.role;
-  if (!user || role !== "admin") {
-    return new NextResponse("Admin required", { status: 403 });
-  }
+  // Same door as the list above. `role !== "admin"` refused the head admin
+  // and the broadcast operator, the two roles most likely to be creating one.
+  const guard = await requireCapability("broadcast");
+  if (!guard.ok) return guard.response;
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);
@@ -201,7 +216,7 @@ export async function POST(req: NextRequest) {
       description: parsed.data.description,
       eventId: parsed.data.eventId ?? null,
       gameId: parsed.data.gameId ?? null,
-      pillar: parsed.data.pillar,
+      ...pillarColumnsFor(parsed.data),
       streamerType: "official",
       streamerName: parsed.data.streamerName,
       streamerAvatarUrl: parsed.data.streamerAvatarUrl,
@@ -218,6 +233,28 @@ export async function POST(req: NextRequest) {
       contentTags: parsed.data.contentTags,
       createdAt: nowIso,
     });
+
+  // Every admin write is audited (owner rule, 21 August 2026). A create had
+  // none. The key hash stays out of the log.
+  await writeAudit({
+    actorId: guard.user.id,
+    action: "stream.create",
+    targetType: "stream",
+    targetId: id,
+    before: null,
+    after: {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      pillar: parsed.data.pillar ?? null,
+      gameId: parsed.data.gameId ?? null,
+      eventId: parsed.data.eventId ?? null,
+      ingestKind: details.kind,
+      streamerName: parsed.data.streamerName,
+      isPremium: parsed.data.isPremium,
+      maturityRating: parsed.data.maturityRating,
+    },
+    meta: { title: parsed.data.title },
+  });
 
   return NextResponse.json({
     id,

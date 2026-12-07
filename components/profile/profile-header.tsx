@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 
 interface Props {
   profile: Profile;
@@ -24,7 +25,7 @@ function formatJoined(value: string | null | undefined): string | null {
 export function ProfileHeader({ profile, onEdit, canEdit = false }: Props) {
   const isPremium = profile.role === "premium";
   const joinedLabel = formatJoined(profile.createdAt);
-  const isAdmin = profile.role === "admin";
+  const isAdmin = hasMinRole(profile.role, "admin");
   return (
     <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card/60 p-6 sm:flex-row sm:items-center">
       <button
