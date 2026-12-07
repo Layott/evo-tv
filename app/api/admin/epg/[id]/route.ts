@@ -57,6 +57,7 @@ export async function PATCH(
   // announcing a programme that is not the one linked.
   let title = existing.title;
   let pillar = existing.pillar;
+  let pillars = existing.pillars;
   if (parsed.data.showId && parsed.data.showId !== existing.showId) {
     const show = await showFacts(parsed.data.showId);
     if (!show) {
@@ -67,6 +68,7 @@ export async function PATCH(
     }
     title = show.title;
     pillar = show.pillar;
+    pillars = show.pillars;
   }
 
   const next = {
@@ -76,6 +78,7 @@ export async function PATCH(
     showId: parsed.data.showId ?? existing.showId,
     title,
     pillar,
+    pillars,
     subtitle:
       parsed.data.subtitle === undefined ? existing.subtitle : parsed.data.subtitle,
     parentalRating:

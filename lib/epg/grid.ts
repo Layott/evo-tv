@@ -11,7 +11,11 @@
  * hand-rolled schedule code usually breaks.
  */
 
-export type EpgPillar = "esports" | "anime" | "lifestyle";
+import type { Pillar } from "@/lib/pillars";
+import { normalizePillars } from "@/lib/pillars";
+
+/** The schedule's name for a pillar. One definition: lib/pillars.ts. */
+export type EpgPillar = Pillar;
 
 export const MINUTES_PER_DAY = 1440;
 export const MINUTES_PER_WEEK = MINUTES_PER_DAY * 7;
@@ -34,7 +38,10 @@ export interface GridSlot {
   title: string;
   /** The second line on air. A slot's own field, not parsed out of the title. */
   subtitle: string | null;
+  /** The first pillar, kept for readers of the old single field. */
   pillar: EpgPillar;
+  /** Every pillar the slot sits under. Empty means unfiled. */
+  pillars: EpgPillar[];
   parentalRating: number | null;
   slotCode: string | null;
   /**
@@ -67,6 +74,7 @@ export interface DatedEntry {
   title: string;
   subtitle: string;
   pillar: EpgPillar;
+  pillars: EpgPillar[];
   /** ISO instant. */
   airsAt: string;
   durationMin: number;
@@ -83,6 +91,7 @@ export interface ScheduleEntry {
   /** Second half of a compound `A \ B` slot title, or a dated row's own subtitle. */
   subtitle: string;
   pillar: EpgPillar;
+  pillars: EpgPillar[];
   parentalRating: number | null;
   /** ISO instants. */
   startsAt: string;
@@ -282,7 +291,7 @@ export function mergeAdjacent(entries: ScheduleEntry[]): ScheduleEntry[] {
       prev.source === entry.source &&
       prev.title === entry.title &&
       prev.subtitle === entry.subtitle &&
-      prev.pillar === entry.pillar &&
+      prev.pillars.join() === entry.pillars.join() &&
       prev.endsAt === entry.startsAt;
 
     if (!continues) {
@@ -330,6 +339,7 @@ export function materializeDay(
       title,
       subtitle,
       pillar: slot.pillar,
+      pillars: normalizePillars(slot.pillars),
       parentalRating: slot.parentalRating,
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
@@ -366,6 +376,7 @@ export function applyOverrides(
       title: row.title,
       subtitle: row.subtitle,
       pillar: row.pillar,
+      pillars: normalizePillars(row.pillars),
       parentalRating: null,
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),

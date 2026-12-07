@@ -11,6 +11,7 @@ import {
   provisionIngest,
 } from "@/lib/video/ingest";
 import { slugForStream } from "@/lib/api/slugs";
+import { pillarFieldsShape, pillarColumnsFor } from "@/lib/pillars";
 
 const listQuerySchema = z.object({
   gameId: z.string().optional(),
@@ -86,6 +87,7 @@ export async function GET(req: NextRequest) {
         maturityRating: schema.streams.maturityRating,
         reconnectWindowSec: schema.streams.reconnectWindowSec,
         pillar: schema.streams.pillar,
+        pillars: schema.streams.pillars,
         scheduledStartAt: schema.streams.scheduledStartAt,
         scheduledDurationMin: schema.streams.scheduledDurationMin,
         createdAt: schema.streams.createdAt,
@@ -130,7 +132,7 @@ const createSchema = z.object({
   // the pillar filters on /schedule and the landing week grid could never see
   // an anime or lifestyle programme. This is the field that classifies a
   // programme now that a game is optional.
-  pillar: z.enum(["esports", "anime", "lifestyle"]).nullish(),
+  ...pillarFieldsShape,
   eventId: z.string().nullable().optional(),
   streamerName: z.string().min(1).max(100),
   streamerAvatarUrl: z.string().default(""),
@@ -201,7 +203,7 @@ export async function POST(req: NextRequest) {
       description: parsed.data.description,
       eventId: parsed.data.eventId ?? null,
       gameId: parsed.data.gameId ?? null,
-      pillar: parsed.data.pillar,
+      ...pillarColumnsFor(parsed.data),
       streamerType: "official",
       streamerName: parsed.data.streamerName,
       streamerAvatarUrl: parsed.data.streamerAvatarUrl,

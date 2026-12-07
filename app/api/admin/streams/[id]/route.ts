@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { emit } from "@/lib/sse/bus";
-import { PILLAR_INPUT_ERROR, parsePillarInput, type Pillar } from "@/lib/pillars";
+import { PILLAR_INPUT_ERROR, pillarColumns, readPillarsFromBody, type Pillar } from "@/lib/pillars";
 
 /**
  * DELETE /api/admin/streams/[id]
@@ -115,7 +115,8 @@ export async function PATCH(
     maturityRating?: string;
     contentTags?: string[];
     isLive?: boolean;
-    pillar?: string;
+    pillar?: string | null;
+    pillars?: string[];
     gameId?: string | null;
     isMainChannel?: boolean;
     posterUrl?: string;
@@ -146,6 +147,7 @@ export async function PATCH(
     reconnectWindowSec?: number;
     viewerCount?: number;
     pillar?: Pillar | null;
+    pillars?: Pillar[];
     gameId?: string | null;
     isMainChannel?: boolean;
     posterUrl?: string;
@@ -220,12 +222,16 @@ export async function PATCH(
   // be corrected. Without these the only fix was to delete it and start again.
   // Null is "No pillar" (unfiled), which the form sends and the column allows.
   // This refused it, so saving a stream with No pillar always failed.
-  if ("pillar" in body) {
-    const parsed = parsePillarInput(body.pillar);
-    if (!parsed.ok) {
-      return NextResponse.json({ error: PILLAR_INPUT_ERROR }, { status: 400 });
-    }
-    update.pillar = parsed.value;
+  // `pillars` (a list) is what the dashboard sends; the old single `pillar` is
+  // still read. Both columns are written together from whichever arrived.
+  const pillarsIn = readPillarsFromBody(body);
+  if (!pillarsIn.ok) {
+    return NextResponse.json({ error: PILLAR_INPUT_ERROR }, { status: 400 });
+  }
+  if (pillarsIn.provided) {
+    const cols = pillarColumns(pillarsIn.value);
+    update.pillars = cols.pillars;
+    update.pillar = cols.pillar;
   }
 
   if ("gameId" in body) {

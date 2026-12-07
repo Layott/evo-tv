@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./users";
+import { PILLARS, type Pillar } from "../../lib/pillars";
 
 /**
  * Phase 9b - EVO Originals + Licensed shows.
@@ -32,8 +33,14 @@ export const shows = pgTable(
     posterUrl: text("poster_url").notNull().default(""),
     /** Null means unfiled. See the note on `streams.pillar`. */
     pillar: text("pillar", {
-      enum: ["esports", "anime", "lifestyle"],
+      enum: PILLARS,
     }),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().$type<Pillar[]>().notNull().default([]),
     originType: text("origin_type", {
       enum: ["evo_original", "licensed", "syndicated"],
     })

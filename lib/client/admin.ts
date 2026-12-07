@@ -13,6 +13,7 @@ import type {
   Vod,
 } from "@/lib/types";
 import type { PlatformRole } from "@/lib/auth/role-catalog";
+import type { Pillar } from "@/lib/pillars";
 import { apiGet, apiSend } from "./_fetch";
 
 /**
@@ -57,7 +58,9 @@ export interface CreateStreamInput {
   gameId?: string | null;
   /** What the programme is. Drives the schedule and week-grid filters. */
   /** Null means unfiled: none of the three, rather than defaulted to esports. */
-  pillar?: "esports" | "anime" | "lifestyle" | null;
+  pillar?: Pillar | null;
+  /** Every pillar it sits under; wins over `pillar`. Empty means unfiled. */
+  pillars?: Pillar[];
   streamerName: string;
   description?: string;
   eventId?: string | null;

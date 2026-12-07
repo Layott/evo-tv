@@ -17,6 +17,7 @@ import {
 } from "@/lib/client";
 import { listTrendingClips } from "@/lib/client";
 import { listEvents } from "@/lib/client";
+import { pillarsLabel } from "@/lib/pillars";
 
 function fmtViewers(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -273,7 +274,7 @@ export default function ChannelPage() {
                         </span>
                       ) : (
                         <span className="inline-flex rounded-md border border-border bg-card px-2 py-0.5 text-[10px] text-muted-foreground">
-                          {row.pillar}
+                          {pillarsLabel(row.pillars)}
                         </span>
                       )}
                     </td>

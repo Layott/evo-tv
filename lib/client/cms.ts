@@ -1,4 +1,5 @@
 import type { Clip, Product, ProductVariant, Vod } from "@/lib/types";
+import type { Pillar } from "@/lib/pillars";
 import type { PriceWindow } from "@/lib/shows/pricing";
 import { apiGet, apiSend } from "./_fetch";
 
@@ -16,7 +17,7 @@ import { apiGet, apiSend } from "./_fetch";
  * bundle drags a Postgres driver with it.
  */
 
-export type ShowPillar = "esports" | "anime" | "lifestyle";
+export type ShowPillar = Pillar;
 export type ShowOriginType = "evo_original" | "licensed" | "syndicated";
 export type ShowStatus = "airing" | "completed" | "upcoming" | "hiatus";
 export type MaturityRating = "kids" | "pg" | "teen" | "mature";
@@ -36,6 +37,8 @@ export interface AdminShow {
   posterUrl: string;
   /** Null means unfiled: none of the three, rather than defaulted to esports. */
   pillar: ShowPillar | null;
+  /** Every pillar the show sits under; empty means unfiled. */
+  pillars: ShowPillar[];
   originType: ShowOriginType;
   status: ShowStatus;
   primaryCreatorHandle: string;
@@ -137,6 +140,8 @@ export interface CreateShowInput {
   title: string;
   synopsis?: string;
   pillar?: ShowPillar | null;
+  /** Every pillar it sits under. Wins over `pillar` when both are sent. */
+  pillars?: ShowPillar[];
   originType?: ShowOriginType;
   primaryCreatorHandle?: string;
   socialLinks?: SocialLink[];
@@ -266,6 +271,7 @@ export interface AdminEpgSlot {
   /** The second line on air. The slot's own field, editable in the schedule. */
   subtitle: string | null;
   pillar: ShowPillar;
+  pillars: ShowPillar[];
   parentalRating: number | null;
   genreId: number | null;
   subgenreId: number | null;
@@ -331,6 +337,8 @@ export interface CreateVodInput {
   durationSec: number;
   description?: string;
   pillar?: ShowPillar | null;
+  /** Every pillar it sits under. Wins over `pillar` when both are sent. */
+  pillars?: ShowPillar[];
   maturityRating?: MaturityRating;
   isPremium?: boolean;
   /** When it should appear. Null or absent means now. */
@@ -396,6 +404,8 @@ export interface CreateClipInput {
   creatorHandle: string;
   creatorAvatarUrl?: string;
   pillar?: ShowPillar | null;
+  /** Every pillar it sits under. Wins over `pillar` when both are sent. */
+  pillars?: ShowPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
   /** What it was cut from. An episode fills in its own show server-side. */
@@ -646,6 +656,8 @@ export interface PublishVideoInput {
   isPremium?: boolean;
   maturityRating?: MaturityRating;
   pillar?: ShowPillar | null;
+  /** Every pillar it sits under. Wins over `pillar` when both are sent. */
+  pillars?: ShowPillar[];
   /** When it should appear. Null means now. */
   publishAt?: string | null;
   /** File it on a show that already exists. */
@@ -655,6 +667,8 @@ export interface PublishVideoInput {
     title: string;
     synopsis?: string;
     pillar?: ShowPillar | null;
+    /** Every pillar it sits under. Wins over `pillar` when both are sent. */
+    pillars?: ShowPillar[];
     originType?: ShowOriginType;
     posterUrl?: string;
     heroUrl?: string;

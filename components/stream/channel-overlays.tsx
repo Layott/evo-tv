@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import type { OverlayStyle, UpNextStyle } from "@/lib/channel-breaks-shape";
+import { pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
  * The channel's on-air furniture: a lower third while a programme runs, and a
@@ -34,8 +35,10 @@ export interface OverlayCopy {
   durationMin?: number;
   /** Poster for the designs that carry artwork. */
   posterUrl?: string;
-  /** esports | anime | lifestyle, deciding the accent. */
+  /** The first pillar (esports | anime | lifestyle), deciding the accent. */
   pillar?: string;
+  /** Every pillar of the programme, for the label. */
+  pillars?: string[];
   /** The rest of the evening, for the line-up card. */
   lineup?: { startLabel: string; title: string }[];
   /** Optional artwork behind the card, uploaded by the operator. */
@@ -47,6 +50,11 @@ const PILLAR_COLOR: Record<string, string> = {
   anime: "#ff5c8a",
   lifestyle: "#ffb43d",
 };
+
+/** "Esports · Lifestyle", from every pillar the programme sits under. */
+function pillarLabelFor(copy: { pillar?: string; pillars?: string[] }): string {
+  return pillarsLabel(pillarsOf({ pillars: copy.pillars, pillar: copy.pillar }));
+}
 
 function accentFor(pillar?: string): string {
   return PILLAR_COLOR[pillar ?? ""] ?? PILLAR_COLOR.esports!;
@@ -139,7 +147,7 @@ export function LowerThird({
           <p className="text-[0.7rem] tabular-nums text-white/60">
             {copy.startLabel}
             {copy.durationMin ? ` · ${formatRuntime(copy.durationMin)}` : ""}
-            {copy.pillar ? ` · ${capitalise(copy.pillar)}` : ""}
+            {pillarLabelFor(copy) ? ` · ${pillarLabelFor(copy)}` : ""}
           </p>
         </div>
       </div>
@@ -285,7 +293,7 @@ export function UpNextCard({
           className="mt-3 w-fit rounded-full px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-black"
           style={{ backgroundColor: accent }}
         >
-          {capitalise(copy.pillar ?? "esports")} · {copy.startLabel}
+          {[pillarLabelFor(copy), copy.startLabel].filter(Boolean).join(" · ")}
         </span>
       </div>
     );
@@ -353,10 +361,6 @@ export function UpNextCard({
 
 function Dot() {
   return <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-black/70" />;
-}
-
-function capitalise(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 /** "2 hours", "90 min". Broadcast reads hours; anything under one reads minutes. */

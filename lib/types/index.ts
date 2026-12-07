@@ -1,3 +1,5 @@
+import type { Pillar } from "@/lib/pillars";
+
 export type UUID = string;
 export type ISODate = string;
 
@@ -134,7 +136,7 @@ export interface Match {
 export type StreamerType = "official" | "creator";
 
 /** Phase 9a - top-level content pillar. */
-export type ContentPillar = "esports" | "anime" | "lifestyle";
+export type ContentPillar = Pillar;
 
 export interface Stream {
   id: UUID;
@@ -172,6 +174,8 @@ export interface Stream {
   tags: string[];
   isPremium: boolean;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
   /**
@@ -226,6 +230,8 @@ export interface Vod {
   likeCount: number;
   isPremium: boolean;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
 }
@@ -252,6 +258,8 @@ export interface Clip {
   createdAt: ISODate;
   gameId: UUID;
   pillar?: ContentPillar;
+  /** Every pillar it sits under; empty means unfiled. `pillar` is the first. */
+  pillars?: ContentPillar[];
   maturityRating?: MaturityRating;
   contentTags?: string[];
 }
@@ -275,6 +283,7 @@ export interface Show {
   heroUrl: string;
   posterUrl: string;
   pillar: ContentPillar;
+  pillars: ContentPillar[];
   originType: ShowOriginType;
   status: ShowStatus;
   primaryCreatorHandle: string;

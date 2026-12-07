@@ -2,6 +2,7 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { pillarsOf } from "@/lib/pillars";
 import type { EpgPillar, GridSlot } from "./grid";
 
 /**
@@ -22,6 +23,7 @@ export async function getGridSlots(): Promise<GridSlot[]> {
       title: schema.epgSlots.title,
       subtitle: schema.epgSlots.subtitle,
       pillar: schema.epgSlots.pillar,
+      pillars: schema.epgSlots.pillars,
       parentalRating: schema.epgSlots.parentalRating,
       slotCode: schema.epgSlots.slotCode,
       showId: schema.epgSlots.showId,
@@ -39,5 +41,9 @@ export async function getGridSlots(): Promise<GridSlot[]> {
     .where(eq(schema.epgSlots.isActive, true))
     .orderBy(asc(schema.epgSlots.dayOfWeek), asc(schema.epgSlots.startMinute));
 
-  return rows.map((r) => ({ ...r, pillar: r.pillar as EpgPillar }));
+  return rows.map((r) => ({
+    ...r,
+    pillar: r.pillar as EpgPillar,
+    pillars: pillarsOf(r),
+  }));
 }

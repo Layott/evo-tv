@@ -43,6 +43,7 @@ function slot(
     subtitle: null,
     showTitle: null,
     pillar: "esports",
+    pillars: ["esports"],
     parentalRating: 16,
     slotCode: null,
     // Unprogrammed by default: these tests are about the weekday and minute
@@ -245,6 +246,7 @@ describe("dated overrides", () => {
     title: "MPRO LEAGUE GRAND FINAL",
     subtitle: "live from Lagos",
     pillar: "esports",
+    pillars: ["esports"],
     airsAt: "2024-01-01T18:00:00.000Z", // Mon 19:00 Lagos, exactly over EAFC
     durationMin: 60,
     watchUrl: "/stream/1",

@@ -11,6 +11,7 @@ import {
 import { relations } from "drizzle-orm";
 
 import { user } from "./users";
+import { PILLARS, type Pillar } from "../../lib/pillars";
 
 /**
  * EVO TV is a multi-tenant streaming platform. Partners stream to their own
@@ -107,10 +108,16 @@ export const channels = pgTable(
     followerCount: integer("follower_count").notNull().default(0),
     // Phase 9a - top-level content pillar. Defaults to esports for legacy rows.
     pillar: text("pillar", {
-      enum: ["esports", "anime", "lifestyle"],
+      enum: PILLARS,
     })
       .notNull()
       .default("esports"),
+    /**
+     * Every pillar the programme sits under (owner, 7 December 2026). Empty
+     * means unfiled. `pillar` above stays as the first of these for the
+     * shipped apps; write both through `pillarColumns()` in lib/pillars.ts.
+     */
+    pillars: text("pillars").array().$type<Pillar[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .notNull()
       .defaultNow(),

@@ -3,9 +3,12 @@ import { and, between, eq, gte, isNull, lte, or } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { materializeDay, zonedDateKey, zonedToUtc } from "@/lib/epg/grid";
+import type { EpgPillar } from "@/lib/epg/grid";
 import { getGridSlots } from "@/lib/epg/slots";
+import { hasPillar, pillarsOf } from "@/lib/pillars";
+import { pillarFilter as inPillar } from "@/lib/pillars-sql";
 
-export type EpgPillar = "esports" | "anime" | "lifestyle";
+export type { EpgPillar };
 /**
  * `grid` is the repeating weekly rotation from `epg_slots`. It is additive:
  * clients that switch on `kind` for an icon should fall through to a default,
@@ -18,7 +21,10 @@ export type EpgKind = "live_stream" | "episode" | "match" | "grid";
 export interface EpgRow {
   id: string;
   kind: EpgKind;
+  /** The first pillar, for readers of the old single field. */
   pillar: EpgPillar;
+  /** Every pillar the row sits under. */
+  pillars: EpgPillar[];
   title: string;
   subtitle: string;
   thumbnailUrl: string;
@@ -103,6 +109,7 @@ export async function listScheduleBetween(
           runtimeSec: schema.episodes.runtimeSec,
           premiereAt: schema.episodes.premiereAt,
           pillar: schema.shows.pillar,
+          pillars: schema.shows.pillars,
           showTitle: schema.shows.title,
           showSlug: schema.shows.slug,
         })
@@ -113,7 +120,7 @@ export async function listScheduleBetween(
             isNull(schema.episodes.deletedAt),
             isNull(schema.shows.deletedAt),
             between(schema.episodes.premiereAt, startIso, endIso),
-            pillarFilter ? eq(schema.shows.pillar, pillarFilter) : undefined,
+            inPillar(schema.shows.pillars, pillarFilter),
           ),
         ),
       db
@@ -123,6 +130,7 @@ export async function listScheduleBetween(
           thumbnailUrl: schema.streams.thumbnailUrl,
           streamerName: schema.streams.streamerName,
           pillar: schema.streams.pillar,
+          pillars: schema.streams.pillars,
           scheduledStartAt: schema.streams.scheduledStartAt,
           scheduledDurationMin: schema.streams.scheduledDurationMin,
         })
@@ -135,7 +143,7 @@ export async function listScheduleBetween(
               startIso,
               endIso,
             ),
-            pillarFilter ? eq(schema.streams.pillar, pillarFilter) : undefined,
+            inPillar(schema.streams.pillars, pillarFilter),
           ),
         ),
       db
@@ -145,6 +153,7 @@ export async function listScheduleBetween(
           thumbnailUrl: schema.streams.thumbnailUrl,
           streamerName: schema.streams.streamerName,
           pillar: schema.streams.pillar,
+          pillars: schema.streams.pillars,
           startedAt: schema.streams.startedAt,
         })
         .from(schema.streams)
@@ -152,7 +161,7 @@ export async function listScheduleBetween(
           and(
             eq(schema.streams.isLive, true),
             isNull(schema.streams.deletedAt),
-            pillarFilter ? eq(schema.streams.pillar, pillarFilter) : undefined,
+            inPillar(schema.streams.pillars, pillarFilter),
           ),
         ),
       pillarFilter && pillarFilter !== "esports"
@@ -186,6 +195,7 @@ export async function listScheduleBetween(
       id: `ep_${e.id}`,
       kind: "episode",
       pillar: e.pillar as EpgPillar,
+      pillars: pillarsOf(e),
       title: e.showTitle,
       subtitle: `S${e.seasonNumber}E${e.episodeNumber} - ${e.title}`,
       thumbnailUrl: e.thumbnailUrl,
@@ -202,6 +212,7 @@ export async function listScheduleBetween(
       id: `stream_${s.id}`,
       kind: "live_stream",
       pillar: s.pillar as EpgPillar,
+      pillars: pillarsOf(s),
       title: s.title,
       subtitle: s.streamerName,
       thumbnailUrl: s.thumbnailUrl,
@@ -225,6 +236,7 @@ export async function listScheduleBetween(
         id: `stream_${s.id}`,
         kind: "live_stream",
         pillar: s.pillar as EpgPillar,
+        pillars: pillarsOf(s),
         title: s.title,
         subtitle: s.streamerName,
         thumbnailUrl: s.thumbnailUrl,
@@ -245,6 +257,7 @@ export async function listScheduleBetween(
       id: `match_${m.id}`,
       kind: "match",
       pillar: "esports",
+      pillars: ["esports"],
       title: m.eventTitle,
       subtitle: `${aTag} vs ${bTag}${m.round ? ` · ${m.round}` : ""}`,
       thumbnailUrl: m.eventThumbnail,
@@ -296,7 +309,7 @@ async function gridRowsBetween(
   for (const dateKey of dateKeys) {
     for (const entry of materializeDay(slots, dateKey, now)) {
       if (entry.startsAt < startIso || entry.startsAt >= endIso) continue;
-      if (pillarFilter && entry.pillar !== pillarFilter) continue;
+      if (!hasPillar(entry, pillarFilter)) continue;
       // A dated row that overlaps this slot replaces it.
       const covered = dated.some((d) => {
         const dEnd = new Date(
@@ -310,6 +323,7 @@ async function gridRowsBetween(
         id: `grid_${entry.id}_${dateKey}`,
         kind: "grid",
         pillar: entry.pillar,
+        pillars: entry.pillars,
         title: entry.title,
         subtitle: entry.subtitle,
         thumbnailUrl: "",
