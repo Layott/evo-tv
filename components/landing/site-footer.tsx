@@ -47,7 +47,11 @@ export default function SiteFooter() {
       <div className="mx-auto max-w-[92rem] px-5 py-16 sm:px-10 sm:py-20">
         <div className="grid gap-12 sm:grid-cols-[1.5fr_repeat(4,1fr)]">
           <div>
-            <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              aria-label="EVO TV home"
+              className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper-dim)]"
+            >
               <Image
                 src="/evo-logo/evo-tv-152.png"
                 alt=""
@@ -56,7 +60,7 @@ export default function SiteFooter() {
                 className="h-[30px] w-[30px] object-contain"
               />
               <span className="landing-display text-[1.3rem]">EVO TV</span>
-            </div>
+            </Link>
             <p className="landing-display mt-5 max-w-[16ch] text-[1.5rem] text-[var(--paper-dim)]">
               Africa&apos;s home for esports, anime and lifestyle.
             </p>
