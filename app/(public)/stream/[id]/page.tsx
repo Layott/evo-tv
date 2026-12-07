@@ -322,7 +322,11 @@ export default function StreamPage() {
                * main channel the filler loops behind the card instead.
                */
               stream.isMainChannel ? (
-                <FillerScreen overlay={gateCard}>{gateFallback}</FillerScreen>
+                <FillerScreen
+                  overlay={mainFiller?.signInGate ? gateCard : undefined}
+                >
+                  {gateFallback}
+                </FillerScreen>
               ) : (
                 gateFallback
               )

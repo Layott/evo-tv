@@ -278,7 +278,7 @@ export function MainChannelHero() {
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-            {channel?.isLive ? (
+            {channel?.isLive && decision.reason !== "no-source" ? (
               <span className="inline-flex items-center gap-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                 <Radio className="size-3" />
                 Live
