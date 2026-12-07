@@ -782,6 +782,19 @@ export function VideoPlayer({
     return () => el.removeEventListener("keydown", handler);
   }, [togglePlay, toggleMute, toggleFullscreen, seekBy, adjustVolume]);
 
+  // A touch that lands while the overlays are hidden only reveals them; the
+  // click the browser synthesises right after must not also pause playback.
+  const touchRevealedRef = React.useRef(false);
+  const onContainerTouch = () => {
+    touchRevealedRef.current = !overlaysVisible(showControls, playing);
+    if (touchRevealedRef.current) {
+      setTimeout(() => {
+        touchRevealedRef.current = false;
+      }, 500);
+    }
+    scheduleHide();
+  };
+
   // Auto-hide controls
   const scheduleHide = React.useCallback(() => {
     if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
@@ -853,7 +866,7 @@ export function VideoPlayer({
       tabIndex={0}
       onMouseMove={scheduleHide}
       onClick={scheduleHide}
-      onTouchStart={scheduleHide}
+      onTouchStart={onContainerTouch}
       onFocus={scheduleHide}
       className={cn(
         "relative w-full bg-black outline-none select-none group",
@@ -889,6 +902,10 @@ export function VideoPlayer({
         className="absolute inset-0 h-full w-full object-contain bg-black"
         onClick={(e) => {
           e.stopPropagation();
+          if (touchRevealedRef.current) {
+            touchRevealedRef.current = false;
+            return;
+          }
           togglePlay();
         }}
       />
@@ -1018,7 +1035,7 @@ export function VideoPlayer({
       {/* Controls overlay */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-20 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity",
+          "absolute inset-x-0 bottom-0 z-20 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity motion-reduce:transition-none",
           overlaysVisible(showControls, playing) ? "opacity-100" : "opacity-0"
         )}
         onClick={(e) => e.stopPropagation()}
