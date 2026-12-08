@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { hasMinRole } from "@/lib/auth/roles";
 import { eq } from "drizzle-orm";
-import { hasCapability, type Capability } from "@/lib/auth/capabilities";
+import { hasAnyCapability, type CapabilityNeed, type Capability } from "@/lib/auth/capabilities";
 import type { SessionUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/api/audit-write";
 import { currentRole } from "@/lib/api/current-role";
@@ -56,7 +56,7 @@ export { currentRole } from "@/lib/api/current-role";
  * takes access away from anybody who had it.
  */
 export async function requireCapability(
-  capability: Capability,
+  capability: CapabilityNeed,
 ): Promise<AdminGuardResult> {
   const user = await getCurrentUser();
   if (!user) {
@@ -66,10 +66,10 @@ export async function requireCapability(
     };
   }
   const role = await currentRole(user.id);
-  if (!hasCapability(role, capability)) {
+  if (!hasAnyCapability(role, capability)) {
     return {
       ok: false,
-      response: new NextResponse(`${capability} access required`, {
+      response: new NextResponse(`${Array.isArray(capability) ? capability.join(" or ") : capability} access required`, {
         status: 403,
       }),
     };

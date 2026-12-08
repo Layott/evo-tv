@@ -62,6 +62,8 @@ interface Listing {
 const SCOPE_TEXT: Record<string, { label: string; detail: string }> = {
   schedule: { label: "Publish the schedule", detail: "Send the channel's real programme list to the guide." },
   "now-airing": { label: "Report what is on air", detail: "Update the live now-airing line on the channel." },
+  library: { label: "Share the media list", detail: "Send the names and lengths of the videos the PC may play (never the files)." },
+  sync: { label: "Sync the schedule both ways", detail: "Pull the schedule set on the website and push changes made on the PC. The latest change wins." },
 };
 
 const KEY = ["admin", "playout-keys"] as const;
@@ -232,13 +234,13 @@ function CreateDialog({
 }) {
   const [label, setLabel] = React.useState("");
   const [streamId, setStreamId] = React.useState("");
-  const [scopes, setScopes] = React.useState<string[]>(["schedule", "now-airing"]);
+  const [scopes, setScopes] = React.useState<string[]>(["schedule", "now-airing", "library", "sync"]);
 
   React.useEffect(() => {
     if (open) {
       setLabel("");
       setStreamId(channels.find((c) => c.isMain)?.id ?? "");
-      setScopes(["schedule", "now-airing"]);
+      setScopes(["schedule", "now-airing", "library", "sync"]);
     }
   }, [open, channels]);
 

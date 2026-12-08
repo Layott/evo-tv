@@ -13,7 +13,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 export const KEY_HEAD = "evtv_pk_";
 const KEY_RE = /^evtv_pk_([0-9a-f]{8})_([0-9a-f]{64})$/;
 
-export const SCOPES = ["schedule", "now-airing"] as const;
+export const SCOPES = ["schedule", "now-airing", "library", "sync"] as const;
 export type PlayoutScope = (typeof SCOPES)[number];
 
 export function isScope(v: unknown): v is PlayoutScope {

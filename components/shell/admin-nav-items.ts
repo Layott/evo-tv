@@ -5,6 +5,7 @@ import {
   Landmark,
   Bell,
   CalendarRange,
+  Film,
   CreditCard,
   LayoutDashboard,
   Megaphone,
@@ -21,7 +22,7 @@ import {
   type Icon,
 } from "@/components/icons";
 
-import { hasCapability, type Capability } from "@/lib/auth/capabilities";
+import { hasAnyCapability, PLAYOUT_PLANNING, type CapabilityNeed } from "@/lib/auth/capabilities";
 
 export interface AdminNavItem {
   href: string;
@@ -37,7 +38,7 @@ export interface AdminNavItem {
    * table on every route. What it prevents is a programmer clicking Orders and
    * being told off for it.
    */
-  capability?: Capability;
+  capability?: CapabilityNeed;
   /**
    * Sections that belong under this one.
    *
@@ -66,7 +67,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // errors for everybody else.
   { href: "/admin", label: "Overview", Icon: LayoutDashboard, exact: true },
   { href: "/admin/content", label: "Content", Icon: Tv, capability: "editorial" },
-  { href: "/admin/schedule", label: "Schedule", Icon: CalendarRange, capability: "editorial" },
+  {
+    href: "/admin/schedule",
+    label: "Schedule",
+    Icon: CalendarRange,
+    capability: "editorial",
+    children: [
+      { href: "/admin/schedule/channel", label: "Channel schedule", Icon: CalendarRange, capability: PLAYOUT_PLANNING },
+      { href: "/admin/schedule/library", label: "Media library", Icon: Film, capability: PLAYOUT_PLANNING },
+    ],
+  },
   {
     href: "/admin/streams",
     label: "Streams",
@@ -138,21 +148,20 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
 /** The sections a role may open, in nav order. */
 export function adminNavFor(role: string | null | undefined): AdminNavItem[] {
-  return ADMIN_NAV_ITEMS.filter((item) =>
-    hasCapability(role, item.capability ?? "roster"),
-  ).map((item) =>
-    item.children
-      ? {
-          ...item,
-          // A child is filtered on its own capability: a support role sees
-          // Orders under a Shop entry it cannot open, which would be a door to
-          // nowhere, so the parent is filtered first and the children after.
-          children: item.children.filter((child) =>
-            hasCapability(role, child.capability ?? "roster"),
-          ),
-        }
-      : item,
-  );
+  const out: AdminNavItem[] = [];
+  for (const item of ADMIN_NAV_ITEMS) {
+    // A child is filtered on its own capability: a support role sees Orders under a Shop
+    // entry it cannot open, which would be a door to nowhere.
+    const children = item.children?.filter((child) => hasAnyCapability(role, child.capability ?? "roster"));
+    if (hasAnyCapability(role, item.capability ?? "roster")) {
+      out.push(item.children ? { ...item, children } : item);
+    } else if (children && children.length > 0) {
+      // The role cannot open the parent's own page but can open some of what sits under it
+      // (a broadcast operator and the channel schedule): the entry stays and leads to its first child.
+      out.push({ ...item, href: children[0].href, children });
+    }
+  }
+  return out;
 }
 
 /** Every entry, parents and children, for the "what is this page called" lookup. */

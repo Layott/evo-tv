@@ -189,7 +189,7 @@ export const HOW_TO = {
     points: [
       { term: "Role", detail: "Granted here and effective immediately, without the person signing out." },
       { term: "Programmer", detail: "Opens the editorial screens: shows, schedule, library, content." },
-      { term: "Broadcast op", detail: "Opens the broadcast screens: streams, encoder setup and sign-in forensics." },
+      { term: "Broadcast op", detail: "Opens the broadcast screens: streams, encoder setup, playout keys and sign-in forensics, plus the channel schedule and media library." },
       { term: "Moderator", detail: "Opens moderation, and can pin, delete and ban in a live chat." },
     ],
     watchOut:
@@ -305,10 +305,11 @@ export const HOW_TO = {
   playout: {
     title: "How this page works",
     intro:
-      "Keys that let a program outside the website, such as the OBS plugin, publish a channel's real schedule and what is on air. The guide on the site follows what the channel actually plays wherever a key has published.",
+      "Keys that let a program outside the website, such as the OBS plugin, publish a channel's real schedule and what is on air, share the names and lengths of the videos it can play, and keep the schedule in step with the website both ways. The guide on the site follows what the channel actually plays wherever a key has published.",
     points: [
       { term: "One key, one channel", detail: "A key can only publish to the channel you pick. Make one per machine, so a lost laptop means revoking one key." },
       { term: "Shown once", detail: "The full key appears in a dialog right after you make it and never again. Only a scrambled copy is kept." },
+      { term: "What a key may do", detail: "Publish the schedule, report what is on air, share the media list (names and lengths, never the files), and sync the schedule both ways. Tick only what that machine needs." },
       { term: "Last used", detail: "When the key last reached the server and from which address. A key that says Never was made but not yet pasted into anything." },
       { term: "Revoke", detail: "Stops the key at once. The row stays on the list so the history is readable." },
     ],
@@ -320,6 +321,34 @@ export const HOW_TO = {
     ],
     watchOut:
       "Where a key has published a stretch of time, the weekly grid is not shown for it. Publish the whole window you mean to air, because anything left out of it shows as empty.",
+  },
+  playoutLibrary: {
+    title: "How this page works",
+    intro:
+      "The videos the streaming PC can play, listed by name and length. The files themselves never leave the PC, and only the folders its operator chose to share appear. Map a video to a show and episode and the schedule editor fills in its title for you.",
+    points: [
+      { term: "Missing", detail: "The PC no longer lists this file (a drive unplugged, a file moved). It stays here with its mapping, and a programme using it shows File missing; the plugin plays the filler instead." },
+      { term: "Map", detail: "Pick the show, the season and the episode for one video." },
+      { term: "Map this folder", detail: "Pick a show and a season for the whole folder. Episodes are proposed from the numbers in the file names (001, E01, Ep 1, S01E03). Nothing is saved until you confirm, and you can change any proposal." },
+    ],
+    watchOut:
+      "A name with no number, or two files with the same number, are left without an episode. They are listed with the reason so you can pick them by hand.",
+  },
+
+  playoutSchedule: {
+    title: "How this page works",
+    intro:
+      "One channel day at a time, built from the videos on the streaming PC. The plugin picks up what you set here and plays it, and a change made on the PC shows up here. For each programme the latest change wins.",
+    points: [
+      { term: "Add programme", detail: "Search the library by file name, show or episode. The title and subtitle come from the mapped show and can be edited. A new programme starts right after the previous one." },
+      { term: "In and Out", detail: "Which part of the file plays. Out empty means to the end. The end time follows from them." },
+      { term: "Live block", detail: "Hand the channel to one of the scenes the plugin reported, between a start and an end time." },
+      { term: "Chain after", detail: "Makes every later programme start the moment the one before it ends, keeping their lengths." },
+      { term: "Copy day", detail: "Copies the day onto other days at the same times. Days that already have programmes are left alone unless you replace them." },
+      { term: "From the PC", detail: "This version of the programme was last changed on the streaming PC rather than here." },
+    ],
+    watchOut:
+      "A day that lists programmes here shows only those programmes in the guide, in place of the weekly rotation. Use the weekly rotation link under the list to hand a day back.",
   },
 } as const satisfies Record<string, HowToContent>;
 
