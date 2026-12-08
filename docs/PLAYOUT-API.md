@@ -96,6 +96,15 @@ client address (a guessing run is slowed to a crawl). Bodies over about 2.5 MB a
 - `POST /schedule` replaces, in one transaction, every stored item of the key's channel whose start is in
   `[from, to)`, then stores the new ones. Items outside the window are never touched, so publish a fortnight today
   and the next fortnight tomorrow without losing either.
+- **One row per programme, newest change wins.** Each item's `id` is the programme's stable id: publish the same id
+  again and the row is updated in place, so an id must be unique within one body (a repeat airing needs its own id).
+  An item may carry an optional `updatedAt` (ISO 8601, when that programme last changed at the publisher); when absent
+  it is the time the request was received, and a value in the future is treated as now. A stored programme is only
+  overwritten by an item whose `updatedAt` is the same or newer. The optional body-level `generatedAt` plays the same
+  role for removals.
+- **Missing means removed, softly.** A programme that starts inside `[from, to)` and is not listed is tombstoned
+  (`deleted_at`), not deleted, and only when it has not changed since the body's `generatedAt`. Tombstoned rows are
+  invisible to every reader (the guide included) and a later item with the same id and a newer `updatedAt` brings it back.
 - The window itself is remembered, even when `items` is empty ("nothing airs here" is an answer).
 - Overlapping items are accepted. Items are kept as sent.
 - **The guide follows it.** The main channel's guide (`/api/schedule`, the schedule page, the landing page week grid,

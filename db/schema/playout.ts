@@ -48,10 +48,14 @@ export const playoutScheduleItems = pgTable(
     subtitle: text("subtitle").notNull().default(""),
     kind: text("kind", { enum: ["file", "live"] }).notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** When this programme last changed (the publisher's `updatedAt`, else when we received it). Newest wins. */
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** Tombstone: set when a window replace no longer lists the programme. Every reader ignores these rows. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "string" }),
   },
   (t) => [
-    // Two items may share an id only if they start at different times (a repeat).
-    uniqueIndex("playout_schedule_items_pk").on(t.streamId, t.itemId, t.startsAt),
+    // One row per programme: the publisher's item id is stable across publishes.
+    uniqueIndex("playout_schedule_items_pk").on(t.streamId, t.itemId),
     index("playout_schedule_items_range_idx").on(t.streamId, t.startsAt),
   ],
 );

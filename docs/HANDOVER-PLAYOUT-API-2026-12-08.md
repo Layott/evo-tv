@@ -40,3 +40,12 @@ union of published windows; an empty window still counts. Published items are un
 Merge to dev, then staging, then main as usual; the deploy runs `db/migrate.ts`, which applies 0058. No new env var.
 Rollback: revoke keys in the dashboard (stops publishing at once), the guide falls back to the grid on its own when
 no window is published; the tables can stay.
+
+## Review pass (8 December 2026)
+
+- Phase 2 groundwork added to migration 0058 (edited in place, it had not shipped): `playout_schedule_items` is one row
+  per programme, unique on (stream_id, item_id), with `updated_at` and `deleted_at`. A window replace upserts the listed
+  items (newest `updatedAt` wins, a tombstone is revived by a newer change) and tombstones unlisted items that start in
+  the window and have not changed since the body's `generatedAt`. Every reader skips tombstones. An item id must now be
+  unique within one body. `updatedAt` is optional per item, a future value is clamped to now. Documented in PLAYOUT-API.md.
+- Verified against a throwaway Postgres: migration applies twice cleanly and upgrades the earlier shape of the table.

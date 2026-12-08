@@ -143,6 +143,48 @@ run("playout api (database)", () => {
     expect(used.find((k) => k.label === "Office PC")?.lastUsedAt).toBeTruthy();
   });
 
+  it("phase 2: tombstones, newest change wins per programme, readers ignore tombstones", async () => {
+    resetLimits();
+    const { eq, and } = await import("drizzle-orm");
+    await db.delete(schema.playoutScheduleItems).where(eq(schema.playoutScheduleItems.streamId, MAIN));
+    const { key } = await keys.createKey({ label: "p2", streamId: MAIN, scopes: ["schedule"], createdBy: null });
+    const rows = () => db.select().from(schema.playoutScheduleItems).where(eq(schema.playoutScheduleItems.streamId, MAIN));
+    const t0 = new Date(Date.now() - 3_600_000).toISOString();
+    const t1 = new Date(Date.now() - 1_800_000).toISOString();
+    const withAt = (it: ReturnType<typeof item>, updatedAt: string) => ({ ...it, updatedAt });
+
+    await call(sched.POST, "/x", key, window([withAt(item("m1", 1, 30, "One"), t0), withAt(item("m2", 2, 30, "Two"), t0)], 0, 24));
+    // m2 dropped from the window: tombstoned, not deleted; readers skip it.
+    await call(sched.POST, "/x", key, window([item("m1", 1, 30, "One v2")], 0, 24));
+    const all = await rows();
+    expect(all.length).toBe(2);
+    expect(all.find((r) => r.itemId === "m2")!.deletedAt).toBeTruthy();
+    expect((await store.itemsBetween(MAIN, iso(0), iso(24))).map((i) => i.title)).toEqual(["One v2"]);
+
+    // A stale publisher (older updatedAt) cannot overwrite the newer m1, nor revive the tombstoned m2.
+    const stale = await call(sched.POST, "/x", key, window([withAt(item("m1", 1, 30, "STALE"), t0), withAt(item("m2", 2, 30, "Two"), t0)], 0, 24, { generatedAt: t0 }));
+    expect(stale.status).toBe(200);
+    expect((await store.itemsBetween(MAIN, iso(0), iso(24))).map((i) => i.title)).toEqual(["One v2"]);
+
+    // A body generated before m1's last change cannot tombstone it.
+    await call(sched.POST, "/x", key, window([], 0, 24, { generatedAt: t0 }));
+    expect((await store.itemsBetween(MAIN, iso(0), iso(24))).map((i) => i.itemId)).toEqual(["m1"]);
+
+    // A newer change revives the tombstone.
+    await call(sched.POST, "/x", key, window([item("m1", 1, 30, "One v2"), withAt(item("m2", 2, 30, "Two back"), new Date().toISOString())], 0, 24));
+    expect((await store.itemsBetween(MAIN, iso(0), iso(24))).map((i) => i.title)).toEqual(["One v2", "Two back"]);
+    expect((await rows()).filter((r) => r.deletedAt).length).toBe(0);
+
+    // A future updatedAt is clamped to the received time; a duplicate id in one body is refused.
+    const future = await call(sched.POST, "/x", key, window([withAt(item("m3", 3), "2099-01-01T00:00:00.000Z")], 0, 24));
+    expect(future.status).toBe(200);
+    const m3 = (await rows()).find((r) => r.itemId === "m3")!;
+    expect(Date.parse(m3.updatedAt)).toBeLessThan(Date.now() + 5_000);
+    const dup = await call(sched.POST, "/x", key, window([item("d1", 1), item("d1", 2)], 0, 24));
+    expect(dup.status).toBe(422);
+    void and;
+  });
+
   it("an empty published window still counts as published", async () => {
     resetLimits();
     const { key } = await keys.createKey({ label: "e", streamId: MAIN, scopes: ["schedule"], createdBy: null });

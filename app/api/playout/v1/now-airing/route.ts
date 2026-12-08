@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
     if (!auth.ok) return auth.response;
     const { key } = auth;
 
+    const declared = Number(req.headers.get("content-length") ?? 0);
+    if (declared > MAX_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large.");
     const text = await req.text();
     if (text.length > MAX_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large.");
     let raw: unknown;

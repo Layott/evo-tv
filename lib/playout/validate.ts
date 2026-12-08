@@ -20,6 +20,8 @@ const itemSchema = z.object({
   title: z.string().min(1).max(200),
   subtitle: z.string().max(300).optional().default(""),
   kind: z.enum(["file", "live"]),
+  /** Optional: when this programme last changed at the publisher. Default is when we receive it. */
+  updatedAt: iso.optional(),
 });
 
 export const scheduleSchema = z.object({
@@ -43,10 +45,12 @@ export interface ParsedItem {
   title: string;
   subtitle: string;
   kind: "file" | "live";
+  /** Never later than `now`: a publisher clock running ahead cannot outrank every later change. */
+  updatedAt: Date;
 }
 
 export type ScheduleCheck =
-  | { ok: true; from: Date; to: Date; items: ParsedItem[] }
+  | { ok: true; from: Date; to: Date; items: ParsedItem[]; generatedAt: Date }
   | { ok: false; message: string };
 
 function firstIssue(err: z.ZodError): string {
@@ -60,7 +64,7 @@ function firstIssue(err: z.ZodError): string {
  * allowed (a live segment can sit over a file); only the window, the order and
  * the per-item rules are checked.
  */
-export function checkSchedule(raw: unknown): ScheduleCheck {
+export function checkSchedule(raw: unknown, now: Date = new Date()): ScheduleCheck {
   const parsed = scheduleSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
   const b = parsed.data;
@@ -83,12 +87,21 @@ export function checkSchedule(raw: unknown): ScheduleCheck {
     }
     if (start.getTime() < prev) return { ok: false, message: `items.${i}: items must be sorted by start` };
     prev = start.getTime();
-    const dup = `${it.id}|${start.getTime()}`;
-    if (seen.has(dup)) return { ok: false, message: `items.${i}: duplicate id at the same start` };
-    seen.add(dup);
-    items.push({ id: it.id, start, end, title: it.title, subtitle: it.subtitle ?? "", kind: it.kind });
+    if (seen.has(it.id)) return { ok: false, message: `items.${i}: duplicate id (an item id is one programme)` };
+    seen.add(it.id);
+    const changed = it.updatedAt ? new Date(it.updatedAt) : now;
+    items.push({
+      id: it.id,
+      start,
+      end,
+      title: it.title,
+      subtitle: it.subtitle ?? "",
+      kind: it.kind,
+      updatedAt: changed.getTime() > now.getTime() ? now : changed,
+    });
   }
-  return { ok: true, from, to, items };
+  const gen = b.generatedAt ? new Date(b.generatedAt) : now;
+  return { ok: true, from, to, items, generatedAt: gen.getTime() > now.getTime() ? now : gen };
 }
 
 export const nowAiringSchema = z

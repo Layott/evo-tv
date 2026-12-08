@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
       items: checked.items,
       keyId: key.keyId,
       generator,
+      generatedAt: checked.generatedAt,
     });
 
     void writeAudit({

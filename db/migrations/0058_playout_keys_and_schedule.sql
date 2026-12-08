@@ -28,9 +28,17 @@ CREATE TABLE IF NOT EXISTS "playout_schedule_items" (
   "title" text NOT NULL,
   "subtitle" text NOT NULL DEFAULT '',
   "kind" text NOT NULL,
-  "received_at" timestamp with time zone NOT NULL DEFAULT now()
+  "received_at" timestamp with time zone NOT NULL DEFAULT now(),
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  "deleted_at" timestamp with time zone
 );
-CREATE UNIQUE INDEX IF NOT EXISTS "playout_schedule_items_pk" ON "playout_schedule_items" ("stream_id", "item_id", "starts_at");
+-- Phase 2 groundwork: one row per programme, keyed by the publisher's stable item id. The newest
+-- change wins per programme (updated_at); a programme dropped from a window is tombstoned
+-- (deleted_at) rather than removed, so an older publisher can never resurrect it.
+ALTER TABLE "playout_schedule_items" ADD COLUMN IF NOT EXISTS "updated_at" timestamp with time zone NOT NULL DEFAULT now();
+ALTER TABLE "playout_schedule_items" ADD COLUMN IF NOT EXISTS "deleted_at" timestamp with time zone;
+DROP INDEX IF EXISTS "playout_schedule_items_pk";
+CREATE UNIQUE INDEX IF NOT EXISTS "playout_schedule_items_pk" ON "playout_schedule_items" ("stream_id", "item_id");
 CREATE INDEX IF NOT EXISTS "playout_schedule_items_range_idx" ON "playout_schedule_items" ("stream_id", "starts_at");
 
 CREATE TABLE IF NOT EXISTS "playout_schedule_windows" (
