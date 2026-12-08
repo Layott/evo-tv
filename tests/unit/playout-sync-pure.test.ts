@@ -195,6 +195,15 @@ describe("library body", () => {
     expect(checkLibrary(lib({ files: [{ ...f, relativePath }] })).ok).toBe(false);
   });
 
+  it("folder labels and file names are plain names, never paths", () => {
+    const f = lib().files[0];
+    for (const label of ["D:\Anime\One Piece", "Anime/One Piece", "C:", ".."]) {
+      expect(checkLibrary(lib({ folders: [{ id: "f1", label }] })).ok, label).toBe(false);
+    }
+    expect(checkLibrary(lib({ folders: [{ id: "f1", label: "One Piece (1999)" }] })).ok).toBe(true);
+    expect(checkLibrary(lib({ files: [{ ...f, name: "Season 1/One Piece 001.mp4" }] })).ok).toBe(false);
+  });
+
   it("refuses a file in an unknown folder, duplicates and a wrong format", () => {
     const f = lib().files[0];
     expect(checkLibrary(lib({ files: [{ ...f, folderId: "nope" }] })).ok).toBe(false);

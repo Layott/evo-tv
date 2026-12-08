@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -21,7 +22,7 @@ import { createProgramme, listBetween, releaseDay } from "@/lib/playout/schedule
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const q = req.nextUrl.searchParams;
   const channel = await channelFor(q.get("streamId"));
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as (Draft & { streamId?: string }) | null;
   if (!body) return bad("Invalid JSON body");
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
-    capability: "editorial",
+    capability: playoutRoom(guard.role),
     action: "playout.schedule.add",
     targetType: "playout_item",
     targetId: created.id,
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
 
 /** Remove every programme of the day and let the guide show the weekly rotation there again. */
 export async function DELETE(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const q = req.nextUrl.searchParams;
   const channel = await channelFor(q.get("streamId"));
@@ -88,7 +89,7 @@ export async function DELETE(req: NextRequest) {
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
-    capability: "editorial",
+    capability: playoutRoom(guard.role),
     action: "playout.schedule.release_day",
     targetType: "playout_day",
     targetId: `${channel.id}:${date}`,

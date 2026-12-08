@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -16,7 +17,7 @@ import { filesByIds, readLibrary, showTree } from "@/lib/playout/library-store";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return bad("Invalid JSON body");

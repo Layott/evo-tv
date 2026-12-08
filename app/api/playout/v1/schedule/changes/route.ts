@@ -56,6 +56,10 @@ export async function GET(req: NextRequest) {
     const since = decodeCursor(sinceRaw);
     if (sinceRaw && since == null) return fail("INVALID_BODY", "since: not a cursor this server issued");
 
+    // The channel's newest committed change is read BEFORE the list. Writers hold a per-channel lock
+    // from their first number to commit (lockChannelChanges), so every committed row is numbered below
+    // every in-flight one and nothing numbered under a cursor can appear after it was handed out.
+    const head = await headSeq(key.stream.id);
     const rows = await changesSince({
       streamId: key.stream.id,
       from: win.from.toISOString(),
@@ -63,9 +67,9 @@ export async function GET(req: NextRequest) {
       since,
       limit: MAX_SYNC_ITEMS,
     });
-    // The cursor moves to the last change handed over. With nothing to hand over it
-    // stays where it was, or, for a first pull, goes to the channel's newest change.
-    const cursor = rows.length ? rows[rows.length - 1].seq : (since ?? (await headSeq(key.stream.id)));
+    // The cursor moves to the last change handed over. With nothing to hand over it stays where it was,
+    // or, for a first pull, goes to the channel's newest change as read before the list.
+    const cursor = rows.length ? rows[rows.length - 1].seq : (since ?? head);
     return ok({ cursor: encodeCursor(cursor), items: rows.map(publicItem) });
   } catch (err) {
     console.error("[playout.changes.get]", err instanceof Error ? err.message : err);
@@ -82,7 +86,7 @@ export async function POST(req: NextRequest) {
     const declared = Number(req.headers.get("content-length") ?? 0);
     if (declared > MAX_SYNC_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large.");
     const text = await req.text();
-    if (text.length > MAX_SYNC_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large.");
+    if (Buffer.byteLength(text) > MAX_SYNC_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large.");
     let raw: unknown;
     try {
       raw = JSON.parse(text);

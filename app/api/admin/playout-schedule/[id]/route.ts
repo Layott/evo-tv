@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
   const body = (await req.json().catch(() => null)) as (Draft & { streamId?: string }) | null;
@@ -39,7 +40,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
-    capability: "editorial",
+    capability: playoutRoom(guard.role),
     action: "playout.schedule.edit",
     targetType: "playout_item",
     targetId: id,
@@ -51,7 +52,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
   const channel = await channelFor(req.nextUrl.searchParams.get("streamId"));
@@ -61,7 +62,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
-    capability: "editorial",
+    capability: playoutRoom(guard.role),
     action: "playout.schedule.delete",
     targetType: "playout_item",
     targetId: id,

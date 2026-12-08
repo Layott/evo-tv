@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -16,7 +17,7 @@ import { checkMapping, playoutChannels, readLibrary, searchFiles, writeMappings,
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const q = req.nextUrl.searchParams;
   const channel = await channelFor(q.get("streamId"));
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
 const id = (v: unknown): string | null => (typeof v === "string" && v.length > 0 && v.length <= 100 ? v : null);
 
 export async function PATCH(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as { streamId?: unknown; mappings?: unknown } | null;
   if (!body || !Array.isArray(body.mappings) || body.mappings.length === 0) return bad("Send at least one mapping.");
@@ -61,7 +62,7 @@ export async function PATCH(req: NextRequest) {
     await writeAudit({
       actorId: guard.user.id,
       actorRole: guard.role,
-      capability: "editorial",
+      capability: playoutRoom(guard.role),
       action: "playout.library.map",
       targetType: "playout_library",
       targetId: channel.id,

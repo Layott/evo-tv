@@ -189,7 +189,7 @@ export const HOW_TO = {
     points: [
       { term: "Role", detail: "Granted here and effective immediately, without the person signing out." },
       { term: "Programmer", detail: "Opens the editorial screens: shows, schedule, library, content." },
-      { term: "Broadcast op", detail: "Opens the broadcast screens: streams, encoder setup and sign-in forensics." },
+      { term: "Broadcast op", detail: "Opens the broadcast screens: streams, encoder setup, playout keys and sign-in forensics, plus the channel schedule and media library." },
       { term: "Moderator", detail: "Opens moderation, and can pin, delete and ban in a live chat." },
     ],
     watchOut:

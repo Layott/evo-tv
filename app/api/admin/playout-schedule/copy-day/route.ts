@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -16,7 +17,7 @@ import { copyDay } from "@/lib/playout/schedule-store";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as { streamId?: string; from?: string; to?: unknown; replace?: unknown } | null;
   if (!body) return bad("Invalid JSON body");
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
-    capability: "editorial",
+    capability: playoutRoom(guard.role),
     action: "playout.schedule.copy_day",
     targetType: "playout_day",
     targetId: `${channel.id}:${body.from}`,

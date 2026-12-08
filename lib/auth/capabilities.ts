@@ -130,3 +130,28 @@ export function hasCapability(
 export function isStaffRole(role: string | null | undefined): boolean {
   return capabilitiesFor(role).length > 0;
 }
+
+/** A room, or several of which any one opens the door. */
+export type CapabilityNeed = Capability | Capability[];
+
+/** True when the role holds the room, or (for a list) any one of the rooms. */
+export function hasAnyCapability(
+  role: string | null | undefined,
+  need: CapabilityNeed,
+): boolean {
+  return (Array.isArray(need) ? need : [need]).some((c) => hasCapability(role, c));
+}
+
+/**
+ * Who may plan what airs on a channel: the media library and the channel schedule
+ * editor. The editorial room plans the week, and the broadcast room runs the
+ * streaming PC whose files and schedule these screens mirror, so either opens
+ * them. The nav, the page guards and every API route they call all use this one
+ * list, so a screen never offers a door the API refuses (or the reverse).
+ */
+export const PLAYOUT_PLANNING: Capability[] = ["editorial", "broadcast"];
+
+/** Which of the planning rooms to record on an audit row: the role's own, editorial first. */
+export function playoutRoom(role: string | null | undefined): Capability {
+  return hasCapability(role, "editorial") ? "editorial" : "broadcast";
+}

@@ -18,6 +18,21 @@ const CHUNK = 500;
 /** Every write that changes a programme takes the next number, which is the sync cursor. */
 const nextSeq = sql`nextval('playout_change_seq')`;
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Change numbers must reach readers in commit order, or a reader holding cursor N
+ * could miss a row numbered below N that committed later. A sequence alone cannot
+ * promise that (two transactions take 5 and 6, 6 commits first). So every
+ * transaction that writes a channel's programmes first takes this transaction-level
+ * advisory lock for the channel and holds it to commit: numbers are then handed out
+ * and committed one writer at a time per channel, and every committed row of a
+ * channel is below every in-flight one. Called first in each write transaction.
+ */
+export async function lockChannelChanges(tx: Tx, streamId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"playout_changes:" + streamId}, 0))`);
+}
+
 function iso(v: string): string {
   return new Date(v).toISOString();
 }
@@ -47,6 +62,7 @@ export async function replaceWindow(input: {
   const generatedAt = (input.generatedAt ?? new Date()).toISOString();
   const keep = input.items.map((i) => i.id);
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, input.streamId);
     const t = schema.playoutScheduleItems;
     const live = and(eq(t.streamId, input.streamId), isNull(t.deletedAt), gte(t.startsAt, from), lt(t.startsAt, to));
     const gone = await tx
@@ -85,6 +101,9 @@ export async function replaceWindow(input: {
             title: sql`excluded.title`,
             subtitle: sql`excluded.subtitle`,
             kind: sql`excluded.kind`,
+            // A one-way publisher sends no file or scene; keep what an editor attached unless the new kind cannot carry it.
+            fileId: sql`case when excluded.kind = 'live' then null else ${t.fileId} end`,
+            scene: sql`case when excluded.kind = 'file' then null else ${t.scene} end`,
             updatedAt: sql`excluded.updated_at`,
             deletedAt: sql`NULL`,
             receivedAt: sql`now()`,
@@ -134,8 +153,6 @@ export async function coverageBetween(streamId: string, from: string, to: string
   return mergeRanges(rows.map((r) => ({ from: iso(r.f), to: iso(r.t) })));
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Mark the channel days (Africa/Lagos) that hold these programme starts as
  * published, so the guide shows the listed programmes there instead of the weekly
@@ -162,6 +179,7 @@ export async function releaseDay(streamId: string, dateKey: string): Promise<Sto
   if (!b) return [];
   const t = schema.playoutScheduleItems;
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, streamId);
     const rows = await tx
       .select()
       .from(t)
@@ -299,6 +317,7 @@ export async function applyChanges(input: {
 }): Promise<{ applied: string[]; rejected: { id: string; current: StoredItem }[] }> {
   const t = schema.playoutScheduleItems;
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, input.streamId);
     const applied: string[] = [];
     const lost: string[] = [];
     for (let i = 0; i < input.items.length; i += CHUNK) {
@@ -432,6 +451,7 @@ function rowValues(streamId: string, id: string, p: ProgrammeInput, updatedAt: s
 export async function createProgramme(streamId: string, p: ProgrammeInput): Promise<StoredItem> {
   const id = crypto.randomUUID();
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, streamId);
     const [row] = await tx.insert(schema.playoutScheduleItems).values(rowValues(streamId, id, p, stampAfter())).returning();
     await coverDays(tx, streamId, [p.start], "website");
     return toStoredItem(row);
@@ -445,6 +465,7 @@ export async function updateProgrammes(
 ): Promise<{ before: StoredItem; after: StoredItem }[]> {
   const t = schema.playoutScheduleItems;
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, streamId);
     const out: { before: StoredItem; after: StoredItem }[] = [];
     for (const p of patches) {
       const cur = (await tx.select().from(t).where(and(eq(t.streamId, streamId), eq(t.itemId, p.id), isNull(t.deletedAt))).limit(1))[0];
@@ -480,6 +501,7 @@ export async function updateProgrammes(
 export async function deleteProgrammes(streamId: string, ids: string[]): Promise<StoredItem[]> {
   const t = schema.playoutScheduleItems;
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, streamId);
     const out: StoredItem[] = [];
     for (const id of ids) {
       const cur = (await tx.select().from(t).where(and(eq(t.streamId, streamId), eq(t.itemId, id), isNull(t.deletedAt))).limit(1))[0];
@@ -508,6 +530,7 @@ export async function copyDay(input: {
 > {
   const t = schema.playoutScheduleItems;
   return db.transaction(async (tx) => {
+    await lockChannelChanges(tx, input.streamId);
     const src = (
       await tx
         .select()

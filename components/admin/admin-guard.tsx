@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { hasMinRole, roleLabel, type PlatformRole } from "@/lib/auth/role-catalog";
 import {
   SECTIONS,
-  hasCapability,
-  type Capability,
+  hasAnyCapability,
+  type CapabilityNeed,
 } from "@/lib/auth/capabilities";
 
 /**
@@ -31,8 +31,8 @@ export function AdminGuard({
   children: React.ReactNode;
   /** Legacy seniority gate. Prefer `capability`: a section is what a job needs. */
   minRole?: PlatformRole;
-  /** The section this screen belongs to. */
-  capability?: Capability;
+  /** The section this screen belongs to, or a list of sections of which any one opens it. */
+  capability?: CapabilityNeed;
 }) {
   const { role, ready } = useAuth();
 
@@ -48,12 +48,14 @@ export function AdminGuard({
   }
 
   const allowed = capability
-    ? hasCapability(role, capability)
+    ? hasAnyCapability(role, capability)
     : hasMinRole(role, minRole ?? "admin");
 
   if (!allowed) {
     const sectionLabel = capability
-      ? (SECTIONS.find((r) => r.value === capability)?.label ?? capability)
+      ? (Array.isArray(capability) ? capability : [capability])
+          .map((c) => SECTIONS.find((r) => r.value === c)?.label ?? c)
+          .join(" or ")
       : null;
     if (sectionLabel) {
       return (

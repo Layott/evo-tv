@@ -1,3 +1,4 @@
+import { PLAYOUT_PLANNING, playoutRoom } from "@/lib/auth/capabilities";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
@@ -15,7 +16,7 @@ import { listBetween, updateProgrammes } from "@/lib/playout/schedule-store";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const guard = await requireCapability("editorial");
+  const guard = await requireCapability(PLAYOUT_PLANNING);
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as { streamId?: string; date?: string; fromId?: string } | null;
   if (!body?.fromId) return bad("Say which programme to chain from.");
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     await writeAudit({
       actorId: guard.user.id,
       actorRole: guard.role,
-      capability: "editorial",
+      capability: playoutRoom(guard.role),
       action: "playout.schedule.chain",
       targetType: "playout_day",
       targetId: `${channel.id}:${body.date}`,

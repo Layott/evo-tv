@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { adminNavFor } from "@/components/shell/admin-nav-items";
 import {
+  PLAYOUT_PLANNING,
+  hasAnyCapability,
+  playoutRoom,
   CAPABILITIES,
   capabilitiesFor,
   hasCapability,
@@ -75,5 +79,33 @@ describe("rooms are not a ladder", () => {
     for (const role of Object.keys(RANK) as PlatformRole[]) {
       expect(CAPABILITIES[role]).toBeDefined();
     }
+  });
+});
+
+describe("the channel schedule and media library open to editorial or broadcast", () => {
+  it("holds for the editorial and broadcast roles and nobody else", () => {
+    expect(PLAYOUT_PLANNING).toEqual(["editorial", "broadcast"]);
+    for (const r of ["programmer", "broadcast_op", "admin", "head_admin"]) expect(hasAnyCapability(r, PLAYOUT_PLANNING)).toBe(true);
+    for (const r of ["support_admin", "moderator", "finance_admin", "creator", "user", "guest", null, undefined]) {
+      expect(hasAnyCapability(r as string | null, PLAYOUT_PLANNING)).toBe(false);
+    }
+    expect(playoutRoom("programmer")).toBe("editorial");
+    expect(playoutRoom("broadcast_op")).toBe("broadcast");
+  });
+
+  it("the nav offers exactly what the guard and the API accept", () => {
+    const hrefs = (role: string) => adminNavFor(role).flatMap((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]);
+    for (const role of ["programmer", "broadcast_op", "admin"]) {
+      expect(hrefs(role)).toContain("/admin/schedule/channel");
+      expect(hrefs(role)).toContain("/admin/schedule/library");
+    }
+    for (const role of ["support_admin", "moderator", "finance_admin"]) {
+      expect(hrefs(role)).not.toContain("/admin/schedule/channel");
+      expect(hrefs(role)).not.toContain("/admin/schedule/library");
+    }
+    // A broadcast operator does not hold the schedule manager itself, so its Schedule entry leads to the first page it can open.
+    const sched = adminNavFor("broadcast_op").find((i) => i.label === "Schedule");
+    expect(sched?.href).toBe("/admin/schedule/channel");
+    expect(adminNavFor("programmer").find((i) => i.label === "Schedule")?.href).toBe("/admin/schedule");
   });
 });

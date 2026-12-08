@@ -28,11 +28,18 @@ export function isSafeRelativePath(p: string): boolean {
   return !p.split("/").some((seg) => seg === ".." || seg === "" || seg === ".");
 }
 
+/** A folder label or file name is a plain name: no separators, no drive letter, so no path leaks through it. */
+export function isPlainName(n: string): boolean {
+  return n.trim().length > 0 && !/[\/\u0000]/.test(n) && !/^[A-Za-z]:/.test(n) && n !== "." && n !== "..";
+}
+const plainName = (max: number) =>
+  z.string().min(1).max(max).refine(isPlainName, "must be a plain name, not a path (no slashes, no drive letter)");
+
 const libraryFile = z.object({
   id: z.string().min(1).max(100),
   folderId: z.string().min(1).max(100),
   relativePath: z.string().refine(isSafeRelativePath, "must be a relative path with forward slashes, no drive letter and nothing above the shared folder"),
-  name: z.string().min(1).max(300),
+  name: plainName(300),
   durationMs: z.number().int().min(0).max(MAX_DURATION_MS),
   sizeBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().default(0),
   modifiedAt: iso.optional(),
@@ -42,7 +49,7 @@ export const librarySchema = z.object({
   format: z.literal("evotv-playout-library"),
   version: z.literal(1),
   generatedAt: iso.optional(),
-  folders: z.array(z.object({ id: z.string().min(1).max(100), label: z.string().min(1).max(200) })).max(500),
+  folders: z.array(z.object({ id: z.string().min(1).max(100), label: plainName(200) })).max(500),
   scenes: z.array(z.string().min(1).max(200)).max(500).optional().default([]),
   files: z.array(libraryFile).max(MAX_LIBRARY_FILES),
 });

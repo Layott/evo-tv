@@ -98,6 +98,13 @@ to now. Response data: `{ "cursor": "opaque", "applied": ["id"], "rejected": [ {
 the plugin reported. A website item whose file is missing on the PC shows "File missing" on both sides and
 the plugin plays the filler. The v1 window `POST /schedule` stays for one-way publishers.
 
+## Phase 2 clarifications (8 December 2026, from the first server build)
+- `GET /schedule/changes` returns at most 5000 items per call, oldest change first. Keep calling with the
+  returned `cursor` until a call returns fewer than 5000 items.
+- Keep the cursor from GET. The cursor in a POST response is the position just before that push, so using it
+  never skips a change you have not pulled yet; it may repeat your own changes, which are harmless to apply.
+- Applying an item you already hold with the same `updatedAt` changes nothing.
+
 ## evotv.co specifics for phase 2
 
 ### Keys and scopes
@@ -105,25 +112,26 @@ A key now carries any of four scopes: `schedule`, `now-airing`, `library`, `sync
 
 ### Library
 - `POST /library` is a full replace of the channel's list in one transaction. Folders and scenes are stored as sent; a file the body no longer lists is kept with `missing_at` set (Missing in the dashboard) and its show, season and episode mapping stays. A file that comes back loses the flag. A re-send never undoes a mapping.
-- Refused with 422 `INVALID_BODY`: a `relativePath` that is absolute, has a drive letter or a backslash, or climbs with `..`; a file whose `folderId` is not in `folders`; repeated ids; more than 20000 files; a body over 8 MB (this route only; the others stay at 2.5 MB).
+- Refused with 422 `INVALID_BODY`: a `relativePath` that is absolute, has a drive letter or a backslash, or climbs with `..`; a folder `label` or file `name` with a slash, a backslash or a drive letter (they are plain names); a file whose `folderId` is not in `folders`; repeated ids; more than 20000 files; a body over 8 MB (this route only; the others stay at 2.5 MB).
 - The scene list replaces the previous one. A scene can only be used by a programme while it is in the list.
 
 ### Schedule changes
 - `GET /schedule/changes` needs `from` and `to` (at most 62 days). The cursor is an opaque string; a bad one is a 422. Items come oldest change first. With nothing newer the same cursor comes back with an empty `items`. Without `since` the whole window is returned, tombstones included (`deletedAt` set). At most 5000 items come back per call: when you get 5000, call again with the cursor until fewer arrive. A change that moves a programme out of the window is not reported for that window.
 - A cursor is only meaningful for the channel that issued it, and the safe way to use it is the one cycle: pull, merge, push, keep the cursor from the pull.
+- Change numbers cannot be missed by a cursor: every write that numbers a channel's programmes takes a per-channel transaction advisory lock (`lockChannelChanges`) before its first number and holds it to commit, so numbers are handed out and committed one writer at a time and every committed change is numbered below every in-flight one. A reader holding a cursor therefore never misses a change numbered under it. `GET` reads the channel's head before it lists, for the same reason.
 - `POST /schedule/changes` applies items and deletions by latest time: an item applies when its `updatedAt` is strictly later than the stored one, a deletion when its `deletedAt` is strictly later than the stored `updatedAt`. A tombstone counts at its deletion time, so a later edit revives it and an older edit cannot. On an exact tie the server copy stays and the item comes back in `rejected` with `reason: "older"` and the server's copy in `current`. Deleting something already deleted, or never stored, is reported as applied. A time in the future is clamped to now.
 - The `cursor` in a POST response is the channel's position just before that push, so it never skips a change the plugin has not pulled; the plugin reads its own push back once, which changes nothing.
 - Refused with 422: a scene that was not reported with the library; a `live` item with a `fileId`; a `file` item with a `scene`; `end` not after `start`; an item longer than 72 hours; `outPointMs` not after `inPointMs` (0 means play to the end of the file); the same id twice, or in both `items` and `deletions`.
-- The v1 window `POST /schedule` is unchanged. Its items are stored as `origin: "plugin"` and a window re-sent with the same items changes nothing and does not bump the cursor.
+- The v1 window `POST /schedule` is unchanged. Its items are stored as `origin: "plugin"` and a window re-sent with the same items changes nothing and does not bump the cursor. An item with no `updatedAt` counts as changed at the body's `generatedAt` (never later than now), so a website edit or deletion made after the body was generated is newer and is neither overwritten nor tombstoned by it. A one-way item never removes a `fileId` or `scene` an editor attached, unless its kind cannot carry it.
 
 ### The guide rule
 The guide keeps its one rule (a published window replaces the weekly grid for the moments it covers) and now treats a day the website editor or the sync has touched as a published day: each programme written that way records its channel day (Africa/Lagos) as a published window of exactly that day. A day listing programmes shows only them; a day an admin hands back to the weekly rotation shows the grid again.
 
 ### Dashboard
-Under Schedule: **Media library** (`/admin/schedule/library`) maps files to shows, seasons and episodes, one at a time or by folder with episode numbers proposed from the file names; **Channel schedule** (`/admin/schedule/channel`) builds a channel day from the library (add, edit, In/Out, live blocks with a reported scene, chain times, copy day, hand the day back). Room: `editorial`. Every write is in the audit log with before and after.
+Under Schedule: **Media library** (`/admin/schedule/library`) maps files to shows, seasons and episodes, one at a time or by folder with episode numbers proposed from the file names; **Channel schedule** (`/admin/schedule/channel`) builds a channel day from the library (add, edit, In/Out, live blocks with a reported scene, chain times, copy day, hand the day back). Room: `editorial` or `broadcast` (either opens both pages and every route they call; the nav, the page guard and the API read one list, `PLAYOUT_PLANNING` in `lib/auth/capabilities.ts`, so a programmer and a broadcast operator can plan the channel while the playout keys stay in `broadcast` only). Every write is in the audit log with before and after.
 
 ### Deploying phase 2
-Apply migration `0059_playout_library_and_sync` (idempotent: a sequence, five columns on `playout_schedule_items`, three new tables). No new environment variable.
+Apply migration `0059_playout_library_and_sync` (idempotent: a sequence, six columns on `playout_schedule_items`, three new tables). No new environment variable. If a reverse proxy sits in front of the app, its body limit must allow 8 MB on `/api/playout/v1/library`.
 
 # evotv.co specifics
 

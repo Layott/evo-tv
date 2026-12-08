@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const declared = Number(req.headers.get("content-length") ?? 0);
     if (declared > MAX_LIBRARY_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large (8 MB at most).");
     const text = await req.text();
-    if (text.length > MAX_LIBRARY_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large (8 MB at most).");
+    if (Buffer.byteLength(text) > MAX_LIBRARY_BODY_BYTES) return fail("INVALID_BODY", "The request body is too large (8 MB at most).");
     let raw: unknown;
     try {
       raw = JSON.parse(text);
