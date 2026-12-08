@@ -414,6 +414,13 @@
       "when": 1787356800014,
       "tag": "0058_playout_keys_and_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1787356800015,
+      "tag": "0059_playout_library_and_sync",
+      "breakpoints": true
     }
   ]
 }

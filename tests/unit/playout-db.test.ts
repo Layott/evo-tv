@@ -53,11 +53,11 @@ run("playout api (database)", () => {
     ]);
   });
   afterAll(async () => {
-    const { inArray, like } = await import("drizzle-orm");
+    const { inArray, like, and, or, eq } = await import("drizzle-orm");
     await db.delete(schema.playoutScheduleItems).where(inArray(schema.playoutScheduleItems.streamId, [MAIN, OTHER]));
     await db.delete(schema.playoutScheduleWindows).where(inArray(schema.playoutScheduleWindows.streamId, [MAIN, OTHER]));
     await db.delete(schema.playoutKeys).where(inArray(schema.playoutKeys.streamId, [MAIN, OTHER]));
-    await db.delete(schema.auditLog).where(like(schema.auditLog.action, "playout.%"));
+    await db.delete(schema.auditLog).where(and(like(schema.auditLog.action, "playout.%"), or(eq(schema.auditLog.actorId, "user_admin"), inArray(schema.auditLog.targetId, [MAIN, OTHER]))));
     await db.delete(schema.streams).where(inArray(schema.streams.id, [MAIN, OTHER]));
     await db.delete(schema.user).where(inArray(schema.user.id, ["user_admin"]));
   });
@@ -243,6 +243,43 @@ run("playout api (database)", () => {
     const entries = days.flatMap((d) => d.entries).filter((e) => e.startsAt >= from.toISOString() && e.startsAt < to.toISOString());
     expect(entries.some((e) => e.title === "Real Show")).toBe(true);
     expect(entries.filter((e) => e.source === "grid").every((e) => e.startsAt >= mid.toISOString())).toBe(true);
+    await db.delete(schema.epgSlots);
+  });
+
+  it("the guide shows programmes written on the website, and the weekly grid for days nobody touched", async () => {
+    resetLimits();
+    const { eq } = await import("drizzle-orm");
+    await db.delete(schema.playoutScheduleItems).where(eq(schema.playoutScheduleItems.streamId, MAIN));
+    await db.delete(schema.playoutScheduleWindows).where(eq(schema.playoutScheduleWindows.streamId, MAIN));
+    await db.delete(schema.epgSlots);
+    const slots = [];
+    for (let dow = 1; dow <= 7; dow++) {
+      for (let h = 0; h < 24; h++) slots.push({ id: `pt_slot_w${dow}_${h}`, dayOfWeek: dow, startMinute: h * 60, durationMin: 60, title: `Grid ${h}` });
+    }
+    await db.insert(schema.epgSlots).values(slots);
+    // 20 March 2027, 20:00 Lagos (19:00 UTC): a website programme, no window anywhere.
+    await store.createProgramme(MAIN, {
+      start: "2027-03-20T19:00:00.000Z",
+      end: "2027-03-20T19:30:00.000Z",
+      title: "Website Show",
+      subtitle: "S1E1",
+      kind: "file",
+      fileId: null,
+      inPointMs: 0,
+      outPointMs: 0,
+      scene: null,
+    });
+    const day = await guide.listScheduleBetween("2027-03-19T23:00:00.000Z", "2027-03-20T23:00:00.000Z");
+    expect(day.filter((r) => r.kind === "playout").map((r) => r.title)).toEqual(["Website Show"]);
+    expect(day.filter((r) => r.kind === "grid")).toEqual([]);
+    const next = await guide.listScheduleBetween("2027-03-20T23:00:00.000Z", "2027-03-21T23:00:00.000Z");
+    expect(next.filter((r) => r.kind === "grid").length).toBeGreaterThanOrEqual(23);
+    expect(next.filter((r) => r.kind === "playout")).toEqual([]);
+    // Handing the day back brings the grid home.
+    await store.releaseDay(MAIN, "2027-03-20");
+    const back = await guide.listScheduleBetween("2027-03-19T23:00:00.000Z", "2027-03-20T23:00:00.000Z");
+    expect(back.filter((r) => r.kind === "playout")).toEqual([]);
+    expect(back.filter((r) => r.kind === "grid").length).toBeGreaterThanOrEqual(23);
     await db.delete(schema.epgSlots);
   });
 
