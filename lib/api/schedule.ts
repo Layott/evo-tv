@@ -7,6 +7,8 @@ import type { EpgPillar } from "@/lib/epg/grid";
 import { getGridSlots } from "@/lib/epg/slots";
 import { hasPillar, pillarsOf } from "@/lib/pillars";
 import { pillarFilter as inPillar } from "@/lib/pillars-sql";
+import { publishedForGuide } from "@/lib/playout/guide";
+import { resolveGuide } from "@/lib/playout/guide-resolve";
 
 export type { EpgPillar };
 /**
@@ -15,8 +17,13 @@ export type { EpgPillar };
  * and everything else on the row (title, subtitle, airsAt, durationMin) has the
  * same shape as the other kinds. A grid row carries no `watchUrl`, because the
  * rotation is the channel rather than an individual page.
+ *
+ * `playout` is the same thing from the other direction: a row the channel's own
+ * playout published (see lib/playout/guide-resolve.ts). It is what actually
+ * airs, so it stands in for the grid wherever a window has been published. Same
+ * shape, same fall-through advice, and it too has no page of its own.
  */
-export type EpgKind = "live_stream" | "episode" | "match" | "grid";
+export type EpgKind = "live_stream" | "episode" | "match" | "grid" | "playout";
 
 export interface EpgRow {
   id: string;
@@ -273,7 +280,18 @@ export async function listScheduleBetween(
   // without it this endpoint returns [] until someone schedules something, which
   // is exactly what it did before `epg_slots` existed.
   const gridRows = await gridRowsBetween(startIso, endIso, pillarFilter, epg);
-  epg.push(...gridRows);
+  // Fifth source: what the channel's playout has published. Where it has, it
+  // replaces the grid (the plan) with what really airs; elsewhere the grid stands.
+  const published = await publishedForGuide(startIso, endIso);
+  epg.push(
+    ...resolveGuide(
+      gridRows,
+      // Published items are unfiled, so they belong under Everything only.
+      pillarFilter ? [] : published.items,
+      published.coverage,
+      (p) => publishedRow(p),
+    ),
+  );
 
   epg.sort((a, b) => a.airsAt.localeCompare(b.airsAt));
   return epg;
@@ -342,6 +360,31 @@ async function gridRowsBetween(
     }
   }
   return rows;
+}
+
+function publishedRow(p: {
+  itemId: string;
+  title: string;
+  subtitle: string;
+  startsAt: string;
+  endsAt: string;
+}): EpgRow {
+  const now = new Date().toISOString();
+  const live = p.startsAt <= now && now < p.endsAt;
+  return {
+    id: `playout_${p.itemId}_${p.startsAt}`,
+    kind: "playout",
+    // Unfiled, like a grid slot with no pillar.
+    pillar: null as unknown as EpgPillar,
+    pillars: [],
+    title: p.title,
+    subtitle: p.subtitle,
+    thumbnailUrl: "",
+    airsAt: p.startsAt,
+    durationMin: Math.max(1, Math.round((Date.parse(p.endsAt) - Date.parse(p.startsAt)) / 60_000)),
+    watchUrl: live ? "/channel" : "",
+    state: live ? "live" : p.endsAt <= now ? "completed" : "scheduled",
+  };
 }
 
 async function buildTeamMap(

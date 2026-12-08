@@ -1,9 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
 
-import { db, schema } from "@/lib/db";
-import { emit } from "@/lib/sse/bus";
-import { writeAudit } from "@/lib/api/audit";
+import { loadChannelState, setNowAiring, setOffAir } from "@/lib/playout/now-airing";
 
 /**
  * Playout -> backend bridge ("now airing").
@@ -32,6 +29,10 @@ import { writeAudit } from "@/lib/api/audit";
  *
  * Mirrors the auth + audit shape of /api/cron/reminders and the SSE emissions
  * of /api/rtmp/on-publish, so callers and dashboards behave consistently.
+ *
+ * What a program change does lives in lib/playout/now-airing.ts, shared with the
+ * keyed playout API (/api/playout/v1/now-airing). This door keeps the shared
+ * secret and its own answer shapes, unchanged.
  */
 
 type Body = {
@@ -68,53 +69,16 @@ export async function POST(req: NextRequest) {
     return new NextResponse("Missing streamId", { status: 400 });
   }
 
-  const existing = (
-    await db
-      .select({
-        id: schema.streams.id,
-        startedAt: schema.streams.startedAt,
-        nowAiringTitle: schema.streams.nowAiringTitle,
-        nowAiringTargetId: schema.streams.nowAiringTargetId,
-      })
-      .from(schema.streams)
-      .where(eq(schema.streams.id, streamId))
-      .limit(1)
-  )[0];
+  const existing = await loadChannelState(streamId);
   if (!existing) {
     return new NextResponse("Unknown streamId", { status: 404 });
   }
 
   const live = body.live === undefined ? true : body.live === true;
-  const nowIso = new Date().toISOString();
 
   // --- Channel idle / playout down: mark offline, clear now-airing. ---
   if (!live) {
-    await db
-      .update(schema.streams)
-      .set({
-        isLive: false,
-        endedAt: nowIso,
-        nowAiringTitle: null,
-        nowAiringSubtitle: null,
-        nowAiringTargetId: null,
-        nowAiringThumbnailUrl: null,
-        nowAiringStartedAt: null,
-      })
-      .where(eq(schema.streams.id, streamId));
-
-    emit(`stream:${streamId}:status`, { isLive: false, endedAt: nowIso });
-    emit(`stream:${streamId}:now-airing`, { live: false });
-
-    void writeAudit({
-      actorId: null,
-      action: "playout.now_airing.offline",
-      before: { isLive: true },
-      after: { isLive: false },
-      targetType: "stream",
-      targetId: streamId,
-      meta: {},
-    });
-
+    await setOffAir(streamId);
     return NextResponse.json({ ok: true, streamId, live: false });
   }
 
@@ -123,46 +87,12 @@ export async function POST(req: NextRequest) {
   const subtitle = asString(body.subtitle);
   const targetId = asString(body.targetId);
   const thumbnailUrl = asString(body.thumbnailUrl);
-  const programStartedAt = asString(body.startedAt) ?? nowIso;
-  // First time the channel goes live, stamp startedAt; keep it across programs.
-  const channelStartedAt = existing.startedAt ?? programStartedAt;
-
-  await db
-    .update(schema.streams)
-    .set({
-      isLive: true,
-      startedAt: channelStartedAt,
-      endedAt: null,
-      nowAiringTitle: title,
-      nowAiringSubtitle: subtitle,
-      nowAiringTargetId: targetId,
-      nowAiringThumbnailUrl: thumbnailUrl,
-      nowAiringStartedAt: programStartedAt,
-    })
-    .where(eq(schema.streams.id, streamId));
-
-  emit(`stream:${streamId}:status`, { isLive: true, startedAt: channelStartedAt });
-  emit(`stream:${streamId}:now-airing`, {
-    live: true,
+  const { startedAt: programStartedAt } = await setNowAiring(streamId, existing, {
     title,
     subtitle,
     targetId,
     thumbnailUrl,
-    startedAt: programStartedAt,
-  });
-  emit("stream:live-now", { streamId, channelId: null });
-
-  void writeAudit({
-    actorId: null,
-    action: "playout.now_airing.update",
-    before: {
-      nowAiringTitle: existing.nowAiringTitle,
-      nowAiringTargetId: existing.nowAiringTargetId,
-    },
-    after: { nowAiringTitle: title, nowAiringTargetId: targetId, startedAt: programStartedAt },
-    targetType: "stream",
-    targetId: streamId,
-    meta: { title, targetId, startedAt: programStartedAt },
+    startedAt: asString(body.startedAt),
   });
 
   return NextResponse.json({

@@ -3,6 +3,8 @@ import "server-only";
 import { listScheduleBetween, type EpgRow } from "@/lib/api/schedule";
 import { getGridSlots } from "@/lib/epg/slots";
 import { hasPillar } from "@/lib/pillars";
+import { publishedForGuide } from "@/lib/playout/guide";
+import { isCovered } from "@/lib/playout/guide-resolve";
 import {
   applyOverrides,
   entryOnAir,
@@ -68,24 +70,28 @@ export async function getSchedule(
   const windowStart = zonedToUtc(y, m, d, 0);
   const windowEnd = new Date(windowStart.getTime() + days * 86_400_000);
 
-  const [grid, dated] = await Promise.all([
+  const [grid, dated, published] = await Promise.all([
     getGridSlots(),
     listScheduleBetween(
       windowStart.toISOString(),
       windowEnd.toISOString(),
       pillar,
     ),
+    publishedForGuide(windowStart.toISOString(), windowEnd.toISOString()),
   ]);
 
   // `listScheduleBetween` now folds the grid in as a fourth source for API
   // consumers. This function materialises the grid itself, so those rows are
   // dropped here - keeping them would duplicate every slot.
+  // Rows the channel's own playout published (kind "playout") are kept here as
+  // overrides, and wherever a window has been published the grid is dropped
+  // altogether: the plan gives way to what really airs. See lib/playout/guide-resolve.ts.
   const overrides = dated.filter((r) => r.kind !== "grid").map(toDatedEntry);
 
   return dateKeys.map((dateKey) => {
     const entries = applyOverrides(
       materializeDay(grid, dateKey, now).filter(
-        (e) => hasPillar(e, pillar),
+        (e) => hasPillar(e, pillar) && !isCovered(e.startsAt, published.coverage),
       ),
       overrides.filter(
         (o) => o.airsAt >= dayStartIso(dateKey) && o.airsAt < dayEndIso(dateKey),

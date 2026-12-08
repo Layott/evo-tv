@@ -16,7 +16,7 @@ import { apiGet } from "./_fetch";
  */
 
 export type EpgPillar = Pillar;
-export type EpgKind = "live_stream" | "episode" | "match" | "grid";
+export type EpgKind = "live_stream" | "episode" | "match" | "grid" | "playout";
 
 export interface EpgRow {
   id: string;
