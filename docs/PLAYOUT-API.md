@@ -216,14 +216,18 @@ curl -s -X POST https://api.evotv.co/api/playout/v1/now-airing   -H "Authorizati
 ## How to connect the OBS plugin (plain words)
 
 1. On evotv.co, open the dashboard, then Streams, then Playout keys. Press New key, name it after the PC, pick the
-   channel, leave both abilities ticked, and copy the key from the box that appears. You cannot see it again.
-2. In OBS, open the plugin's EVO TV tab.
+   channel, leave all four abilities ticked, and copy the key from the box that appears. You cannot see it again.
+2. In OBS, in the EVO TV Playout dock press **Settings**, then under **Send to websites** press **Add**.
 3. In the address field type `https://api.evotv.co`.
 4. Paste the key into the key field.
-5. Press **Test connection**. It should say it is connected to the channel by the name you gave the key. If it says the
-   key is not recognised, the key was copied wrongly or was revoked: make a new one.
-6. Turn on publishing. From then on the plugin sends the real schedule and what is airing, and the guide on the
-   website and in the app follows it.
+5. Press **Test connection**. It should say it is connected to the channel by the name you gave the key, and list what
+   the key may do. If it says the key is not recognised, the key was copied wrongly or was revoked: make a new one.
+6. Leave **Send the schedule** and **Send what is on air now** ticked and press OK. From then on the plugin sends the
+   real schedule and what is airing, and the guide on the website and in the app follows it.
+7. To plan the channel from the dashboard as well (phase 2): in the plugin's Settings add the video folders under
+   **Shared folders**, and in this website's entry tick **Two-way sync** (it turns on **Share the media list** and
+   replaces the one-way schedule). The files appear under Schedule, Media library; programmes made under Schedule,
+   Channel schedule play on the PC; changes on either side reach the other, the latest change per programme wins.
 
 If a PC is lost or the key leaks, go back to Playout keys and press Revoke. The key stops working at once.
 
