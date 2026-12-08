@@ -5,6 +5,7 @@ import {
   Landmark,
   Bell,
   CalendarRange,
+  Film,
   CreditCard,
   LayoutDashboard,
   Megaphone,
@@ -66,7 +67,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // errors for everybody else.
   { href: "/admin", label: "Overview", Icon: LayoutDashboard, exact: true },
   { href: "/admin/content", label: "Content", Icon: Tv, capability: "editorial" },
-  { href: "/admin/schedule", label: "Schedule", Icon: CalendarRange, capability: "editorial" },
+  {
+    href: "/admin/schedule",
+    label: "Schedule",
+    Icon: CalendarRange,
+    capability: "editorial",
+    children: [
+      { href: "/admin/schedule/channel", label: "Channel schedule", Icon: CalendarRange, capability: "editorial" },
+      { href: "/admin/schedule/library", label: "Media library", Icon: Film, capability: "editorial" },
+    ],
+  },
   {
     href: "/admin/streams",
     label: "Streams",
