@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Fingerprint,
+  Key,
   Landmark,
   Bell,
   CalendarRange,
@@ -76,6 +77,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
         href: "/admin/streams/setup",
         label: "Encoder setup",
         Icon: SlidersHorizontal,
+        capability: "broadcast",
+      },
+      {
+        href: "/admin/streams/playout",
+        label: "Playout keys",
+        Icon: Key,
         capability: "broadcast",
       },
     ],

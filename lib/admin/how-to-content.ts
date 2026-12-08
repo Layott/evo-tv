@@ -301,6 +301,26 @@ export const HOW_TO = {
       { term: "Uploads", detail: "Checks every uploaded file is actually readable and repairs the ones that are not. A broken thumbnail is almost always this." },
     ],
   },
+
+  playout: {
+    title: "How this page works",
+    intro:
+      "Keys that let a program outside the website, such as the OBS plugin, publish a channel's real schedule and what is on air. The guide on the site follows what the channel actually plays wherever a key has published.",
+    points: [
+      { term: "One key, one channel", detail: "A key can only publish to the channel you pick. Make one per machine, so a lost laptop means revoking one key." },
+      { term: "Shown once", detail: "The full key appears in a dialog right after you make it and never again. Only a scrambled copy is kept." },
+      { term: "Last used", detail: "When the key last reached the server and from which address. A key that says Never was made but not yet pasted into anything." },
+      { term: "Revoke", detail: "Stops the key at once. The row stays on the list so the history is readable." },
+    ],
+    stepsTitle: "Connecting the OBS plugin",
+    steps: [
+      "Press New key, name it after the machine, pick the channel, keep both abilities ticked.",
+      "Copy the key from the dialog.",
+      "In the plugin's EVO TV tab, enter the address https://api.evotv.co and paste the key, then press Test connection.",
+    ],
+    watchOut:
+      "Where a key has published a stretch of time, the weekly grid is not shown for it. Publish the whole window you mean to air, because anything left out of it shows as empty.",
+  },
 } as const satisfies Record<string, HowToContent>;
 
 export type HowToKey = keyof typeof HOW_TO;
