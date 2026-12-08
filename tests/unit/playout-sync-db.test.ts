@@ -195,6 +195,12 @@ run("playout phase 2 (database)", () => {
     expect(listed.folders.map((f: { label: string }) => f.label).sort()).toEqual(["Extras", "One Piece"]);
     const found = await (await admin(adminLib.GET, `/api/admin/playout-library?streamId=${A}&search=chapter`, undefined, "GET")).json();
     expect(found.files.map((f: { fileId: string }) => f.fileId)).toEqual(["file_sy_1"]);
+    // The editor's picker opens with an empty search box and the client drops an empty search=, so it asks with
+    // view=files: that must be the flat list of every file, not the folder view (which crashed Add programme).
+    const opened = await (await admin(adminLib.GET, `/api/admin/playout-library?streamId=${A}&view=files`, undefined, "GET")).json();
+    expect(Array.isArray(opened.files)).toBe(true);
+    expect(opened.files.length).toBeGreaterThanOrEqual(3);
+    expect(opened.folders).toBeUndefined();
 
     const shows = await (await admin(adminTargets.GET, "/api/admin/playout-library/targets?q=one", undefined, "GET")).json();
     expect(shows.shows.map((s: { id: string }) => s.id)).toContain(SHOW);

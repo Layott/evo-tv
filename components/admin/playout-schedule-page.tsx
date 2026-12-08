@@ -302,7 +302,8 @@ function EditDialog({
 
   const found = useQuery({
     queryKey: ["admin", "playout-files", day.channel.id, term],
-    queryFn: () => apiGet<{ files: FileView[] }>("/api/admin/playout-library", { streamId: day.channel.id, search: term }),
+    // view=files: the flat list even with an empty search box (apiGet drops an empty search=).
+    queryFn: () => apiGet<{ files: FileView[] }>("/api/admin/playout-library", { streamId: day.channel.id, view: "files", search: term }),
     enabled: kind === "file",
   });
 
@@ -401,7 +402,7 @@ function EditDialog({
                         </button>
                       </li>
                     ))}
-                    {found.data && found.data.files.length === 0 ? <li className="px-1 text-sm text-muted-foreground">Nothing in the library matches.</li> : null}
+                    {found.data && (found.data.files ?? []).length === 0 ? <li className="px-1 text-sm text-muted-foreground">Nothing in the library matches.</li> : null}
                   </ul>
                 </>
               )}

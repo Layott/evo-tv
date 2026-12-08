@@ -315,9 +315,10 @@ export const HOW_TO = {
     ],
     stepsTitle: "Connecting the OBS plugin",
     steps: [
-      "Press New key, name it after the machine, pick the channel, keep both abilities ticked.",
+      "Press New key, name it after the machine, pick the channel, keep all four abilities ticked.",
       "Copy the key from the dialog.",
-      "In the plugin's EVO TV tab, enter the address https://api.evotv.co and paste the key, then press Test connection.",
+      "In OBS, in the EVO TV Playout dock press Settings, then under Send to websites press Add. Enter the address https://api.evotv.co, paste the key and press Test connection: it lists what the key may do.",
+      "To plan the channel from here too, add the video folders under Shared folders and tick Two-way sync for this website. The files then appear under Media library and Channel schedule can use them.",
     ],
     watchOut:
       "Where a key has published a stretch of time, the weekly grid is not shown for it. Publish the whole window you mean to air, because anything left out of it shows as empty.",

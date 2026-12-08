@@ -8,7 +8,9 @@ import { checkMapping, playoutChannels, readLibrary, searchFiles, writeMappings,
 
 /**
  * GET   /api/admin/playout-library?streamId=   the channel's media list, by folder, with what each file is mapped to
- * GET   /api/admin/playout-library?streamId=&search=text   a flat search for the schedule editor
+ * GET   /api/admin/playout-library?streamId=&view=files&search=text   a flat list for the schedule editor's picker
+ *       (`view=files` says so even when the search box is empty: the client drops an empty `search=`, and without
+ *       `view` the request would get the folder view, which has no `files`; that crashed Add programme until 8 December 2026)
  * PATCH /api/admin/playout-library   map files to a show, season and episode (one or many); null clears
  *
  * Room: editorial. Mapping a video to a show is planning what airs, the same
@@ -23,8 +25,8 @@ export async function GET(req: NextRequest) {
   const channel = await channelFor(q.get("streamId"));
   if (!channel) return bad("That channel does not exist.", 404);
   const search = q.get("search");
-  if (search !== null) {
-    return NextResponse.json({ files: await searchFiles(channel.id, search) });
+  if (q.get("view") === "files" || search !== null) {
+    return NextResponse.json({ files: await searchFiles(channel.id, search ?? "") });
   }
   const [library, channels] = await Promise.all([readLibrary(channel.id), playoutChannels()]);
   return NextResponse.json({ channel, channels, ...library });
