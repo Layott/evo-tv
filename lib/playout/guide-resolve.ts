@@ -13,6 +13,12 @@
  *
  *   Coverage is by moment, not by day, and is the union of every published
  *   window. A grid row is dropped when its start falls inside coverage.
+ *
+ *   The website's schedule editor and the plugin's two-way sync have no window to
+ *   publish, so each programme they write marks its channel day (Africa/Lagos)
+ *   as a published window of exactly that day (`coverDays` in schedule-store.ts).
+ *   A day touched that way shows the listed programmes, or nothing when it lists
+ *   none, until an admin hands the day back to the weekly rotation.
  */
 export interface Range {
   /** ISO, inclusive. */

@@ -77,6 +77,8 @@ export function checkSchedule(raw: unknown, now: Date = new Date()): ScheduleChe
   const items: ParsedItem[] = [];
   const seen = new Set<string>();
   let prev = -Infinity;
+  const gen = b.generatedAt ? new Date(b.generatedAt) : now;
+  const genAt = gen.getTime() > now.getTime() ? now : gen;
   for (let i = 0; i < b.items.length; i++) {
     const it = b.items[i];
     const start = new Date(it.start);
@@ -89,7 +91,9 @@ export function checkSchedule(raw: unknown, now: Date = new Date()): ScheduleChe
     prev = start.getTime();
     if (seen.has(it.id)) return { ok: false, message: `items.${i}: duplicate id (an item id is one programme)` };
     seen.add(it.id);
-    const changed = it.updatedAt ? new Date(it.updatedAt) : now;
+    // An item with no stamp of its own was last changed no later than the body was generated, so a
+    // website edit made after generation (but before arrival) is newer and is not overwritten.
+    const changed = it.updatedAt ? new Date(it.updatedAt) : genAt;
     items.push({
       id: it.id,
       start,
@@ -100,8 +104,7 @@ export function checkSchedule(raw: unknown, now: Date = new Date()): ScheduleChe
       updatedAt: changed.getTime() > now.getTime() ? now : changed,
     });
   }
-  const gen = b.generatedAt ? new Date(b.generatedAt) : now;
-  return { ok: true, from, to, items, generatedAt: gen.getTime() > now.getTime() ? now : gen };
+  return { ok: true, from, to, items, generatedAt: genAt };
 }
 
 export const nowAiringSchema = z
