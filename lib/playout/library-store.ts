@@ -11,6 +11,9 @@ import type { ParsedLibrary } from "./validate-sync";
  */
 const CHUNK = 500;
 
+/** The database, or one transaction of it: the readers below take either, so a caller can read from one snapshot. */
+type Exec = Pick<typeof db, "select">;
+
 function iso(v: string | null): string | null {
   if (!v) return null;
   const t = new Date(v);
@@ -87,8 +90,8 @@ export async function replaceLibrary(streamId: string, lib: ParsedLibrary): Prom
   });
 }
 
-export async function listScenes(streamId: string): Promise<string[]> {
-  const rows = await db
+export async function listScenes(streamId: string, exec: Exec = db): Promise<string[]> {
+  const rows = await exec
     .select({ name: schema.playoutScenes.name })
     .from(schema.playoutScenes)
     .where(eq(schema.playoutScenes.streamId, streamId))
@@ -162,8 +165,8 @@ function view(r: Selected): LibraryFileView {
   };
 }
 
-function filesQuery() {
-  return db
+function filesQuery(exec: Exec = db) {
+  return exec
     .select(fileSelect)
     .from(schema.playoutMediaFiles)
     .leftJoin(schema.shows, eq(schema.shows.id, schema.playoutMediaFiles.showId))
@@ -175,17 +178,32 @@ export interface LibraryView {
   scenes: string[];
 }
 
-/** The whole library of a channel, grouped by folder, files by path. */
+/**
+ * The whole library of a channel, grouped by folder, files by path.
+ *
+ * Read from ONE snapshot. The plugin replaces folders, files and scenes in one
+ * transaction (`replaceLibrary`), but three reads on three pool connections can
+ * land on either side of its commit: seen on 8 December 2026 in the end to end
+ * test, a read just after the first send listed the three files under a bare
+ * folder id with no scenes. A repeatable read, read only transaction sees the
+ * list either wholly before or wholly after a send.
+ */
 export async function readLibrary(streamId: string): Promise<LibraryView> {
-  const [folders, files, scenes] = await Promise.all([
-    db
-      .select()
-      .from(schema.playoutMediaFolders)
-      .where(eq(schema.playoutMediaFolders.streamId, streamId))
-      .orderBy(asc(schema.playoutMediaFolders.label)),
-    filesQuery().where(eq(schema.playoutMediaFiles.streamId, streamId)).orderBy(asc(schema.playoutMediaFiles.relativePath)),
-    listScenes(streamId),
-  ]);
+  const { folders, files, scenes } = await db.transaction(
+    async (tx) => {
+      const folders = await tx
+        .select()
+        .from(schema.playoutMediaFolders)
+        .where(eq(schema.playoutMediaFolders.streamId, streamId))
+        .orderBy(asc(schema.playoutMediaFolders.label));
+      const files = await filesQuery(tx)
+        .where(eq(schema.playoutMediaFiles.streamId, streamId))
+        .orderBy(asc(schema.playoutMediaFiles.relativePath));
+      const scenes = await listScenes(streamId, tx);
+      return { folders, files, scenes };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
   const byFolder = new Map<string, LibraryFileView[]>();
   for (const r of files) {
     const list = byFolder.get(r.folderId) ?? [];
