@@ -161,3 +161,7 @@ Owner: "also please learn to close your agents when you are done with them". Ten
 ## 7 December 2026: never point the owner at a screen I have not checked
 
 I told the owner to restore the deleted main channel "from the deleted streams". The restore button only existed inside the detail sheet of a row reached through a status dropdown option, so for the owner there was no way to restore. Before naming any button or page to the owner, grep for it and say exactly where it is; if it is hidden, say so and treat that as a bug.
+
+## 8 December 2026: Git Bash rewrites slash switches into paths
+
+Running an installer from Git Bash with `/DRYRUN=1` turned the switch into a file path, so a dry run became a real Microsoft VC++ runtime install on the owner's PC (14.50 to 14.52; harmless, but a limit was broken). Any Windows program given `/SWITCH` arguments from Git Bash runs with `MSYS_NO_PATHCONV=1`, or from PowerShell. Same trap hit `/home,/channel` earlier the same day.
