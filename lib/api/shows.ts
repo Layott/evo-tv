@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { showPosterUrl } from "@/lib/epg/artwork";
 import { releasedCondition } from "@/lib/api/release";
 import { pillarsOf } from "@/lib/pillars";
 import { pillarFilter } from "@/lib/pillars-sql";
@@ -27,7 +28,7 @@ function toShow(r: ShowRow, reviews: ReviewSummary | undefined): Show {
     title: r.title,
     synopsis: r.synopsis,
     heroUrl: r.heroUrl,
-    posterUrl: r.posterUrl,
+    posterUrl: showPosterUrl(r.slug, r.posterUrl),
     pillar: r.pillar as ContentPillar,
     pillars: pillarsOf(r),
     originType: r.originType as ShowOriginType,

@@ -7,7 +7,8 @@ import type { EpgPillar } from "@/lib/epg/grid";
 import { getGridSlots } from "@/lib/epg/slots";
 import { hasPillar, pillarsOf } from "@/lib/pillars";
 import { pillarFilter as inPillar } from "@/lib/pillars-sql";
-import { publishedForGuide } from "@/lib/playout/guide";
+import { publishedForGuide, type GuideItem } from "@/lib/playout/guide";
+import { showPath } from "@/lib/shows/paths";
 import { resolveGuide } from "@/lib/playout/guide-resolve";
 
 export type { EpgPillar };
@@ -39,6 +40,8 @@ export interface EpgRow {
   durationMin: number;
   watchUrl: string;
   state: "scheduled" | "live" | "completed";
+  /** The show this row belongs to, when it belongs to one (an episode, a grid slot, a mapped playout programme). */
+  showSlug: string | null;
 }
 
 export interface ScheduleQuery {
@@ -210,6 +213,7 @@ export async function listScheduleBetween(
       durationMin: Math.max(1, Math.round(e.runtimeSec / 60)),
       watchUrl: `/show/${e.showSlug}/${e.seasonNumber}/${e.episodeNumber}`,
       state: airTimeState(e.premiereAt, e.runtimeSec),
+      showSlug: e.showSlug,
     });
   }
 
@@ -230,6 +234,7 @@ export async function listScheduleBetween(
         s.scheduledStartAt,
         (s.scheduledDurationMin ?? 60) * 60,
       ),
+      showSlug: null,
     });
   }
 
@@ -251,6 +256,7 @@ export async function listScheduleBetween(
         durationMin: 60,
         watchUrl: `/stream/${s.id}`,
         state: "live",
+        showSlug: null,
       });
     }
   }
@@ -272,6 +278,7 @@ export async function listScheduleBetween(
       durationMin: 60,
       watchUrl: `/events/${m.eventId}`,
       state: m.state as EpgRow["state"],
+      showSlug: null,
     });
   }
 
@@ -286,8 +293,9 @@ export async function listScheduleBetween(
   epg.push(
     ...resolveGuide(
       gridRows,
-      // Published items are unfiled, so they belong under Everything only.
-      pillarFilter ? [] : published.items,
+      // A published programme sits under its mapped show's pillars; an unmapped one is unfiled, so it is
+      // listed under Everything only.
+      published.items.filter((p) => (pillarFilter ? hasPillar({ pillars: p.show?.pillars ?? [] }, pillarFilter) : true)),
       published.coverage,
       (p) => publishedRow(p),
     ),
@@ -356,34 +364,32 @@ async function gridRowsBetween(
           : entry.endsAt <= now.toISOString()
             ? "completed"
             : "scheduled",
+        showSlug: entry.showSlug,
       });
     }
   }
   return rows;
 }
 
-function publishedRow(p: {
-  itemId: string;
-  title: string;
-  subtitle: string;
-  startsAt: string;
-  endsAt: string;
-}): EpgRow {
+function publishedRow(p: GuideItem): EpgRow {
   const now = new Date().toISOString();
   const live = p.startsAt <= now && now < p.endsAt;
+  const pillars = p.show?.pillars ?? [];
   return {
     id: `playout_${p.itemId}_${p.startsAt}`,
     kind: "playout",
-    // Unfiled, like a grid slot with no pillar.
-    pillar: null as unknown as EpgPillar,
-    pillars: [],
+    // The mapped show's pillars; unfiled (like a grid slot with no pillar) when the file is not mapped.
+    pillar: (pillars[0] ?? null) as unknown as EpgPillar,
+    pillars,
     title: p.title,
     subtitle: p.subtitle,
-    thumbnailUrl: "",
+    thumbnailUrl: p.show?.posterUrl ?? "",
     airsAt: p.startsAt,
     durationMin: Math.max(1, Math.round((Date.parse(p.endsAt) - Date.parse(p.startsAt)) / 60_000)),
-    watchUrl: live ? "/channel" : "",
+    // On air: the channel. Otherwise the show's page, when there is a show.
+    watchUrl: live ? "/channel" : p.show ? showPath(p.show.slug) : "",
     state: live ? "live" : p.endsAt <= now ? "completed" : "scheduled",
+    showSlug: p.show?.slug ?? null,
   };
 }
 

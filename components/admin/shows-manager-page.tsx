@@ -27,6 +27,7 @@ import {
   type PriceWindow,
 } from "@/lib/shows/pricing";
 import { Button } from "@/components/ui/button";
+import { slugify } from "@/lib/slug";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -144,23 +145,6 @@ const SOCIAL_PLATFORMS = [
   "Twitch",
   "Website",
 ];
-
-/**
- * What the URL will be, shown as the title is typed.
- *
- * A copy of the server's slugify rather than a call to it: `lib/api/slugs.ts`
- * is `server-only` because it checks the database for collisions. This is the
- * shape, not the final answer, and the server may still add a suffix if the
- * name is taken.
- */
-function slugPreview(title: string): string {
-  return title
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
 
 /**
  * The price ladder for a paid show.
@@ -621,7 +605,7 @@ export function ShowsManagerPage({ embedded = false }: { embedded?: boolean } = 
               <p className="text-xs text-muted-foreground">
                 Address:{" "}
                 <span className="text-foreground">
-                  /show/{slugPreview(draft.title) || "…"}
+                  /show/{slugify(draft.title) || "…"}
                 </span>
               </p>
 
