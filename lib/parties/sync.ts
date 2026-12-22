@@ -18,6 +18,9 @@ export const HOST_TICK_MS = 5_000;
 /** With no word for this long the host is taken to have stopped. */
 export const MAX_EXTRAPOLATE_SEC = 30;
 
+/** Nothing heard from a playing host for too long. */
+export const hostQuiet = (elapsedMs: number) => elapsedMs > MAX_EXTRAPOLATE_SEC * 1000;
+
 /** A later frame replaces an earlier one; a frame that arrives late is dropped. */
 export function newerState(current: SyncState | null, next: SyncState): SyncState {
   return current && next.seq <= current.seq ? current : next;
@@ -45,11 +48,13 @@ export interface Correction {
 /** What to do to a following guest's player. Empty means leave it alone. */
 export function correction(state: SyncState, elapsedMs: number, player: PlayerNow): Correction {
   let target = expectedPosition(state, elapsedMs);
+  // A host who has gone quiet has stopped: playing on would only seek the guest back, over and over.
+  const playing = state.playing && !hostQuiet(elapsedMs);
   const atEnd = player.durationSec > 0 && target >= player.durationSec - 0.5;
   if (atEnd) target = player.durationSec;
   const out: Correction = {};
   if (Math.abs(player.positionSec - target) > DRIFT_LIMIT_SEC) out.seekTo = target;
-  if (state.playing && player.paused && !atEnd) out.play = true;
-  if (!state.playing && !player.paused) out.pause = true;
+  if (playing && player.paused && !atEnd) out.play = true;
+  if (!playing && !player.paused) out.pause = true;
   return out;
 }

@@ -82,6 +82,8 @@ export interface PartyRoom {
   media: PartyMedia;
   memberCount: number;
   maxMembers: number;
+  /** No seat can be had, idle ones included. */
+  full: boolean;
   viewer: { signedIn: boolean; isHost: boolean; isMember: boolean; removed: boolean; userId: string | null };
   /** Members only. */
   members: PartyMember[];

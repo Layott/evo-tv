@@ -76,6 +76,12 @@ async function memberRow(partyId: string, userId: string): Promise<Member | unde
 
 const isActive = (m: Member | undefined) => Boolean(m && !m.leftAt && !m.removedAt);
 
+/** Seats held by people who closed the tab without leaving. They are given back to whoever asks for one. */
+function idleSeats<T extends { userId: string; joinedAt: string }>(active: T[], party: Party, here: Set<string>): T[] {
+  const old = Date.now() - 2 * 60_000;
+  return active.filter((r) => r.userId !== party.hostUserId && !here.has(r.userId) && Date.parse(r.joinedAt) < old);
+}
+
 /** An open party this person is in, or a refusal that says why not. */
 export async function requireMember(token: string, userId: string) {
   const party = await partyByToken(token);
@@ -136,7 +142,7 @@ export async function createParty(
   return { token };
 }
 
-async function memberList(party: Party): Promise<PartyMember[]> {
+async function memberList(party: Party): Promise<Array<PartyMember & { joinedAt: string }>> {
   const [rows, here] = await Promise.all([
     db
       .select({
@@ -144,6 +150,7 @@ async function memberList(party: Party): Promise<PartyMember[]> {
         name: schema.user.name,
         handle: schema.user.handle,
         avatarUrl: schema.user.image,
+        joinedAt: schema.partyMembers.joinedAt,
       })
       .from(schema.partyMembers)
       .innerJoin(schema.user, eq(schema.user.id, schema.partyMembers.userId))
@@ -186,6 +193,8 @@ export async function getRoom(token: string, user: Watcher | null): Promise<Part
     media: shown,
     memberCount: list.length,
     maxMembers: party.maxMembers,
+    full: list.length - idleSeats(list, party, new Set(list.filter((m) => m.here).map((m) => m.userId))).length
+      >= party.maxMembers,
     viewer: {
       signedIn: Boolean(user),
       isHost: user?.id === party.hostUserId,
@@ -193,7 +202,7 @@ export async function getRoom(token: string, user: Watcher | null): Promise<Part
       removed,
       userId: user?.id ?? null,
     },
-    members: isMember ? list : [],
+    members: isMember ? list.map(({ joinedAt: _joined, ...m }) => m) : [],
     sync: isMember ? currentSync(party) : null,
   };
 }
@@ -213,11 +222,7 @@ export async function joinParty(token: string, user: Watcher): Promise<void> {
     if (isActive(mine)) return false;
     let active = rows.filter(isActive);
     if (active.length >= party.maxMembers) {
-      // Seats held by people who closed the tab without leaving are given back.
-      const old = Date.now() - 2 * 60_000;
-      const idle = active.filter(
-        (r) => r.userId !== party.hostUserId && !here.has(r.userId) && Date.parse(r.joinedAt) < old,
-      );
+      const idle = idleSeats(active, party, here);
       if (idle.length === 0) throw new PartyError("PARTY_FULL");
       await tx
         .update(schema.partyMembers)
@@ -248,11 +253,19 @@ export async function leaveParty(token: string, userId: string): Promise<void> {
   const party = await partyByToken(token);
   if (party.endedAt) return;
   if (party.hostUserId === userId) return endRow(party.id);
-  await db
+  const left = await db
     .update(schema.partyMembers)
     .set({ leftAt: new Date().toISOString() })
-    .where(and(eq(schema.partyMembers.partyId, party.id), eq(schema.partyMembers.userId, userId)));
-  emit(`${partyTopic(party.id)}:presence`, { type: "members" });
+    .where(
+      and(
+        eq(schema.partyMembers.partyId, party.id),
+        eq(schema.partyMembers.userId, userId),
+        isNull(schema.partyMembers.leftAt),
+      ),
+    )
+    .returning({ userId: schema.partyMembers.userId });
+  // Somebody who was not in the room cannot make the whole room reload.
+  if (left.length > 0) emit(`${partyTopic(party.id)}:presence`, { type: "members" });
 }
 
 export async function endParty(token: string, userId: string): Promise<void> {

@@ -53,3 +53,15 @@ describe("drift correction", () => {
     expect(correction({ playing: true, positionSec: 3599.8, seq: 1 }, 3000, end)).toEqual({});
   });
 });
+
+describe("a host who has gone quiet", () => {
+  const state = { playing: true, positionSec: 100, seq: 1 };
+
+  it("stops the guest instead of seeking them back again and again", () => {
+    const after = (MAX_EXTRAPOLATE_SEC + 10) * 1000;
+    const c = correction(state, after, { positionSec: 140, paused: false, durationSec: 600 });
+    expect(c.pause).toBe(true);
+    expect(c.play).toBeUndefined();
+    expect(correction(state, after, { positionSec: 130, paused: true, durationSec: 600 })).toEqual({});
+  });
+});

@@ -7,7 +7,7 @@ import { ChannelBreaks } from "@/components/stream/channel-breaks";
 import { Button } from "@/components/ui/button";
 import { Play } from "@/components/icons";
 import { sendHostState } from "@/lib/parties/client";
-import { correction, HOST_TICK_MS, type SyncState } from "@/lib/parties/sync";
+import { correction, hostQuiet, HOST_TICK_MS, type SyncState } from "@/lib/parties/sync";
 import type { PartyMedia } from "@/lib/parties/model";
 
 /** The newest host state and when it reached this browser. */
@@ -64,7 +64,10 @@ export function PartyPlayer({ token, media, isHost, received }: Props) {
     const timer = setInterval(follow, 1000);
     const onPause = () => {
       // Only ever paused by us while the host is paused, so this one was the guest.
-      if (receivedRef.current?.state.playing && !video.ended && video.readyState >= 3) setDetached(true);
+      const now = receivedRef.current;
+      if (now?.state.playing && !hostQuiet(Date.now() - now.at) && !video.ended && video.readyState >= 3) {
+        setDetached(true);
+      }
     };
     video.addEventListener("pause", onPause);
     video.addEventListener("loadedmetadata", follow);

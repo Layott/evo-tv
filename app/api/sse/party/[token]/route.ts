@@ -56,7 +56,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
           }
         };
 
-        for (const suffix of ["sync", "chat", "ended"]) unsubs.push(subscribe(`${topic}:${suffix}`, send));
+        for (const suffix of ["sync", "chat"]) unsubs.push(subscribe(`${topic}:${suffix}`, send));
+        unsubs.push(
+          subscribe(`${topic}:ended`, (frame) => {
+            send(frame);
+            close();
+          }),
+        );
         unsubs.push(
           subscribe(`${topic}:presence`, (frame) => {
             const f = frame as { type?: string; userId?: string };

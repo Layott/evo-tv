@@ -228,6 +228,26 @@ run("watch parties (database)", () => {
     expect((await call(join.POST as never, extra[19]!, {})).json.code).toBe("PARTY_FULL");
     expect((await call(leave.POST as never, extra[0]!, {})).status).toBe(200);
     expect((await call(join.POST as never, extra[19]!, {})).status).toBe(200);
+    expect((await call(one.GET as never, OTHER)).json.data.full).toBe(true);
+    // Seats whose holders closed the tab are offered again, so the Join button is live.
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(schema.partyMembers)
+      .set({ joinedAt: new Date(Date.now() - 3 * 60_000).toISOString() })
+      .where(eq(schema.partyMembers.userId, extra[1]!));
+    expect((await call(one.GET as never, OTHER)).json.data.full).toBe(false);
+    expect((await call(join.POST as never, OTHER, {})).status).toBe(200);
+  });
+
+  it("tells the room nothing when somebody who is not in it leaves", async () => {
+    const { eq } = await import("drizzle-orm");
+    const id = (await db.select().from(schema.parties).where(eq(schema.parties.token, token)))[0]!.id;
+    const heard: unknown[] = [];
+    const stop = bus.subscribe(`party:${id}:presence`, (f) => heard.push(f));
+    await call(leave.POST as never, PREMIUM, {});
+    await new Promise((r) => setTimeout(r, 50));
+    stop();
+    expect(heard).toEqual([]);
   });
 
   it("ends when the host leaves, or when the host has been gone too long", async () => {
