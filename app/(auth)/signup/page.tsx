@@ -17,6 +17,7 @@ import { TextField, FieldWrapper } from "@/components/auth/form-field";
 import { PasswordStrengthMeter } from "@/components/auth/password-strength";
 import { CountrySelect, AFRICAN_COUNTRIES } from "@/components/auth/country-select";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
+import { prepareBotCheck } from "@/lib/bot-check/client";
 
 const countryCodes = AFRICAN_COUNTRIES.map((c) => c.code) as [string, ...string[]];
 
@@ -62,6 +63,9 @@ export default function SignupPage() {
     },
   });
 
+  // Fetch the bot check's challenge before the tap that needs it.
+  React.useEffect(() => prepareBotCheck(), []);
+
   const password = watch("password");
   const country = watch("country");
   const acceptTerms = watch("acceptTerms");
@@ -90,7 +94,12 @@ export default function SignupPage() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card/50 p-6">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          onFocus={() => prepareBotCheck()}
+          className="space-y-4"
+          noValidate
+        >
           <TextField
             id="email"
             label="Email"

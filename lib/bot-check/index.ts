@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { createChallenge, extractParams, verifySolution } from "altcha-lib";
 import { redisClient } from "@/lib/sse/bus";
-import { BOT_CHECK_HEADER } from "./header";
+import { BOT_CHECK_HEADER, BOT_CHECK_LIFETIME_MS } from "./header";
 
 /**
  * The bot check (R68): a proof of work the server issues and verifies itself
@@ -14,8 +14,6 @@ import { BOT_CHECK_HEADER } from "./header";
  */
 
 export { BOT_CHECK_HEADER };
-
-const LIFETIME_MS = 10 * 60 * 1000;
 
 /**
  * Upper bound of the number to find, so the average is half of it. Sized for a
@@ -53,7 +51,7 @@ export async function issueChallenge() {
     algorithm: "SHA-256",
     hmacKey: hmacKey(),
     maxnumber: MAX_NUMBER,
-    expires: new Date(Date.now() + LIFETIME_MS),
+    expires: new Date(Date.now() + BOT_CHECK_LIFETIME_MS),
   });
   return {
     algorithm: c.algorithm,
