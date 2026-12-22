@@ -1,4 +1,3 @@
-import { serverHlsPath } from "@/lib/access/gate";
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { and, eq, isNotNull, or } from "drizzle-orm";
@@ -6,6 +5,7 @@ import { and, eq, isNotNull, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/sse/bus";
 import { broadcastStartSql } from "@/lib/video/broadcast-session";
+import { serverHlsPath } from "@/lib/access/gate";
 import { isInputLive, isConfigured } from "@/lib/video/cloudflare";
 
 /**

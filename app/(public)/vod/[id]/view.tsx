@@ -14,6 +14,7 @@ import { VodChapters } from "@/components/vod/vod-chapters";
 import { VodRelated } from "@/components/vod/vod-related";
 import { VodComments } from "@/components/vod/vod-comments";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -124,7 +125,10 @@ export default function VodPage() {
   const requiresAuth = Boolean(
     (vod as { requiresAuth?: boolean }).requiresAuth,
   );
-  const paywalled = !requiresAuth && vod.isPremium && !isPremium;
+  // Sold on its own: the server says so, and the plan paywall does not apply to it.
+  const sale = vod as Vod & { paid?: boolean; requiresPurchase?: boolean };
+  const notBought = Boolean(sale.requiresPurchase) && !requiresAuth;
+  const paywalled = !requiresAuth && !sale.paid && vod.isPremium && !isPremium;
 
   /*
    * Not out yet beats both walls.
@@ -219,6 +223,8 @@ export default function VodPage() {
                   )
                 }
               />
+            ) : notBought ? (
+              <LockedForSale poster={vod.thumbnailUrl} />
             ) : paywalled ? (
               <PaywallOverlay
                 thumb={vod.thumbnailUrl}
@@ -233,6 +239,8 @@ export default function VodPage() {
               />
             )}
           </div>
+
+          {comingSoon ? null : <BuyAccess itemType="vod" itemId={vod.id} title={vod.title} />}
 
           {/* Title + meta */}
           <div>

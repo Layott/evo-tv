@@ -171,12 +171,16 @@
 		# A stream on sale: its plain files are refused. The app writes a file
 		# named after the stream into /srv/gated before the price goes live, so
 		# free streams are served exactly as before, without asking the app.
-		@sold {
-			path_regexp sold ^/hls/(?:.*/)?([A-Za-z0-9_-]+?)(?:_low|_mid|_hi|_fhd)?(?:-[0-9]+)?\.(?:m3u8|ts)$
-			file {
-				root /srv/gated
-				try_files /{re.sold.1}
-			}
+		# The stream a requested file belongs to. `map` runs first: a matcher that
+		# captured and looked up in one go would look up before it had captured.
+		# A path that is not a stream file gets "-", which is never a marker.
+		map {path} {sold_stream} {
+			~^/hls/(?:.*/)?([A-Za-z0-9_-]+?)(?:_low|_mid|_hi|_fhd)?(?:-[0-9]+)?\.(?:m3u8|ts)$ "${1}"
+			default "-"
+		}
+		@sold file {
+			root /srv/gated
+			try_files /{sold_stream}
 		}
 		respond @sold 403
 		header {
