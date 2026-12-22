@@ -41,10 +41,13 @@ interface AuthContextValue {
   isPremium: boolean;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
   signUp: (
     input: { email: string; password: string; name: string },
-  ) => Promise<{ error?: string; code?: string }>;
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -150,7 +153,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async signIn(email, password) {
       const res = await authClient.signIn.email({ email, password });
-      if (res.error) return { error: res.error.message ?? "Sign in failed" };
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Sign in failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       await invalidate();
       return {};
     },
@@ -172,7 +181,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         fetchOptions: { headers: { [BOT_CHECK_HEADER]: botCheck } },
       });
       if (res.error) {
-        return { error: res.error.message ?? "Sign up failed", code: res.error.code };
+        return {
+          error: res.error.message ?? "Sign up failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
       }
       await invalidate();
       return {};
