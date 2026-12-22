@@ -57,6 +57,24 @@ Storage is the sum of the rungs: about 2.7 GB per broadcast hour without 1080p, 
 plan includes 250 GB, then 2 US cents per GB per month. Replays are kept forever (owner, 22 December 2026: "The
 replays are kept forever."); deleting one in the Library stops it playing but keeps its files.
 
+## Backups (owner, 22 December 2026: "Use the Google drive for now")
+
+A replay is two things, and both are copied out of DigitalOcean every night by `backup.sh` (01:30 Lagos) into the
+EVO TV Google Drive backup folder:
+
+| Part | Where it lives | Copy in Drive |
+|---|---|---|
+| The rows (which video, which channel, the playlists' index) | managed Postgres | `database/`, encrypted with age, 30 days kept |
+| The video segments and thumbnails | Spaces bucket | `media/`, same keys as in the bucket, never deleted or overwritten |
+
+The Drive had 3.2 TB free of 5 TB on 22 December 2026. The job keeps 20 GB free whatever happens, copies what fits
+when room runs short, and logs `MEDIA DRIVE NEARLY FULL` (journal tag `evotv-backup`) until room is made. Last result:
+`/var/backups/evotv/media-last`. A test of the media step alone: `BACKUP_PART=media /srv/evotv/backup.sh`.
+
+Restore after losing the bucket: copy `media/` back into a bucket (`rclone copy <drive folder>/media spaces:<bucket>
+--s3-acl public-read`), then point `SPACES_*` at it. After losing the database too, restore the newest dump first
+(`docs/RUNBOOK-new-do-account-2026-11-30.md`, Part 7).
+
 ## Troubleshooting
 
 | Symptom | Look at |
