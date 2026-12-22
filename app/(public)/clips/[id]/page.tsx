@@ -252,7 +252,7 @@ export default function ClipDetailPage() {
       <div className="relative aspect-[9/16] h-[calc(100vh-5rem)] max-h-[920px] w-auto max-w-[100vw] overflow-hidden rounded-xl bg-black">
         <video
           ref={videoRef}
-          src={clip.mp4Url}
+          src={clip.mp4Url || undefined}
           poster={clip.thumbnailUrl}
           autoPlay
           playsInline
@@ -262,7 +262,26 @@ export default function ClipDetailPage() {
           className="absolute inset-0 h-full w-full object-cover bg-black cursor-pointer"
         />
 
-        {loading && !error && (
+        {!clip.mp4Url && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center">
+            <div className="text-sm font-semibold text-white">
+              {clip.comingSoon
+                ? "This clip is not out yet"
+                : clip.requiresAuth
+                  ? "Sign in to watch this clip"
+                  : "This clip is from a paid video"}
+            </div>
+            {clip.requiresAuth || clip.requiresPremium ? (
+              <Button asChild className="h-11">
+                <Link href={clip.requiresAuth ? "/login" : "/upgrade"}>
+                  {clip.requiresAuth ? "Sign in" : "See the plans"}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        )}
+
+        {clip.mp4Url && loading && !error && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="size-10 rounded-full border-2 border-white/30 border-t-white animate-spin" />
           </div>

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listVods, listTrendingClips } from "@/lib/api/vods";
 import { parseMaxRating, filterByMaxRating } from "@/lib/api/maturity";
-import { resolveViewer, stripVodPlaybackAll } from "@/lib/api/playback";
+import { resolveViewer, stripClipPlaybackAll, stripVodPlaybackAll } from "@/lib/api/playback";
 import { stripViewCountAll } from "@/lib/api/counts";
 
 export async function GET(req: NextRequest) {
@@ -13,11 +13,10 @@ export async function GET(req: NextRequest) {
   if (trendingClips) {
     const limit = Number.parseInt(searchParams.get("limit") ?? "10", 10);
     return NextResponse.json(
-      // No paywall on a clip: no `isPremium`, no manifest, just a short mp4
-      // of a highlight. The play count is stripped all the same, because that
-      // is an audience number and those are staff only.
+      // A clip is free unless what it was cut from is paid for. The play count
+      // is stripped all the same, because that is an audience number.
       stripViewCountAll(
-        filterByMaxRating(await listTrendingClips(limit), maxRating),
+        await stripClipPlaybackAll(filterByMaxRating(await listTrendingClips(limit), maxRating), viewer),
         viewer.admin,
       ),
     );

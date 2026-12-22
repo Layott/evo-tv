@@ -103,6 +103,8 @@ export async function globalSearch(query: string): Promise<SearchResults> {
     durationSec: r.durationSec,
     hlsUrl: r.hlsPath,
     mp4Url: r.mp4Path,
+    // The strip withholds the video of a row that is not out yet.
+    publishAt: r.publishAt ?? null,
     thumbnailUrl: r.thumbnailUrl,
     publishedAt: r.publishedAt,
     chapters: r.chapters,
