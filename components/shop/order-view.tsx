@@ -204,6 +204,12 @@ export function OrderView({ id }: { id: string }) {
               <dt className="text-muted-foreground">Subtotal</dt>
               <dd>{formatNgn(order.subtotalNgn)}</dd>
             </div>
+            {order.discountNgn ? (
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Discount</dt>
+                <dd>-{formatNgn(order.discountNgn)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Shipping</dt>
               <dd>{order.shippingNgn === 0 ? "Free" : formatNgn(order.shippingNgn)}</dd>

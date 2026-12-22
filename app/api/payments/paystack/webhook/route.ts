@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { paystack } from "@/lib/payments/provider";
 import { applyProviderEvent } from "@/lib/api/subscriptions";
+import { getOrderByPaymentRef } from "@/lib/api/orders";
+import { settleOrder } from "@/lib/api/order-settlement";
 import type { WebhookEvent } from "@/lib/payments/provider";
 
 export async function POST(req: NextRequest) {
@@ -17,7 +19,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Shop orders arrive here too and buy no plan: their own callback settles them.
+    // A shop order buys no plan. It is settled here as well as by its callback,
+    // so a buyer who closes the payment page is still recorded as paid.
+    const order = event.event === "charge.success" ? await getOrderByPaymentRef(event.reference) : null;
+    if (order) {
+      await settleOrder(order, event);
+      return NextResponse.json({ ok: true });
+    }
     const outcome = await applyProviderEvent(event, "paystack");
     if (outcome === "not_ready") {
       // Paystack sends it again; by then the payment has landed.

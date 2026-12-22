@@ -28,6 +28,7 @@ const SECTION_BY_ACTION: [string, string][] = [
   ["uploads.", "broadcast"],
   ["order.", "commerce"],
   ["product.", "commerce"],
+  ["discount.", "commerce"],
   ["subscription.", "commerce"],
   ["ad.", "commerce"],
   ["payout.", "commerce"],
@@ -53,6 +54,7 @@ const SECTION_BY_ACTION: [string, string][] = [
  */
 const SECTION_BY_TARGET: Record<string, string> = {
   ad: "commerce",
+  discount: "commerce",
   order: "commerce",
   product: "commerce",
   subscription: "commerce",

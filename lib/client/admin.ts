@@ -852,3 +852,56 @@ export async function writeBranding(branding: Branding): Promise<Branding> {
   const res = await apiSend<Branding>("PUT", "/api/admin/branding", branding);
   return res ?? branding;
 }
+
+/* ── Discount codes ─────────────────────────────────────────────────────── */
+
+export interface AdminDiscountCode {
+  id: string;
+  code: string;
+  kind: "percent" | "fixed";
+  value: number;
+  minOrderNgn: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  maxUses: number | null;
+  maxUsesPerUser: number | null;
+  active: boolean;
+  createdAt: string;
+  uses: number;
+  /** Late payments honoured after the code had no use left. */
+  overLimit: number;
+}
+
+export interface AdminDiscountRedemption {
+  id: string;
+  orderId: string;
+  orderStatus: string;
+  totalNgn: number;
+  amountOffNgn: number;
+  createdAt: string;
+  userName: string | null;
+  userEmail: string;
+  overLimit: boolean;
+}
+
+export type AdminDiscountInput = Omit<AdminDiscountCode, "id" | "code" | "createdAt" | "uses" | "overLimit">;
+
+export async function adminListDiscounts(): Promise<AdminDiscountCode[]> {
+  const res = await apiGet<{ discounts: AdminDiscountCode[] }>("/api/admin/discounts");
+  return res?.discounts ?? [];
+}
+
+export async function adminListRedemptions(id: string): Promise<AdminDiscountRedemption[]> {
+  const res = await apiGet<{ redemptions: AdminDiscountRedemption[] }>(
+    `/api/admin/discounts/${encodeURIComponent(id)}`,
+  );
+  return res?.redemptions ?? [];
+}
+
+export async function adminCreateDiscount(input: AdminDiscountInput & { code: string }): Promise<void> {
+  await apiSend("POST", "/api/admin/discounts", input);
+}
+
+export async function adminUpdateDiscount(id: string, patch: Partial<AdminDiscountInput>): Promise<void> {
+  await apiSend("PATCH", `/api/admin/discounts/${encodeURIComponent(id)}`, patch);
+}

@@ -239,6 +239,12 @@ export function OrdersPage() {
                 <div className="space-y-1 rounded-lg border border-border bg-card/40 p-3 text-sm">
                   <Row label="Subtotal" value={formatNgn(selected.subtotalNgn)} />
                   <Row label="Shipping" value={formatNgn(selected.shippingNgn)} />
+                  {selected.subtotalNgn + selected.shippingNgn > selected.totalNgn ? (
+                    <Row
+                      label="Discount"
+                      value={`-${formatNgn(selected.subtotalNgn + selected.shippingNgn - selected.totalNgn)}`}
+                    />
+                  ) : null}
                   <div className="my-1 border-t border-border" />
                   <Row label="Total" value={formatNgn(selected.totalNgn)} strong />
                 </div>
