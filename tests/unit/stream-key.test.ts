@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   compareStreamKey,
   generateStreamKey,
@@ -46,5 +46,36 @@ describe("compareStreamKey", () => {
   });
   it("returns false on length mismatch (short hash)", () => {
     expect(compareStreamKey("anything", "deadbeef")).toBe(false);
+  });
+});
+
+describe("stream key secret survives a sign-in secret rotation", () => {
+  const saved = { auth: process.env.AUTH_SECRET, stream: process.env.STREAM_KEY_SECRET };
+  afterEach(() => {
+    process.env.AUTH_SECRET = saved.auth;
+    process.env.STREAM_KEY_SECRET = saved.stream;
+    if (saved.auth === undefined) delete process.env.AUTH_SECRET;
+    if (saved.stream === undefined) delete process.env.STREAM_KEY_SECRET;
+  });
+
+  it("a key hashed under the old AUTH_SECRET still matches once STREAM_KEY_SECRET holds that value and AUTH_SECRET changes", () => {
+    delete process.env.STREAM_KEY_SECRET;
+    process.env.AUTH_SECRET = "old-sign-in-secret";
+    const key = generateStreamKey();
+    const stored = hashStreamKey(key);
+
+    process.env.STREAM_KEY_SECRET = "old-sign-in-secret";
+    process.env.AUTH_SECRET = "new-long-random-sign-in-secret";
+    expect(compareStreamKey(key, stored)).toBe(true);
+  });
+
+  it("without STREAM_KEY_SECRET, rotating AUTH_SECRET refuses the old hash (why the split exists)", () => {
+    delete process.env.STREAM_KEY_SECRET;
+    process.env.AUTH_SECRET = "old-sign-in-secret";
+    const key = generateStreamKey();
+    const stored = hashStreamKey(key);
+
+    process.env.AUTH_SECRET = "new-long-random-sign-in-secret";
+    expect(compareStreamKey(key, stored)).toBe(false);
   });
 });
