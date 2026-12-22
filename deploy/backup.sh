@@ -33,6 +33,20 @@
 #   3. pg_restore --no-owner --no-privileges --exit-on-error -d <new db url> evotv.dump
 #   Full steps: docs/RUNBOOK-new-do-account-2026-11-30.md, Part 7.
 #
+# Media (owner, 22 December 2026: replays "are kept forever", then "Use the Google
+# drive for now"): after the database, every file in the Spaces bucket (replays,
+# uploads, thumbnails, ads) is copied into media/ in the same folder, under the
+# same key it has in the bucket. Copy only: nothing in media/ is ever deleted or
+# overwritten by this, so a file deleted from the bucket by mistake, or by a
+# leaked key, survives here. Not encrypted: every object in the bucket is already
+# public on the CDN. A media problem is logged loudly and recorded in
+# media-last, but never fails the run: the database copy is the one that matters
+# most and has already been proved by then.
+#   Restore: rclone copy "<drive folder>/media" spaces:<bucket> --s3-acl public-read
+#   (the database restore brings back the rows that point at these keys).
+#
+#   BACKUP_PART=media /srv/evotv/backup.sh    the media step alone, for a test
+#
 # Manual run: /srv/evotv/backup.sh. Logs: journalctl -t evotv-backup.
 # BACKUP_DB_URL overrides the database address; it exists so a failed dump can
 # be proved to delete nothing (security/backups.md).
@@ -86,6 +100,11 @@ trap cleanup EXIT
 exec 9>/run/evotv-backup.lock
 flock -n 9 || { log "another backup is still running"; exit 1; }
 
+BACKUP_PART="${BACKUP_PART:-all}"
+MEDIA_STATUS_FILE="$LOCAL_DIR/media-last"
+# Leave this much of the Drive free whatever happens: it also holds the owner's own files.
+MEDIA_DRIVE_MARGIN_BYTES=$((20 * 1024 * 1024 * 1024))
+
 rclone() {
 	docker run --rm \
 		-v "$RCLONE_CONF_DIR:/config/rclone" \
@@ -97,6 +116,77 @@ rclone() {
 env_value() {
 	sed -n "s/^$1=//p" "$ENV_FILE" | head -n1 | tr -d '\r' | sed 's/^"\(.*\)"$/\1/'
 }
+
+# rclone with the bucket as a second remote, `spaces:`. The keys reach the
+# container as environment variables named here and read from this shell, so they
+# never appear in a process listing or on a command line.
+rclone_media() {
+	docker run --rm \
+		-v "$RCLONE_CONF_DIR:/config/rclone" \
+		-e RCLONE_CONFIG_SPACES_TYPE=s3 \
+		-e RCLONE_CONFIG_SPACES_PROVIDER=DigitalOcean \
+		-e RCLONE_CONFIG_SPACES_ENDPOINT \
+		-e RCLONE_CONFIG_SPACES_ACCESS_KEY_ID \
+		-e RCLONE_CONFIG_SPACES_SECRET_ACCESS_KEY \
+		"$RCLONE_IMAGE" "$@"
+}
+
+json_number() { # json_number <field> reads {"field": 123} from stdin
+	tr -d ' \n\t' | sed -n "s/.*\"$1\":\([0-9]*\).*/\1/p"
+}
+
+media_backup() {
+	local bucket region bucket_bytes copied_bytes free_bytes need room rc missing
+	bucket="$(env_value SPACES_BUCKET)"
+	region="$(env_value SPACES_REGION)"
+	export RCLONE_CONFIG_SPACES_ENDPOINT="${region:-fra1}.digitaloceanspaces.com"
+	export RCLONE_CONFIG_SPACES_ACCESS_KEY_ID="$(env_value SPACES_KEY)"
+	export RCLONE_CONFIG_SPACES_SECRET_ACCESS_KEY="$(env_value SPACES_SECRET)"
+	if [ -z "$bucket" ] || [ -z "$RCLONE_CONFIG_SPACES_ACCESS_KEY_ID" ]; then
+		log "MEDIA skipped: SPACES_BUCKET or SPACES_KEY missing from $ENV_FILE"
+		return 1
+	fi
+
+	# Room first. The account's Drive is shared with everything else in it, so the
+	# copy never takes the last MEDIA_DRIVE_MARGIN_BYTES; past that it copies what
+	# fits and says so on every run until somebody makes room.
+	bucket_bytes="$(rclone_media size "spaces:$bucket" --json | json_number bytes)"
+	copied_bytes="$(rclone_media size "${REMOTE}media" --json 2>/dev/null | json_number bytes)"
+	free_bytes="$(rclone_media about "$REMOTE" --json | json_number free)"
+	need=$(( ${bucket_bytes:-0} - ${copied_bytes:-0} ))
+	[ "$need" -lt 0 ] && need=0
+	room=$(( ${free_bytes:-0} - MEDIA_DRIVE_MARGIN_BYTES ))
+	local limit=()
+	if [ "$need" -gt "$room" ]; then
+		log "MEDIA DRIVE NEARLY FULL: $need bytes to copy, $room usable; copying what fits, the rest waits for room"
+		[ "$room" -le 0 ] && { printf '%s FULL need=%s free=%s\n' "$(date -Iseconds)" "$need" "$free_bytes" > "$MEDIA_STATUS_FILE"; return 1; }
+		limit=(--max-transfer "$room" --cutoff-mode soft)
+	fi
+
+	# copy, not sync: never deletes and never overwrites in Drive. Drive allows a
+	# few new files a second, hence the pacing; a replay is many 2 s segments.
+	rclone_media copy "spaces:$bucket" "${REMOTE}media" \
+		--ignore-existing --transfers 4 --checkers 8 --tpslimit 8 --retries 5 "${limit[@]}"
+	rc=$?
+
+	# Proof, not a promise: every file in the bucket must now be in Drive at the
+	# same size. rclone's "N differences found" counts files missing from Drive and
+	# files whose size differs; no summary line at all is treated as unproven.
+	missing="$(rclone_media check "spaces:$bucket" "${REMOTE}media" --one-way --size-only 2>&1 | sed -n 's/.* \([0-9][0-9]*\) differences found.*/\1/p' | tail -n1)"
+	missing="${missing:-unknown}"
+	printf '%s copy_exit=%s bucket_bytes=%s differences=%s drive_free=%s\n' \
+		"$(date -Iseconds)" "$rc" "${bucket_bytes:-?}" "$missing" "${free_bytes:-?}" > "$MEDIA_STATUS_FILE"
+	if [ "$rc" -ne 0 ] || [ "$missing" != "0" ]; then
+		log "MEDIA INCOMPLETE: rclone exit $rc, $missing file(s) missing from Drive or different; next run carries on"
+		return 1
+	fi
+	log "media copied: ${bucket_bytes:-?} bytes in the bucket, all in Drive; ${free_bytes:-?} bytes free there"
+}
+
+if [ "$BACKUP_PART" = "media" ]; then
+	media_backup || true
+	exit 0
+fi
 
 test -s "$RECIPIENT_FILE" || { log "no recipient in $RECIPIENT_FILE"; exit 1; }
 test -s "$RCLONE_CONF_DIR/rclone.conf" || { log "no rclone config in $RCLONE_CONF_DIR"; exit 1; }
@@ -145,3 +235,8 @@ kept="$(rclone lsf "${REMOTE}database" | grep -c '\.dump\.age$' || true)"
 printf '%s %s toc=%s dump_bytes=%s drive_copies=%s\n' \
 	"$(date -Iseconds)" "$DB_FILE" "$toc" "$dump_bytes" "$kept" > "$STATUS_FILE"
 log "backed up $DB_FILE ($dump_bytes bytes, $toc entries) and $ENV_COPY; $kept database copies in Drive"
+
+# The database is safe in Drive by now; a media problem must not turn this run red.
+set +e
+media_backup
+set -e
