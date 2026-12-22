@@ -2,6 +2,7 @@
 const SENTENCES: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password do not match.",
   INVALID_EMAIL: "Enter a valid email.",
+  TERMS_REQUIRED: "Accept the Terms and Privacy Policy to create an account.",
   VALIDATION_FAILED: "Enter a valid email.",
   USER_ALREADY_EXISTS: "That email already has an account. Sign in instead.",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "That email already has an account. Sign in instead.",

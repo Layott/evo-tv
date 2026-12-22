@@ -38,7 +38,9 @@ const createSchema = z
     password: z.string().min(8, "Password must be at least 8 characters"),
     confirmPassword: z.string(),
     country: z.string().min(2, "Select a country"),
-    acceptTerms: z.literal(true, { message: "You must accept the terms" }),
+    acceptTerms: z.literal(true, {
+      errorMap: () => ({ message: signInErrorMessage({ code: "TERMS_REQUIRED" }) }),
+    }),
   })
   .refine((d) => d.password === d.confirmPassword, {
     path: ["confirmPassword"],
