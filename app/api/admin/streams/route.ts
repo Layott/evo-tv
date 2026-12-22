@@ -100,6 +100,7 @@ export async function GET(req: NextRequest) {
         posterUrl: schema.streams.posterUrl,
         tagline: schema.streams.tagline,
         serverLadderEnabled: schema.streams.serverLadderEnabled,
+        replaysEnabled: schema.streams.replaysEnabled,
         serverLadderRungs: schema.streams.serverLadderRungs,
         contentTags: schema.streams.contentTags,
         offlineByOperator: schema.streams.offlineByOperator,

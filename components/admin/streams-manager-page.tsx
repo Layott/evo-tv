@@ -753,6 +753,37 @@ export function StreamsManagerPage() {
                   </p>
                 </div>
 
+                {/*
+                  Replays (owner, 22 December 2026). On by default, like YouTube.
+                  The main channel is never recorded, whatever this says, so for
+                  it the switch is replaced by the reason.
+                */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="replays-enabled">Save replays</Label>
+                    {selected.isMainChannel ? null : (
+                      <Switch
+                        id="replays-enabled"
+                        checked={selected.replaysEnabled ?? true}
+                        onCheckedChange={(v) =>
+                          patchMut.mutate(
+                            { id: selected.id, patch: { replaysEnabled: v } },
+                            {
+                              onSuccess: () =>
+                                toast.success(v ? "Replays will be saved" : "Replays switched off"),
+                            },
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {selected.isMainChannel
+                      ? "The 24/7 main channel is never recorded, so it has no replays."
+                      : "When a broadcast ends, the whole of it appears on this channel's page and in the Library as a video, ready a minute or so later. While it is live, viewers can rewind to the start. Switching this off stops recording at once; what was already recorded is kept as a replay."}
+                  </p>
+                </div>
+
                 <PlayoutFileField
                   stream={selected}
                   onSave={(path) =>

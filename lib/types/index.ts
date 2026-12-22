@@ -194,6 +194,8 @@ export interface Stream {
    * present and the fallback quietly answered for it.
    */
   reconnectWindowSec?: number;
+  /** Keep a replay of every broadcast. Admin only; the main channel is never recorded. */
+  replaysEnabled?: boolean;
   /** Pre-announced airtime for EPG. NULL for unscheduled or live-only streams. */
   scheduledStartAt?: ISODate | null;
   /** Pre-announced duration in minutes. Pairs with scheduledStartAt. */
@@ -207,7 +209,10 @@ export interface VodChapter {
 
 export interface Vod {
   id: UUID;
+  /** The channel (streams row) it belongs to, or null. */
   streamId: UUID | null;
+  /** True when this is the replay of a broadcast; false for an uploaded video. */
+  isReplay?: boolean;
   /** URL slug. Null on rows created before migration 0035; address those by id. */
   slug: string | null;
   title: string;

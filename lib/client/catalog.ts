@@ -55,6 +55,32 @@ export async function getStreamById(id: string): Promise<Stream | null> {
   return apiGet<Stream>(`/api/streams/${encodeURIComponent(id)}`);
 }
 
+/** Whether a live broadcast can be rewound, and where its recording plays from. */
+export interface StreamDvr {
+  available: boolean;
+  requiresAuth?: boolean;
+  url?: string;
+  /** When the recording began, ISO. */
+  startedAt?: string;
+  /** How much has been recorded so far, in seconds, as of the answer. */
+  durationSec?: number;
+}
+
+export async function getStreamDvr(streamId: string): Promise<StreamDvr> {
+  return (
+    (await apiGet<StreamDvr>(`/api/streams/${encodeURIComponent(streamId)}/dvr`)) ?? { available: false }
+  );
+}
+
+/** A channel's library: its past broadcasts and the videos filed under it, newest first. */
+export async function getChannelVideos(streamId: string): Promise<{ replays: Vod[]; uploads: Vod[] }> {
+  return (
+    (await apiGet<{ replays: Vod[]; uploads: Vod[] }>(
+      `/api/streams/${encodeURIComponent(streamId)}/videos`,
+    )) ?? { replays: [], uploads: [] }
+  );
+}
+
 /**
  * The 24/7 flagship channel, whichever stream is currently flagged as it.
  *

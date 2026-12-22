@@ -38,11 +38,35 @@ export function playbackUrlFor(
    * An empty answer still works for the website, which resolves it against
    * its own origin, so this degrades rather than breaks.
    */
-  const origin = (
-    process.env.NEXT_PUBLIC_APP_URL ??
-    process.env.BETTER_AUTH_URL ??
-    ""
-  ).replace(/\/+$/, "");
   const ticket = mintPlaybackTicket(hd);
-  return `${origin}/api/hls/${encodeURIComponent(streamId)}/master.m3u8?k=${ticket}`;
+  return `${apiOrigin()}/api/hls/${encodeURIComponent(streamId)}/master.m3u8?k=${ticket}`;
+}
+
+/**
+ * The origin players are handed, without a trailing slash, or "" when none is configured.
+ *
+ * Production has no `NEXT_PUBLIC_APP_URL`; what it does have is `BETTER_AUTH_URL`, which is the API origin both
+ * clients already talk to. An empty answer still works for the website, which resolves a path against its own
+ * origin, so this degrades rather than breaks.
+ */
+export function apiOrigin(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+}
+
+/**
+ * A replay's playback URL (owner, 22 December 2026).
+ *
+ * A replay VOD stores the site path of its master (`/api/replays/<id>/master.m3u8`). The player gets it absolute,
+ * because the app's native player cannot resolve a path, and with the HD ticket, because the master drops 720p and
+ * 1080p for viewers without HD exactly as the live master does. Any other stored URL (an uploaded video on the CDN)
+ * is returned untouched.
+ */
+export function vodPlaybackUrlFor(hlsPath: string, hd: boolean): string {
+  if (!/^\/api\/replays\/[^/]+\/master\.m3u8$/.test(hlsPath)) return hlsPath;
+  return `${apiOrigin()}${hlsPath}?k=${mintPlaybackTicket(hd)}`;
+}
+
+/** Live rewind: the open recording's master, with the same ticket rule. */
+export function dvrPlaybackUrlFor(recordingId: string, hd: boolean): string {
+  return `${apiOrigin()}/api/replays/${encodeURIComponent(recordingId)}/master.m3u8?k=${mintPlaybackTicket(hd)}`;
 }
