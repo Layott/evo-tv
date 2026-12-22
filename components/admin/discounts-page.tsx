@@ -135,6 +135,7 @@ export function DiscountsPage() {
         <span className="tabular-nums text-sm">
           {r.uses}
           {r.maxUses ? ` of ${r.maxUses}` : ""}
+          {r.overLimit ? <span className="block text-xs text-amber-400">{r.overLimit} past the limit</span> : null}
         </span>
       ),
     },
@@ -287,6 +288,11 @@ export function DiscountsPage() {
                           <div className="text-xs text-muted-foreground">
                             {r.orderId}, {r.orderStatus}, total {formatNgn(r.totalNgn)}, {formatDateTime(r.createdAt)}
                           </div>
+                          {r.overLimit ? (
+                            <div className="mt-1 text-xs text-amber-400">
+                              Paid after the 30 minute hold ended, past the limit. The buyer paid this price.
+                            </div>
+                          ) : null}
                         </li>
                       ))}
                     </ul>

@@ -53,6 +53,8 @@ export const discountRedemptions = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     amountOffNgn: integer("amount_off_ngn").notNull(),
+    /** Paid after its hold ended, when the code had no use left to give. */
+    overLimit: boolean("over_limit").notNull().default(false),
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [

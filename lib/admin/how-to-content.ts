@@ -228,7 +228,7 @@ export const HOW_TO = {
       "Codes a buyer types in the cart to pay less for shop items. Delivery is charged in full, and plans are not discounted.",
     points: [
       { term: "Type", detail: "A percentage of the items, or a fixed amount in naira. A code never takes the items below 100 naira." },
-      { term: "Uses", detail: "Paid orders, plus unpaid ones started in the last 30 minutes. A cancelled or abandoned order gives its use back." },
+      { term: "Uses", detail: "Paid orders, plus unpaid ones started in the last 30 minutes. A cancelled or abandoned order gives its use back. A payment that arrives after that is still honoured, and is marked past the limit if the use had gone to somebody else." },
       { term: "Pause", detail: "Switching a code off stops new orders using it. Orders already placed keep their price." },
     ],
     watchOut: "A code cannot be renamed or deleted, because past orders were priced with it. Pause it and make a new one.",

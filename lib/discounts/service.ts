@@ -35,7 +35,7 @@ export class DiscountRefused extends Error {
 
 const HELD = sql`(${schema.orders.status} in ('paid', 'processing', 'shipped', 'delivered')
   or (${schema.orders.status} = 'pending'
-      and ${schema.discountRedemptions.createdAt} > now() - make_interval(mins => ${HOLD_MINUTES})))`;
+      and ${schema.discountRedemptions.createdAt} > statement_timestamp() - make_interval(mins => ${HOLD_MINUTES})))`;
 
 async function usesOf(exec: Exec, codeId: string, userId: string): Promise<Uses> {
   const mine = sql`${schema.discountRedemptions.userId} = ${userId}`;
@@ -106,20 +106,76 @@ export async function recordRedemption(
   await tx.insert(schema.discountRedemptions).values({ id: generateId("redemption"), ...input });
 }
 
+/**
+ * Marks an order paid with its code locked. A payment can arrive after the hold
+ * ended (or after a declined attempt gave the use back). The buyer paid that
+ * price, so it is honoured; when the use has gone to somebody else by then, the
+ * redemption is flagged for the admin.
+ *
+ * `markPaid` answers false when the order was already settled.
+ */
+export async function payHoldingLimit(
+  tx: Tx,
+  orderId: string,
+  markPaid: () => Promise<boolean>,
+): Promise<{ claimed: boolean; pastLimitCode: string | null }> {
+  const [use] = await tx
+    .select()
+    .from(schema.discountRedemptions)
+    .where(eq(schema.discountRedemptions.orderId, orderId))
+    .limit(1);
+  if (!use) return { claimed: await markPaid(), pastLimitCode: null };
+
+  const [code] = await tx
+    .select()
+    .from(schema.discountCodes)
+    .where(eq(schema.discountCodes.id, use.codeId))
+    .for("update");
+  // Asked after the lock: an order that no longer holds its use is not in the count below.
+  const [state] = await tx
+    .select({ held: sql<boolean>`${HELD}` })
+    .from(schema.discountRedemptions)
+    .innerJoin(schema.orders, eq(schema.orders.id, schema.discountRedemptions.orderId))
+    .where(eq(schema.discountRedemptions.id, use.id));
+  let past = false;
+  if (code && state && !state.held) {
+    const others = await usesOf(tx, code.id, use.userId);
+    past =
+      (code.maxUses !== null && others.total >= code.maxUses) ||
+      (code.maxUsesPerUser !== null && others.mine >= code.maxUsesPerUser);
+  }
+
+  const claimed = await markPaid();
+  if (!claimed || !past) return { claimed, pastLimitCode: null };
+  await tx
+    .update(schema.discountRedemptions)
+    .set({ overLimit: true })
+    .where(eq(schema.discountRedemptions.id, use.id));
+  return { claimed, pastLimitCode: code!.code };
+}
+
 /* ── Admin ─────────────────────────────────────────────────────────────── */
 
-export type AdminDiscount = DiscountRow & { uses: number };
+export type AdminDiscount = DiscountRow & { uses: number; overLimit: number };
 
 export async function listDiscounts(): Promise<AdminDiscount[]> {
   const rows = await db.select().from(schema.discountCodes).orderBy(desc(schema.discountCodes.createdAt));
   const counts = await db
-    .select({ codeId: schema.discountRedemptions.codeId, uses: sql<number>`count(*)::int` })
+    .select({
+      codeId: schema.discountRedemptions.codeId,
+      uses: sql<number>`count(*)::int`,
+      overLimit: sql<number>`(count(*) filter (where ${schema.discountRedemptions.overLimit}))::int`,
+    })
     .from(schema.discountRedemptions)
     .innerJoin(schema.orders, eq(schema.orders.id, schema.discountRedemptions.orderId))
     .where(HELD)
     .groupBy(schema.discountRedemptions.codeId);
-  const byCode = new Map(counts.map((c) => [c.codeId, c.uses]));
-  return rows.map((r) => ({ ...r, uses: byCode.get(r.id) ?? 0 }));
+  const byCode = new Map(counts.map((c) => [c.codeId, c]));
+  return rows.map((r) => ({
+    ...r,
+    uses: byCode.get(r.id)?.uses ?? 0,
+    overLimit: byCode.get(r.id)?.overLimit ?? 0,
+  }));
 }
 
 export async function getDiscount(id: string): Promise<DiscountRow | null> {
@@ -135,6 +191,7 @@ export async function redemptionsFor(codeId: string) {
       orderStatus: schema.orders.status,
       totalNgn: schema.orders.totalNgn,
       amountOffNgn: schema.discountRedemptions.amountOffNgn,
+      overLimit: schema.discountRedemptions.overLimit,
       createdAt: schema.discountRedemptions.createdAt,
       userName: schema.user.name,
       userEmail: schema.user.email,

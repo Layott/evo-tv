@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { getOrderById } from "@/lib/api/orders";
 import { createNotification } from "@/lib/api/notifications";
+import { payHoldingLimit } from "@/lib/discounts/service";
 import { sendEmail } from "@/lib/email";
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/sse/bus";
@@ -86,12 +87,20 @@ export async function settleOrder(existing: Order, payment: VerificationResult):
 
   // A declined card can be retried on the same payment page, so money can
   // still arrive for an order an earlier attempt cancelled.
-  const claimed = await db
-    .update(schema.orders)
-    .set({ status: "paid" })
-    .where(and(eq(schema.orders.id, existing.id), inArray(schema.orders.status, ["pending", "cancelled"])))
-    .returning({ id: schema.orders.id });
-  if (!claimed.length) return "already";
+  const { claimed, pastLimitCode } = await db.transaction((tx) =>
+    payHoldingLimit(tx, existing.id, async () => {
+      const rows = await tx
+        .update(schema.orders)
+        .set({ status: "paid" })
+        .where(and(eq(schema.orders.id, existing.id), inArray(schema.orders.status, ["pending", "cancelled"])))
+        .returning({ id: schema.orders.id });
+      return rows.length > 0;
+    }),
+  );
+  if (!claimed) return "already";
+  if (pastLimitCode) {
+    log.warn("order.discount_past_limit", { orderId: existing.id, code: pastLimitCode });
+  }
   const order = (await getOrderById(existing.id))!;
 
   // Decrement inventory per line (variant-aware).

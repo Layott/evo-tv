@@ -224,6 +224,70 @@ run("discount codes (database)", () => {
     expect((await order(await buyer(), code.code)).status).toBe(200);
   });
 
+  it("honours a late payment at its price and flags it only when the limit is passed", async () => {
+    const { eq } = await import("drizzle-orm");
+    const lapse = (orderId: string) =>
+      db
+        .update(schema.discountRedemptions)
+        .set({ createdAt: new Date(Date.now() - 31 * 60_000) })
+        .where(eq(schema.discountRedemptions.orderId, orderId));
+    const settle = async (o: { id: string; totalNgn: number }) => {
+      pay.result = { status: "success", amountNgn: o.totalNgn };
+      expect(await confirm(o.id)).toContain("payment=success");
+      expect(await statusOf(o.id)).toBe("paid");
+    };
+    const flagOf = async (orderId: string) =>
+      (await db.select().from(schema.discountRedemptions).where(eq(schema.discountRedemptions.orderId, orderId)))[0]!
+        .overLimit;
+    const listed = async (id: string) => {
+      who.id = ADMIN;
+      const res = await adminList.GET();
+      return ((await res.json()).discounts as { id: string; uses: number; overLimit: number }[]).find((d) => d.id === id);
+    };
+
+    // Late, and nobody else took the use: nothing to flag.
+    const free = await make("LATEOK", { maxUses: 1 });
+    const alone = (await order(await buyer(), free.code)).json.order;
+    await lapse(alone.id);
+    await settle(alone);
+    expect(await flagOf(alone.id)).toBe(false);
+
+    const code = await make("LATE", { maxUses: 1 });
+    const late = (await order(await buyer(), code.code)).json.order;
+    await lapse(late.id);
+    const next = (await order(await buyer(), code.code)).json.order;
+    await settle(next);
+    await settle(late);
+    expect([await flagOf(late.id), await flagOf(next.id)]).toEqual([true, false]);
+    expect(await listed(code.id)).toMatchObject({ uses: 2, overLimit: 1 });
+
+    // A declined attempt releases the use, and a retry on the same page can still pay.
+    const declined = await make("RETRY", { maxUses: 1 });
+    const first = (await order(await buyer(), declined.code)).json.order;
+    pay.result = { status: "failed", amountNgn: 0 };
+    await confirm(first.id);
+    expect((await order(await buyer(), declined.code)).status).toBe(200);
+    await settle(first);
+    expect(await flagOf(first.id)).toBe(true);
+  });
+
+  it("answers a repeated checkout with the first order, charging and redeeming once", async () => {
+    const code = await make("IDEM");
+    const u = await buyer();
+    const key = { "idempotency-key": crypto.randomUUID() };
+    who.id = u;
+    const go = async () =>
+      (await orders.POST(send("/api/orders", { items, shipping, discountCode: code.code }, "POST", key))).json();
+    const a = await go();
+    const b = await go();
+    expect(b.order.id).toBe(a.order.id);
+    expect(pay.charged).toHaveLength(1);
+    expect(await (async () => {
+      const { eq } = await import("drizzle-orm");
+      return db.select().from(schema.discountRedemptions).where(eq(schema.discountRedemptions.codeId, code.id));
+    })()).toHaveLength(1);
+  });
+
   it("refuses a wrong paid amount on the callback and the webhook, and accepts the right one", async () => {
     const code = await make("AMT");
     const res = await order(await buyer(), code.code);
@@ -250,7 +314,11 @@ run("discount codes (database)", () => {
     expect(await confirm(id)).toContain("payment=success");
     const { eq } = await import("drizzle-orm");
     const [p] = await db.select().from(schema.products).where(eq(schema.products.id, PRODUCT));
-    expect(p!.inventory).toBe(998);
+    expect(p!.inventory).toBeLessThan(1000);
+    const stock = p!.inventory;
+    await confirm(id);
+    const [again] = await db.select().from(schema.products).where(eq(schema.products.id, PRODUCT));
+    expect(again!.inventory).toBe(stock);
   });
 
   it("audits create and pause with both sides, refuses a taken code, and limits guessing", async () => {

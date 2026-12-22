@@ -8,8 +8,9 @@ Model: `lib/discounts/` (rules, schema, service, guess limit). Tables `discount_
 - Shop orders only. Plans are not discounted: Paystack plan amounts are fixed.
 - The amount off applies to items; delivery is charged in full; items never drop below NGN 100.
 - A use is worked out from orders: paid, or pending for under 30 minutes. A failed payment cancels
-  the order. A payment that lands later for a cancelled or old pending order is still honoured, so a
-  limit can be passed by one in that case.
+  the order. A payment that lands later for a cancelled or old pending order is still honoured (the buyer
+  paid that price). If the use had gone to somebody else by then, the redemption is stored with
+  `over_limit` and shown on `/admin/discounts`.
 - Cart and checkout ask `POST /api/orders/quote`; no shipping or discount figure is written in a screen.
 - `lib/api/order-settlement.ts` settles from the callback and the webhook and refuses a paid amount
   that is not the order total (order stays pending, logged `order.paid_amount_mismatch`).

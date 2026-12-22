@@ -26,8 +26,11 @@ CREATE TABLE IF NOT EXISTS "discount_redemptions" (
   "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
   "order_id" text NOT NULL REFERENCES "orders"("id") ON DELETE CASCADE,
   "amount_off_ngn" integer NOT NULL,
+  "over_limit" boolean NOT NULL DEFAULT false,
   "created_at" timestamp with time zone NOT NULL DEFAULT now()
 );
+--> statement-breakpoint
+ALTER TABLE "discount_redemptions" ADD COLUMN IF NOT EXISTS "over_limit" boolean NOT NULL DEFAULT false;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "discount_redemptions_code_order_uq" ON "discount_redemptions" ("code_id", "order_id");
 --> statement-breakpoint

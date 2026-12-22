@@ -868,6 +868,8 @@ export interface AdminDiscountCode {
   active: boolean;
   createdAt: string;
   uses: number;
+  /** Late payments honoured after the code had no use left. */
+  overLimit: number;
 }
 
 export interface AdminDiscountRedemption {
@@ -879,9 +881,10 @@ export interface AdminDiscountRedemption {
   createdAt: string;
   userName: string | null;
   userEmail: string;
+  overLimit: boolean;
 }
 
-export type AdminDiscountInput = Omit<AdminDiscountCode, "id" | "code" | "createdAt" | "uses">;
+export type AdminDiscountInput = Omit<AdminDiscountCode, "id" | "code" | "createdAt" | "uses" | "overLimit">;
 
 export async function adminListDiscounts(): Promise<AdminDiscountCode[]> {
   const res = await apiGet<{ discounts: AdminDiscountCode[] }>("/api/admin/discounts");
