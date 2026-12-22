@@ -34,6 +34,8 @@ import {
 import { PaystackButton, PaystackMark } from "@/components/shop/paystack-button";
 import { ComparisonLine, Promises } from "@/components/upgrade/premium-ladder";
 import { CartLine, clearCart, getCart } from "@/components/shop/cart-store";
+import { DiscountField } from "@/components/shop/discount-field";
+import { useCartQuote } from "@/components/shop/use-cart-quote";
 import { formatNgn } from "@/components/profile/ngn";
 import { MediaImage } from "@/components/ui/media-image";
 
@@ -53,9 +55,6 @@ const shippingSchema = z.object({
   country: z.string().min(2),
 });
 type ShippingValues = z.infer<typeof shippingSchema>;
-
-const SHIPPING_FEE = 2500;
-const FREE_SHIPPING_MIN = 50_000;
 
 interface ResolvedLine extends CartLine {
   product: Product;
@@ -158,14 +157,14 @@ export default function CheckoutPage() {
     })
     .filter((r): r is ResolvedLine => r !== null);
 
-  const cartSubtotal = resolved.reduce((s, r) => s + r.subtotal, 0);
-  const subtotal = isSubscription ? planTier?.priceNgn ?? 0 : cartSubtotal;
-  const shipping = isSubscription
-    ? 0
-    : cartSubtotal >= FREE_SHIPPING_MIN
-    ? 0
-    : SHIPPING_FEE;
-  const total = subtotal + shipping;
+  const cart = useCartQuote(isSubscription ? [] : resolved);
+  const { quote } = cart;
+  const subtotal = isSubscription ? planTier?.priceNgn ?? 0 : quote?.subtotalNgn ?? null;
+  const shipping = isSubscription ? 0 : quote?.shippingNgn ?? null;
+  const total = isSubscription ? subtotal : quote?.totalNgn ?? null;
+  const money = (value: number | null) => (value === null ? "..." : formatNgn(value));
+  // Reused while the same order is being retried, new as soon as it changes.
+  const attempt = React.useRef({ body: "", key: "" });
 
   /**
    * Hand off to the payment provider.
@@ -203,7 +202,8 @@ export default function CheckoutPage() {
         return;
       }
 
-      const { redirectUrl } = await createOrder({
+      const order = {
+        discountCode: quote?.discountCode ?? undefined,
         items: resolved.map((r) => ({
           productId: r.productId,
           variantId: r.variantId,
@@ -218,7 +218,10 @@ export default function CheckoutPage() {
           state: shippingValues.state,
           country: shippingValues.country,
         },
-      });
+      };
+      const body = JSON.stringify(order);
+      if (attempt.current.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+      const { redirectUrl } = await createOrder({ ...order, idempotencyKey: attempt.current.key });
 
       // The cart is only cleared once the server has the order. Clearing it
       // first would lose the basket if the request failed.
@@ -403,7 +406,7 @@ export default function CheckoutPage() {
             ) : null}
             <div className="mt-4 space-y-2">
               <PaystackButton
-                disabled={isSubscription && change?.allowed === false}
+                disabled={isSubscription ? change?.allowed === false : !quote || cart.checking}
                 className="min-h-12 text-base"
                 loading={processing}
                 onClick={
@@ -414,7 +417,7 @@ export default function CheckoutPage() {
               >
                 {processing
                   ? "Processing…"
-                  : `Pay ${formatNgn(total)} with Paystack`}
+                  : `Pay ${money(total)} with Paystack`}
               </PaystackButton>
             </div>
             <div className="mt-4 space-y-2">
@@ -455,7 +458,7 @@ export default function CheckoutPage() {
                       : `One payment for ${planTier?.periodDays ?? 30} days`}
                   </p>
                 </div>
-                <div className="text-sm font-semibold">{formatNgn(subtotal)}</div>
+                <div className="text-sm font-semibold">{money(subtotal)}</div>
               </div>
             ) : (
               resolved.map((r) => (
@@ -486,22 +489,38 @@ export default function CheckoutPage() {
               ))
             )}
           </div>
-          <dl className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+          <dl className="mt-3 space-y-2 pt-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Subtotal</dt>
-              <dd>{formatNgn(subtotal)}</dd>
+              <dd>{money(subtotal)}</dd>
             </div>
+            {!isSubscription && quote?.discountNgn ? (
+              <div className="flex justify-between text-sky-400">
+                <dt>Discount</dt>
+                <dd>-{formatNgn(quote.discountNgn)}</dd>
+              </div>
+            ) : null}
             {!isSubscription ? (
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Shipping</dt>
-                <dd>{shipping === 0 ? <span className="text-sky-400">Free</span> : formatNgn(shipping)}</dd>
+                <dd>{shipping === 0 ? <span className="text-sky-400">Free</span> : money(shipping)}</dd>
               </div>
             ) : null}
-            <div className="flex justify-between border-t border-border pt-3 text-base font-bold">
+            <div className="flex justify-between pt-3 text-base font-bold">
               <dt>Total</dt>
-              <dd>{formatNgn(total)}</dd>
+              <dd>{money(total)}</dd>
             </div>
           </dl>
+          {!isSubscription ? (
+            <>
+              {cart.error ? (
+                <p role="alert" className="mt-2 text-sm text-red-400">
+                  {cart.error}
+                </p>
+              ) : null}
+              <DiscountField cart={cart} />
+            </>
+          ) : null}
         </aside>
       </div>
     </div>

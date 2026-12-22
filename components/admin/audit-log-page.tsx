@@ -225,6 +225,16 @@ const FIELD_LABELS: Record<string, string> = {
   sessionsRevoked: "Sessions kicked",
   reason: "Reason",
 
+  // Discount codes.
+  code: "Code",
+  kind: "Discount type",
+  value: "Amount (percent or naira)",
+  minOrderNgn: "Smallest order",
+  startsAt: "Starts",
+  endsAt: "Ends",
+  maxUses: "Total uses allowed",
+  maxUsesPerUser: "Uses per person",
+
   // Money.
   currentPeriodEnd: "Paid until",
   priceNgn: "Price",
