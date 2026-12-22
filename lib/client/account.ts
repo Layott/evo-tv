@@ -304,6 +304,12 @@ export interface StartSubscriptionResult {
  */
 export async function startSubscription(
   plan: string,
+  autoRenew: boolean,
 ): Promise<StartSubscriptionResult> {
-  return apiSend<StartSubscriptionResult>("POST", "/api/payments/init", { plan });
+  return apiSend<StartSubscriptionResult>("POST", "/api/payments/init", { plan, autoRenew });
+}
+
+/** Also turns off automatic renewal. Throws with the server's sentence. */
+export async function cancelMySubscription(): Promise<void> {
+  await apiSend("POST", "/api/subscriptions/cancel");
 }

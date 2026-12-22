@@ -89,6 +89,8 @@ export default function CheckoutPage() {
   const [products, setProducts] = React.useState<Record<string, Product>>({});
   const [loading, setLoading] = React.useState(true);
   const [processing, setProcessing] = React.useState(false);
+  // Ticked to start with (owner, 22 December 2026).
+  const [autoRenew, setAutoRenew] = React.useState(true);
 
   const {
     register,
@@ -174,7 +176,10 @@ export default function CheckoutPage() {
           toast.error("That plan is not available");
           return;
         }
-        const { redirectUrl } = await startSubscription(planTier.id);
+        const { redirectUrl } = await startSubscription(
+          planTier.id,
+          Boolean(planTier.renewal) && autoRenew,
+        );
         // Leave the SPA entirely: this is the provider's hosted page.
         window.location.href = redirectUrl;
         return;
@@ -344,10 +349,32 @@ export default function CheckoutPage() {
                 <PaystackMark />
                 <div>
                   <p className="text-sm font-semibold">Pay with Paystack</p>
-                  <p className="text-xs text-muted-foreground">Cards, bank transfer, USSD, Opay.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {isSubscription && autoRenew
+                      ? "Card only."
+                      : "Cards, bank transfer, USSD, Opay."}
+                  </p>
                 </div>
               </div>
             </div>
+            {isSubscription && planTier?.renewal ? (
+              <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-background p-4">
+                <input
+                  type="checkbox"
+                  checked={autoRenew}
+                  onChange={(e) => setAutoRenew(e.target.checked)}
+                  className="mt-0.5 size-5 shrink-0 accent-sky-500"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    {planTier.renewal.label}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {autoRenew ? planTier.renewal.onNote : planTier.renewal.offNote}
+                  </span>
+                </span>
+              </label>
+            ) : null}
             <div className="mt-4 space-y-2">
               <PaystackButton
                 className="min-h-12 text-base"
@@ -396,7 +423,9 @@ export default function CheckoutPage() {
                 <div className="flex-1">
                   <p className="text-sm font-semibold">EVO TV {planTier?.name ?? "Premium"}</p>
                   <p className="text-xs text-muted-foreground">
-                    One payment for {planTier?.periodDays ?? 30} days
+                    {autoRenew
+                      ? "Renews every month"
+                      : `One payment for ${planTier?.periodDays ?? 30} days`}
                   </p>
                 </div>
                 <div className="text-sm font-semibold">{formatNgn(subtotal)}</div>

@@ -238,7 +238,7 @@ export const HOW_TO = {
       "Who is subscribed, on which plan, and until when. Entitlements on the site are read from this, not from a role.",
     points: [
       { term: "Active", detail: "In its paid period. Premium content, no ads, early access." },
-      { term: "Past due", detail: "A renewal that failed. The perks stay for a few days, because a failed card is usually a bank rather than a decision." },
+      { term: "Past due", detail: "A renewal that failed. The perks stay for 3 days, then end." },
       { term: "Cancelled", detail: "Runs to the end of the paid period, then stops." },
     ],
   },

@@ -443,6 +443,8 @@ export interface AdminSubscription {
   currentPeriodEnd: string | null;
   priceNgn: number;
   createdAt: string;
+  autoRenew: boolean;
+  nextChargeAt: string | null;
   userEmail: string;
   userName: string | null;
   userHandle: string | null;

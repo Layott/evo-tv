@@ -1,3 +1,4 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import "server-only";
 
 import {
@@ -214,6 +215,37 @@ export function premiumEndingEmail(input: {
       },
     ],
     footnote: "You are getting this because your EVO TV Premium is about to end.",
+  });
+}
+
+export function premiumRenewalEmail(input: {
+  chargeOn: string;
+  priceNgn: number;
+}): RenderedEmail {
+  return render(`EVO TV Premium renews on ${input.chargeOn}`, {
+    preheader: "Turn it off any time in Billing.",
+    heading: "Premium renews in a few days",
+    blocks: [
+      {
+        text: `We will charge your card ${formatNgn(input.priceNgn)} on <strong>${input.chargeOn}</strong>. Turn it off any time in Billing.`,
+      },
+      { cta: { label: "Open Billing", url: "https://evotv.co/settings/billing" } },
+    ],
+    footnote: "You are getting this because your EVO TV Premium renews automatically.",
+  });
+}
+
+export function premiumCardDeclinedEmail(): RenderedEmail {
+  return render("Your card was declined", {
+    preheader: "EVO TV Premium did not renew.",
+    heading: "Your card was declined",
+    blocks: [
+      {
+        text: `We could not take your monthly Premium payment. ${FAILED_CHARGE_SENTENCE} To carry on, pay again with another card.`,
+      },
+      { cta: { label: "Pay again", url: "https://evotv.co/upgrade" } },
+    ],
+    footnote: "You are getting this because your EVO TV Premium renews automatically.",
   });
 }
 

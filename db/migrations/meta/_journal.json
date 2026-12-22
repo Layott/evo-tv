@@ -442,6 +442,13 @@
       "when": 1787356800018,
       "tag": "0062_role_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1787356800019,
+      "tag": "0063_subscription_auto_renew",
+      "breakpoints": true
     }
   ]
 }

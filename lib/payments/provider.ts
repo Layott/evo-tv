@@ -7,6 +7,8 @@ export interface CheckoutInit {
   reference: string;
   metadata?: Record<string, unknown>;
   callbackUrl: string;
+  /** A plan makes the charge repeat monthly. Card only: nothing else can renew. */
+  planCode?: string;
 }
 
 export interface CheckoutResult {
@@ -30,13 +32,43 @@ export interface VerificationResult {
    * became purchasable, the people who had bought neither.
    */
   plan?: string;
+  /** Set when the charge belongs to a recurring plan. */
+  planCode?: string;
+  planName?: string;
+  customerCode?: string;
+  customerEmail?: string;
+}
+
+export interface ProviderSubscription {
+  code: string;
+  /** The provider wants this back to switch renewal off. A secret: never log it. */
+  emailToken?: string;
+  status?: string;
+  nextChargeAt?: string;
+  planName?: string;
+  planCode?: string;
+  customerCode?: string;
+  customerEmail?: string;
+}
+
+export interface WebhookEvent extends VerificationResult {
+  event: string;
+  subscription?: ProviderSubscription;
+  /** Tells one failed invoice from the next. */
+  invoiceKey?: string;
 }
 
 export interface PaymentProvider {
   id: "paystack" | "mock" | "stripe";
   initCheckout(input: CheckoutInit): Promise<CheckoutResult>;
   verify(reference: string): Promise<VerificationResult>;
-  handleWebhook(rawBody: string, signature: string | null): Promise<VerificationResult>;
+  handleWebhook(rawBody: string, signature: string | null): Promise<WebhookEvent>;
+  /** The monthly plan with this name and price, created only if there is none. */
+  ensurePlan(plan: { name: string; amountNgn: number }): Promise<string>;
+  getSubscription(code: string): Promise<ProviderSubscription>;
+  /** By customer code or email. */
+  findSubscriptions(customer: string): Promise<ProviderSubscription[]>;
+  disableSubscription(input: { code: string; emailToken: string }): Promise<void>;
 }
 
 export { paystack } from "./paystack";

@@ -154,6 +154,7 @@ export interface Tier {
     checkedOn: string;
   }>;
   promises?: { cancel: string; refund: string; reminder: string };
+  renewal?: { label: string; onNote: string; offNote: string };
 }
 
 /**

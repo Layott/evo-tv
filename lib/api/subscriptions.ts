@@ -1,8 +1,21 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { writeAudit } from "@/lib/api/audit";
-import { endedBy, endsAfter } from "@/lib/subscriptions/period";
+import { addMonth, endedBy, endsAfter, nextMonthlyCharge } from "@/lib/subscriptions/period";
+import {
+  anotherCharging,
+  providerFor,
+  RenewalError,
+  sealToken,
+  stopAtProvider,
+} from "@/lib/subscriptions/renewal";
+import { grantFor, parsePlanName } from "@/lib/api/tiers";
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+import type { VerificationResult, WebhookEvent } from "@/lib/payments/provider";
+import { sendEmail } from "@/lib/email";
+import { premiumCardDeclinedEmail } from "@/lib/email/messages";
+import { emit } from "@/lib/sse/bus";
 import type { Subscription } from "@/lib/types";
 
 /** Running means paid up: a canceled one still runs to its end date. */
@@ -68,14 +81,8 @@ async function demoteIfUnpaid(userId: string): Promise<boolean> {
             .where(
               and(
                 eq(schema.subscriptions.userId, userId),
-                or(
-                  // A failed renewal keeps the perks until somebody ends it.
-                  eq(schema.subscriptions.status, "past_due"),
-                  and(
-                    inArray(schema.subscriptions.status, [...RUNNING]),
-                    endsAfter(new Date().toISOString()),
-                  ),
-                ),
+                inArray(schema.subscriptions.status, [...RUNNING]),
+                endsAfter(new Date().toISOString()),
               ),
             ),
         ),
@@ -105,6 +112,9 @@ function toSub(r: typeof schema.subscriptions.$inferSelect): Subscription {
     currentPeriodEnd: r.currentPeriodEnd,
     priceNgn: r.priceNgn,
     createdAt: r.createdAt,
+    // The provider's codes and token stay in the table.
+    autoRenew: r.autoRenew,
+    nextChargeAt: r.autoRenew ? r.nextChargeAt : null,
   };
 }
 
@@ -149,6 +159,8 @@ export async function upsertFromPayment(input: {
   priceNgn: number;
   periodDays?: number;
   planName?: string;
+  /** Present when the charge is on a recurring plan. */
+  renewal?: { customerCode?: string; paidAt?: string };
 }): Promise<Subscription> {
   return db.transaction(async (tx) => {
     // Two different payments at once must both add their days.
@@ -165,14 +177,32 @@ export async function upsertFromPayment(input: {
 
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
-    const existing = mine.find(
-      (r) =>
-        (RUNNING as readonly string[]).includes(r.status) &&
-        new Date(r.currentPeriodEnd).getTime() > now,
-    );
+    const live = await tx
+      .select({ id: schema.subscriptions.id })
+      .from(schema.subscriptions)
+      .where(
+        and(
+          eq(schema.subscriptions.userId, input.userId),
+          inArray(schema.subscriptions.status, [...RUNNING]),
+          endsAfter(nowIso),
+        ),
+      );
+    const running = mine.find((r) => live.some((l) => l.id === r.id));
+    // A charge that arrives after the row lapsed revives it, codes and all.
+    const customer = input.renewal?.customerCode;
+    const existing =
+      running ??
+      (input.renewal
+        ? mine.find((r) => r.autoRenew || (customer && r.providerCustomerCode === customer))
+        : undefined);
     // Paying early (the reminder arrives 3 days out) adds to the days left.
-    const from = existing ? new Date(existing.currentPeriodEnd).getTime() : now;
-    const periodEnd = new Date(from + (input.periodDays ?? 30) * 86_400_000).toISOString();
+    const from = running ? new Date(running.currentPeriodEnd) : new Date(now);
+    // A monthly plan is billed by calendar month, so it is granted by one.
+    const periodEnd = (
+      input.renewal ? addMonth(from) : new Date(from.getTime() + (input.periodDays ?? 30) * 86_400_000)
+    ).toISOString();
+    // A new subscription replaces the codes of one that was switched off.
+    const keep = input.renewal && !existing?.autoRenew ? undefined : existing;
 
     const claimed = await tx
       .insert(schema.notifications)
@@ -209,6 +239,14 @@ export async function upsertFromPayment(input: {
       currentPeriodEnd: periodEnd,
       priceNgn: input.priceNgn,
       createdAt: existing?.createdAt ?? nowIso,
+      autoRenew: input.renewal ? true : (existing?.autoRenew ?? false),
+      providerSubscriptionCode: keep?.providerSubscriptionCode ?? null,
+      providerEmailTokenEnc: keep?.providerEmailTokenEnc ?? null,
+      providerCustomerCode:
+        input.renewal?.customerCode ?? existing?.providerCustomerCode ?? null,
+      nextChargeAt: input.renewal
+        ? nextMonthlyCharge(new Date(input.renewal.paidAt ?? now)).toISOString()
+        : (existing?.nextChargeAt ?? null),
     };
     if (existing) {
       await tx.update(schema.subscriptions).set(row).where(eq(schema.subscriptions.id, existing.id));
@@ -220,20 +258,368 @@ export async function upsertFromPayment(input: {
   });
 }
 
+type Row = typeof schema.subscriptions.$inferSelect;
+
+async function emailOf(userId: string): Promise<string | null> {
+  return (
+    (
+      await db
+        .select({ email: schema.user.email })
+        .from(schema.user)
+        .where(eq(schema.user.id, userId))
+    )[0]?.email ?? null
+  );
+}
+
 /**
- * The viewer's cancel. Access stays until the paid period ends, which is what
- * the terms promise; `lapseEndedSubscriptions` takes it away after that.
+ * Stops the provider charging this member. Throws `RenewalError` and leaves the
+ * rows alone if the provider cannot be told: never say renewal is off when it
+ * is not.
+ */
+export async function stopRenewal(
+  userId: string,
+  actorId: string | null = null,
+): Promise<void> {
+  const rows = await db
+    .select()
+    .from(schema.subscriptions)
+    .where(
+      and(eq(schema.subscriptions.userId, userId), eq(schema.subscriptions.autoRenew, true)),
+    );
+  if (rows.length === 0) return;
+  const email = await emailOf(userId);
+  if (!email) return;
+  for (const row of rows) await stopAtProvider(row, email);
+  await markRenewalOff(rows, actorId);
+}
+
+/** Records on our side that the provider will not charge these rows again. */
+async function markRenewalOff(rows: Row[], actorId: string | null): Promise<void> {
+  for (const row of rows) {
+    const changed = await db
+      .update(schema.subscriptions)
+      .set({ autoRenew: false, nextChargeAt: null })
+      .where(
+        and(eq(schema.subscriptions.id, row.id), eq(schema.subscriptions.autoRenew, true)),
+      )
+      .returning({ id: schema.subscriptions.id });
+    if (changed.length === 0) continue;
+    await writeAudit({
+      actorId,
+      action: "subscription.renewal_off",
+      targetType: "subscription",
+      targetId: row.id,
+      before: { autoRenew: true },
+      after: { autoRenew: false },
+    });
+  }
+}
+
+/** Deleted accounts whose renewal could not be stopped when they left. */
+export async function stopRenewalsForDeletedUsers(): Promise<{ failed: number }> {
+  const gone = await db
+    .selectDistinct({ userId: schema.subscriptions.userId })
+    .from(schema.subscriptions)
+    .innerJoin(schema.user, eq(schema.user.id, schema.subscriptions.userId))
+    .where(and(eq(schema.subscriptions.autoRenew, true), isNotNull(schema.user.deletedAt)));
+  let failed = 0;
+  for (const { userId } of gone) {
+    await stopRenewal(userId).catch((err) => {
+      console.error("renewal not stopped for a deleted account", userId, (err as Error).message);
+      failed += 1;
+    });
+  }
+  return { failed };
+}
+
+/**
+ * A second automatic subscription would charge the same card twice. A declined
+ * one does not count: checkout switches it off and starts again.
+ */
+export async function isRenewing(userId: string): Promise<boolean> {
+  return (
+    await db
+      .select({ id: schema.subscriptions.id })
+      .from(schema.subscriptions)
+      .where(
+        and(
+          eq(schema.subscriptions.userId, userId),
+          eq(schema.subscriptions.autoRenew, true),
+          eq(schema.subscriptions.status, "active"),
+        ),
+      )
+      .limit(1)
+  ).length > 0;
+}
+
+/**
+ * The viewer's cancel, which is also "Turn off automatic renewal". Access stays
+ * until the paid period ends, which is what the terms promise;
+ * `lapseEndedSubscriptions` takes it away after that.
  */
 export async function cancelSubscription(userId: string): Promise<void> {
+  await stopRenewal(userId, userId);
+  // A declined row is left to run its 3 days out.
   await db
     .update(schema.subscriptions)
     .set({ status: "canceled" })
     .where(
       and(
         eq(schema.subscriptions.userId, userId),
-        eq(schema.subscriptions.status, "active")
+        eq(schema.subscriptions.status, "active"),
       )
     );
+}
+
+/* ------------------------------------------------------------------ */
+/* What the provider reports                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Whose charge is it, when the payment carries no account id (a renewal). By the
+ * provider's customer code we stored from their own first payment, never by an
+ * email address in the delivery.
+ */
+async function findSubscriber(customerCode?: string): Promise<string | null> {
+  if (!customerCode) return null;
+  const byCode = (
+    await db
+      .select({ userId: schema.subscriptions.userId })
+      .from(schema.subscriptions)
+      .where(eq(schema.subscriptions.providerCustomerCode, customerCode))
+      .orderBy(
+        desc(schema.subscriptions.autoRenew),
+        sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`,
+      )
+      .limit(1)
+  )[0];
+  return byCode?.userId ?? null;
+}
+
+/**
+ * A successful charge, from the callback or the webhook: decided here so the two
+ * cannot differ. Null when it grants nothing (a shop order, an amount under the
+ * price, nobody to give it to).
+ */
+export async function settlePayment(
+  payment: VerificationResult,
+  providerId: "paystack" | "mock",
+): Promise<Subscription | null> {
+  if (payment.status !== "success") return null;
+  const onPlan = parsePlanName(payment.planName) !== null;
+  const tier = grantFor(payment);
+  const userId =
+    payment.userId ??
+    (onPlan ? await findSubscriber(payment.customerCode) : null);
+  if (!tier || !userId) {
+    // Money arrived for something we will not grant: it has to be refunded by hand.
+    if (payment.plan || payment.planName) {
+      console.error("paid plan not granted", payment.reference, payment.plan ?? payment.planName);
+    }
+    return null;
+  }
+  const sub = await upsertFromPayment({
+    userId,
+    provider: providerId,
+    providerSubId: payment.reference,
+    priceNgn: payment.amountNgn,
+    periodDays: tier.periodDays,
+    planName: tier.name,
+    renewal: onPlan
+      ? { customerCode: payment.customerCode, paidAt: payment.paidAt }
+      : undefined,
+  });
+  emit(`user:${userId}:notification`, { type: "subscription", sub });
+  return sub;
+}
+
+async function rowByCode(code: string): Promise<Row | undefined> {
+  return (
+    await db
+      .select()
+      .from(schema.subscriptions)
+      .where(eq(schema.subscriptions.providerSubscriptionCode, code))
+      .limit(1)
+  )[0];
+}
+
+/**
+ * The row an event is about: by its code, else the customer's row with no code
+ * yet. A late event for a subscription already replaced must not touch the new
+ * one, so the fallback is refused while another subscription is charging.
+ */
+async function rowFor(
+  sub: { code: string; customerCode?: string },
+  providerId: "paystack" | "mock",
+) {
+  const byCode = await rowByCode(sub.code);
+  if (byCode) return byCode;
+  const userId = await findSubscriber(sub.customerCode);
+  if (!userId) return undefined;
+  const row = (
+    await db
+      .select()
+      .from(schema.subscriptions)
+      .where(
+        and(
+          eq(schema.subscriptions.userId, userId),
+          eq(schema.subscriptions.autoRenew, true),
+          isNull(schema.subscriptions.providerSubscriptionCode),
+        ),
+      )
+      .orderBy(sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`)
+      .limit(1)
+  )[0];
+  if (!row || (await anotherCharging(providerId, sub.customerCode!, sub.code))) return undefined;
+  return row;
+}
+
+/** `not_ready` means the payment has not landed yet: ask the provider to send it again. */
+export type EventOutcome = "done" | "ignored" | "not_ready";
+
+async function subscriptionCreated(
+  event: WebhookEvent,
+  providerId: "paystack" | "mock",
+): Promise<EventOutcome> {
+  const sent = event.subscription;
+  if (!sent || !parsePlanName(sent.planName)) return "ignored";
+  // The provider's record, not the delivery: a late event for a subscription
+  // already switched off changes nothing. It also carries the email token.
+  const now = await providerFor(providerId).getSubscription(sent.code);
+  if (now.status && now.status !== "active") return "ignored";
+
+  // No row knows this customer until their first charge has landed.
+  const userId = await findSubscriber(sent.customerCode);
+  const byCode = await rowByCode(sent.code);
+  if (!userId && !byCode) return "not_ready";
+  const row =
+    byCode ??
+    (
+      await db
+        .select()
+        .from(schema.subscriptions)
+        .where(
+          and(
+            eq(schema.subscriptions.userId, userId!),
+            inArray(schema.subscriptions.status, [...RUNNING]),
+            endsAfter(new Date().toISOString()),
+          ),
+        )
+        .orderBy(sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`)
+        .limit(1)
+    )[0];
+  if (!row) return "not_ready";
+
+  const next = now.nextChargeAt ?? sent.nextChargeAt ?? row.nextChargeAt;
+  if (row.providerSubscriptionCode === sent.code && row.autoRenew && row.nextChargeAt === next) {
+    return "done";
+  }
+  await db
+    .update(schema.subscriptions)
+    .set({
+      autoRenew: true,
+      status: row.status === "canceled" ? "active" : row.status,
+      providerSubscriptionCode: sent.code,
+      providerEmailTokenEnc:
+        sealToken(now.emailToken ?? sent.emailToken) ??
+        (row.providerSubscriptionCode === sent.code ? row.providerEmailTokenEnc : null),
+      providerCustomerCode: sent.customerCode ?? row.providerCustomerCode,
+      nextChargeAt: next,
+    })
+    .where(eq(schema.subscriptions.id, row.id));
+  return "done";
+}
+
+async function renewalDeclined(
+  event: WebhookEvent,
+  providerId: "paystack" | "mock",
+): Promise<EventOutcome> {
+  const sent = event.subscription;
+  if (!sent) return "ignored";
+  const row = await rowFor(sent, providerId);
+  if (!row || !row.autoRenew || row.status === "canceled") return "ignored";
+  const claim = `renewal-failed:${row.id}:${event.invoiceKey ?? row.currentPeriodEnd}`;
+  const claimed = await db
+    .insert(schema.notifications)
+    .values({
+      id: claim,
+      userId: row.userId,
+      type: "subscription",
+      title: "Your card was declined",
+      body: `Premium did not renew. ${FAILED_CHARGE_SENTENCE} Pay again to carry on.`,
+      imageUrl: null,
+      linkUrl: "/upgrade",
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.notifications.id });
+  if (claimed.length === 0) return "done";
+  try {
+    await db
+      .update(schema.subscriptions)
+      .set({ status: "past_due" })
+      .where(eq(schema.subscriptions.id, row.id));
+    const to = await emailOf(row.userId);
+    if (to) await sendEmail({ to, ...premiumCardDeclinedEmail() });
+  } catch (err) {
+    // Release the claim so the redelivery tries again.
+    await db.delete(schema.notifications).where(eq(schema.notifications.id, claim));
+    throw err;
+  }
+  return "done";
+}
+
+async function renewalEnded(
+  event: WebhookEvent,
+  providerId: "paystack" | "mock",
+): Promise<EventOutcome> {
+  const sent = event.subscription;
+  const row = sent && (await rowFor(sent, providerId));
+  if (!row) return "ignored";
+  if (!row.autoRenew) return "done";
+  const after = {
+    autoRenew: false,
+    nextChargeAt: null,
+    // A declined row keeps its 3 days.
+    status: row.status === "active" ? ("canceled" as const) : row.status,
+  };
+  await db.update(schema.subscriptions).set(after).where(eq(schema.subscriptions.id, row.id));
+  await writeAudit({
+    actorId: null,
+    action: "subscription.renewal_off",
+    targetType: "subscription",
+    targetId: row.id,
+    before: { autoRenew: true, status: row.status },
+    after: { autoRenew: false, status: after.status },
+  });
+  return "done";
+}
+
+/** Every webhook event, after its signature was checked. Twice is the same as once. */
+export async function applyProviderEvent(
+  event: WebhookEvent,
+  providerId: "paystack" | "mock",
+): Promise<EventOutcome> {
+  switch (event.event) {
+    case "charge.success": {
+      // A renewal may name only the plan code; the transaction has the name.
+      const payment =
+        event.planCode && !event.planName
+          ? await providerFor(providerId).verify(event.reference)
+          : event;
+      return (await settlePayment(payment, providerId)) ? "done" : "ignored";
+    }
+    case "subscription.create":
+      return subscriptionCreated(event, providerId);
+    case "invoice.payment_failed":
+      return renewalDeclined(event, providerId);
+    case "subscription.not_renew":
+    case "subscription.disable":
+      return renewalEnded(event, providerId);
+    default:
+      return "ignored";
+  }
 }
 
 /**
@@ -279,8 +665,9 @@ async function closeEarlierRevokes(nowIso: string): Promise<void> {
 /**
  * Ends what has run out. A payment sets the `premium` role, and entitlements
  * honour that role on its own, so without this one payment lasted forever.
- * Left alone: staff and creators, anybody with no subscription row, anybody an
- * admin gave Premium by hand, and `past_due` rows.
+ * Left alone: staff and creators, anybody with no subscription row and anybody
+ * an admin gave Premium by hand. A renewal that lapsed is also switched off at
+ * the provider, so nobody is charged for Premium they no longer have.
  */
 export async function lapseEndedSubscriptions(
   now = new Date(),
@@ -288,18 +675,28 @@ export async function lapseEndedSubscriptions(
   const nowIso = now.toISOString();
   await closeEarlierRevokes(nowIso);
 
-  const ended = await db
-    .update(schema.subscriptions)
-    .set({ status: "canceled" })
-    .where(and(eq(schema.subscriptions.status, "active"), endedBy(nowIso)))
-    .returning({ id: schema.subscriptions.id });
-  for (const { id } of ended) {
+  // A declined row ends like any other once its 3 days are over.
+  const lapsing = await db
+    .select({ id: schema.subscriptions.id, status: schema.subscriptions.status })
+    .from(schema.subscriptions)
+    .where(
+      and(inArray(schema.subscriptions.status, ["active", "past_due"]), endedBy(nowIso)),
+    );
+  const ended: string[] = [];
+  for (const { id, status } of lapsing) {
+    const changed = await db
+      .update(schema.subscriptions)
+      .set({ status: "canceled" })
+      .where(and(eq(schema.subscriptions.id, id), endedBy(nowIso)))
+      .returning({ id: schema.subscriptions.id });
+    if (changed.length === 0) continue;
+    ended.push(id);
     await writeAudit({
       actorId: null,
       action: "subscription.lapse",
       targetType: "subscription",
       targetId: id,
-      before: { status: "active" },
+      before: { status },
       after: { status: "canceled" },
     });
   }
@@ -311,16 +708,47 @@ export async function lapseEndedSubscriptions(
     .where(
       and(
         eq(schema.user.role, "premium"),
-        ne(schema.subscriptions.status, "past_due"),
         endedBy(nowIso),
       )
     );
+
+  await stopLapsedRenewals(nowIso);
 
   let demoted = 0;
   for (const { userId } of held) {
     if (await demoteIfUnpaid(userId)) demoted += 1;
   }
   return { ended: ended.length, demoted };
+}
+
+/** Retried on every run until the provider has been told. */
+async function stopLapsedRenewals(nowIso: string): Promise<void> {
+  const rows = await db
+    .select()
+    .from(schema.subscriptions)
+    .where(
+      and(
+        eq(schema.subscriptions.status, "canceled"),
+        eq(schema.subscriptions.autoRenew, true),
+        endedBy(nowIso),
+      ),
+    );
+  for (const row of rows) {
+    // Another of theirs still running and renewing: stopping by member would stop that too.
+    if (await isRenewing(row.userId)) continue;
+    const email = await emailOf(row.userId);
+    if (!email) continue;
+    try {
+      await stopAtProvider(row, email);
+    } catch (err) {
+      // Nothing listed means there is nothing left to charge.
+      if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) {
+        console.error("renewal not stopped for a lapsed subscription", row.id, (err as Error).message);
+        continue;
+      }
+    }
+    await markRenewalOff([row], null);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -361,6 +789,8 @@ export async function listAllSubscriptions(
       currentPeriodEnd: schema.subscriptions.currentPeriodEnd,
       priceNgn: schema.subscriptions.priceNgn,
       createdAt: schema.subscriptions.createdAt,
+      autoRenew: schema.subscriptions.autoRenew,
+      nextChargeAt: schema.subscriptions.nextChargeAt,
       userEmail: schema.user.email,
       userName: schema.user.name,
       userHandle: schema.user.handle,
@@ -391,6 +821,8 @@ export async function listAllSubscriptions(
       currentPeriodEnd: r.currentPeriodEnd,
       priceNgn: r.priceNgn,
       createdAt: r.createdAt,
+      autoRenew: r.autoRenew,
+      nextChargeAt: r.autoRenew ? r.nextChargeAt : null,
       userEmail: r.userEmail,
       userName: r.userName,
       userHandle: r.userHandle,
@@ -418,7 +850,8 @@ export async function getSubscriptionById(
       .where(eq(schema.subscriptions.id, id))
       .limit(1)
   )[0];
-  return (row as Subscription | undefined) ?? null;
+  // Through `toSub`: this goes into the audit log, which must not hold the token.
+  return row ? toSub(row) : null;
 }
 
 export async function cancelSubscriptionById(
@@ -433,6 +866,9 @@ export async function cancelSubscriptionById(
   )[0];
   if (!row) return null;
 
+  // Ending access must also end the charging, or they pay for nothing.
+  await stopRenewal(row.userId);
+
   // An admin revoke ends the access now, unlike the viewer's own cancel. A row
   // that had already run out keeps the date it ran out on.
   const ended =
@@ -445,7 +881,13 @@ export async function cancelSubscriptionById(
     .where(eq(schema.subscriptions.id, id));
   await demoteIfUnpaid(row.userId);
 
-  return toSub({ ...row, status: "canceled", currentPeriodEnd: ended });
+  return toSub({
+    ...row,
+    status: "canceled",
+    currentPeriodEnd: ended,
+    autoRenew: false,
+    nextChargeAt: null,
+  });
 }
 
 /** Extend a subscription's period by N days (from max(now, current end)); keeps it active. */

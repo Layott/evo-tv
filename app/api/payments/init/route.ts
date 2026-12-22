@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getProvider } from "@/lib/payments/provider";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { TIERS } from "@/lib/api/tiers";
+import { planNameFor, TIERS } from "@/lib/api/tiers";
+import { isRenewing, stopRenewal } from "@/lib/api/subscriptions";
+import { RenewalError } from "@/lib/subscriptions/renewal";
 
 /**
  * Start a subscription payment.
@@ -27,6 +29,10 @@ import { TIERS } from "@/lib/api/tiers";
  */
 const bodySchema = z.object({
   plan: z.string().min(1),
+  // The box starts ticked on every screen that shows it, and those send it. A
+  // request without the field is from a screen with no box, so it is one-off:
+  // nobody is charged monthly without having seen that they would be.
+  autoRenew: z.boolean().default(false),
 });
 
 export async function POST(req: NextRequest) {
@@ -67,15 +73,54 @@ export async function POST(req: NextRequest) {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
+  const { autoRenew } = parsed.data;
+  const renewing = await isRenewing(user.id);
+  if (autoRenew && renewing) {
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "ALREADY_RENEWING",
+        message: "Premium already renews automatically. See Billing.",
+      },
+      { status: 409 },
+    );
+  }
+
   const origin = new URL(req.url).origin;
-  const result = await provider.initCheckout({
-    userId: user.id,
-    amountNgn: tier.priceNgn,
-    email: user.email,
-    reference,
-    metadata: { userId: user.id, plan: tier.id },
-    callbackUrl: `${origin}/api/payments/verify/${encodeURIComponent(reference)}`,
-  });
+  let result;
+  try {
+    let planCode: string | undefined;
+    // A declined or lapsed subscription may still be live at the provider and
+    // would charge again next month, whatever this payment is. It goes first,
+    // and if it cannot be stopped nothing new is started.
+    if (!renewing) {
+      await stopRenewal(user.id, user.id).catch((err) => {
+        if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
+      });
+    }
+    if (autoRenew) {
+      planCode = await provider.ensurePlan({ name: planNameFor(tier), amountNgn: tier.priceNgn });
+    }
+    result = await provider.initCheckout({
+      userId: user.id,
+      amountNgn: tier.priceNgn,
+      email: user.email,
+      reference,
+      metadata: { userId: user.id, plan: tier.id },
+      callbackUrl: `${origin}/api/payments/verify/${encodeURIComponent(reference)}`,
+      planCode,
+    });
+  } catch (err) {
+    console.error("payment init failed", (err as Error).message);
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "PAYMENT_UNAVAILABLE",
+        message: "We could not reach Paystack. Nothing was charged. Try again.",
+      },
+      { status: 502 },
+    );
+  }
 
   return NextResponse.json({
     provider: provider.id,
