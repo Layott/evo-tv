@@ -21,6 +21,7 @@ import { priceAtDay, type PriceWindow } from "@/lib/shows/pricing";
  *   after now and starting within 14 days, whose library file is
  *   mapped to the show                -> airing
  *   an episode released, but not lately -> hiatus
+ *   a mapped programme already aired, none ahead within 14 days -> hiatus
  *   nothing released yet              -> upcoming
  *
  * 45 days rather than 30: a fortnightly show that skips a week is still airing,
@@ -91,7 +92,17 @@ export async function deriveShowStatus(
   )[0];
   if (programme) return "airing";
 
-  return released.length > 0 ? "hiatus" : "upcoming";
+  // Aired on the channel before and nothing ahead: on a break, not "coming soon".
+  const aired = (
+    await db
+      .select({ id: i.itemId })
+      .from(i)
+      .innerJoin(f, and(eq(f.streamId, i.streamId), eq(f.fileId, i.fileId)))
+      .where(and(eq(f.showId, showId), isNull(i.deletedAt), lt(i.startsAt, new Date(nowMs).toISOString())))
+      .limit(1)
+  )[0];
+
+  return released.length > 0 || aired ? "hiatus" : "upcoming";
 }
 
 /** Recompute and persist. Called after anything that could change the answer. */

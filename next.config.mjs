@@ -30,7 +30,8 @@ const nextConfig = {
     return [
       { source: "/admin/shows", destination: "/admin/content?tab=shows", permanent: true },
       // The show page is /show/<slug>; guide and notification links once said /shows/<slug> (lib/shows/paths.ts).
-      { source: "/shows/:slug", destination: "/show/:slug", permanent: true },
+      // Slug characters only: posters and trailers live under /shows/ too (public/shows/*.webp, *.mp4).
+      { source: "/shows/:slug([a-z0-9-]+)", destination: "/show/:slug", permanent: true },
       { source: "/admin/library", destination: "/admin/content?tab=videos", permanent: true },
       { source: "/admin/calendar", destination: "/admin/content?tab=calendar", permanent: true },
     ];
