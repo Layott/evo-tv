@@ -69,9 +69,6 @@ export function LiveNow({ streams, games, loading }: LiveNowProps) {
                     seed={s.id}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute left-2 top-2">
-                    <LiveBadge />
-                  </div>
                   {typeof s.viewerCount === "number" ? (
                     <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
                       <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
@@ -82,7 +79,9 @@ export function LiveNow({ streams, games, loading }: LiveNowProps) {
                   <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
                     {s.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground">{s.streamerName}</p>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <LiveBadge /> {s.streamerName}
+                  </p>
                   {game && (
                     <p className="text-[11px] text-sky-400">{game.shortName}</p>
                   )}

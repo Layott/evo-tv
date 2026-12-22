@@ -20,7 +20,7 @@ import { listEvents } from "@/lib/client";
 import { pillarsLabel } from "@/lib/pillars";
 import { FillerScreen } from "@/components/stream/filler-screen";
 import { decideFiller } from "@/lib/media/channel-filler";
-import { LiveDot } from "@/components/ui/live-dot";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 function fmtViewers(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -149,9 +149,7 @@ export default function ChannelPage() {
               {/* Read from the stream row. This was hardcoded, so the channel
                   announced itself as live even with nothing being broadcast. */}
               {channel?.isLive ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold text-red-400">
-                  <LiveDot /> Live
-                </span>
+                <LiveBadge />
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                   Off air
@@ -337,9 +335,6 @@ export default function ChannelPage() {
                   <div className="relative aspect-video bg-background">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
-                    <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-400">
-                      <LiveDot className="size-1" /> Live
-                    </div>
                     {typeof s.viewerCount === "number" ? (
                       <div className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-paper">
                         {fmtViewers(s.viewerCount)}
@@ -350,7 +345,9 @@ export default function ChannelPage() {
                     <div className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-sky-300">
                       {s.title}
                     </div>
-                    <div className="text-xs text-muted-foreground">{s.streamerName}</div>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <LiveBadge /> {s.streamerName}
+                    </div>
                   </div>
                 </Link>
               ))}

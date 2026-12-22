@@ -93,6 +93,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* The solid fill of the LIVE label, the same red on both themes and in the app. */
+  --color-live: #dc2626;
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -40,7 +40,7 @@ import {
   listCaptionLanguages,
   type CaptionLang,
 } from "@/lib/client/player-features";
-import { LiveDot } from "@/components/ui/live-dot";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 /**
  * Seconds of video to bank before a live stream starts playing.
@@ -987,21 +987,6 @@ export function VideoPlayer({
        * number at its least flattering, shown to the one audience that cannot
        * act on it. Staff read the real figures in the live control room.
        */}
-      {isLive && (
-        <div
-          className={cn(
-            "pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 transition-opacity motion-reduce:transition-none",
-            // Same state as the control bar below: one idle timer, not two.
-            overlaysVisible(showControls, playing) ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <div className="flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
-            <LiveDot className="size-2 bg-paper" />
-            Live
-          </div>
-        </div>
-      )}
-
       {/* Caption strip (bottom-third) */}
       {captionsOn && captionLines.length > 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-6">
@@ -1192,10 +1177,7 @@ export function VideoPlayer({
           */}
           <span className="ml-1 text-xs font-mono text-white tabular-nums">
             {isLive ? (
-              <span className="flex items-center gap-1.5">
-                <LiveDot />
-                LIVE
-              </span>
+              <LiveBadge />
             ) : (
               `${formatTime(currentTime)} / ${formatTime(duration)}`
             )}

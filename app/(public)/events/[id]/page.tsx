@@ -20,7 +20,7 @@ import CountdownTimer from "@/components/events/countdown-timer";
 import TeamRoster from "@/components/events/team-roster";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import type { Team } from "@/lib/types";
-import { LiveDot } from "@/components/ui/live-dot";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 const REMINDERS_KEY = "evotv_reminders_v1";
 
@@ -204,9 +204,7 @@ export default function EventDetailPage() {
           )}
           {event.status === "live" && (
             <div className="flex flex-col gap-2">
-              <span className="flex items-center gap-2 rounded-md bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-400">
-                <LiveDot className="size-2" /> Live now
-              </span>
+              <LiveBadge className="text-xs" />
               <p className="text-sm text-foreground/80">Event in progress.</p>
             </div>
           )}

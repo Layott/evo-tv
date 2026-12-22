@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { LiveDot } from "@/components/ui/live-dot";
 
 type Tone = "emerald" | "amber" | "red" | "blue" | "neutral";
 
@@ -44,10 +43,7 @@ export function StatusBadge({
         className,
       )}
     >
-      {dot && tone === "red" ? (
-        // A red dot badge is the live marker, so it takes the shared beat.
-        <LiveDot className="bg-red-400" />
-      ) : dot ? (
+      {dot ? (
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",

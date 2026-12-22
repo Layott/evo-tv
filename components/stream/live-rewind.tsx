@@ -4,6 +4,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { LiveBadge } from "@/components/ui/live-dot";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -161,7 +162,8 @@ export function LiveRewindPlayer({
                   </>
                 ) : (
                   <>
-                    <span className="font-semibold text-red-400">Live</span> · on air {clock(recordedSec)}
+                    <LiveBadge className="mr-2" />
+                    on air {clock(recordedSec)}
                   </>
                 )}
               </p>
