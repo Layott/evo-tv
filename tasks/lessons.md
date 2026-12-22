@@ -185,3 +185,13 @@ pnpm 9, which stops with "packages field missing or empty" and would not have re
 The release build died at install after the merge. Rule: in the Expo app, pnpm settings live in `package.json`
 under `pnpm`, never in `pnpm-workspace.yaml`, and any change to install config gets an EAS build (or a pnpm 9
 install) before it merges.
+
+## 22 December 2026: a redirect on a path prefix caught the poster files, and browsers kept the 308
+
+#363 added `/shows/:slug -> /show/:slug` to fix dead links. `public/shows/` holds the posters and trailers, and Next
+runs redirects before the filesystem, so every poster and trailer answered 308 to a missing page for about an hour
+on production. The server fix (#365, `:slug([a-z0-9-]+)`) did not reach visitors who had loaded art in that hour:
+Chrome stored the permanent redirect (reproduced). Only a new address gets past it, so the registry files now carry
+`?v=2` (#368). Rules: a redirect source on a prefix that `public/` also uses names its characters; a test reads the
+folder and fails if any file matches (`tests/unit/shows-redirect.test.ts`); after shipping a redirect, curl a static
+file under the same prefix as well as the page.

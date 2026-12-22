@@ -44,7 +44,7 @@ plain facts only; the ones marked "needs a real line" say nothing beyond the nam
 | Need for Speed | need-for-speed | Esports | teen | 4 | Need for Speed racing gameplay. |
 | Ghost of Tsushima | ghost-of-tsushima | Esports | teen | 4 | Ghost of Tsushima gameplay. |
 | WREE | wree | Esports | teen | 2 | WREE. (needs a real line) |
-| M-Pro League | m-pro-league | Esports | teen | 22, all in Season 1 | Season 1 of the M-Pro League: Call of Duty: Mobile matchdays 2 to 7, and the Free Fire play-ins (groups A, B and C) and last chance qualifier (groups A and B). |
+| M-Pro League | m-pro-league | Esports | teen | 23, all in Season 1 | Season 1 of the M-Pro League: Call of Duty: Mobile matchdays 2 to 7, and the Free Fire play-ins (groups A, B and C) and last chance qualifier (groups A and B). |
 | Fist of Fury | fist-of-fury | Esports | teen | 2 | Fist of Fury 25. (needs a real line) |
 | E Soccer League | e-soccer-league | Esports | teen | 0 | E Soccer League matches. |
 | Otaku & Chillz | otaku-and-chillz | Anime | teen | 6 | An anime podcast with Cyan: reviews and talk. Episodes include reviews of Sword of the Stranger and Takopi's Original Sin, and Anime Talk. |
