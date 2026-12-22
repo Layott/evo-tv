@@ -67,12 +67,16 @@ run("show status from the playout schedule (database)", () => {
     expect(await state.deriveShowStatus(OTHER, null)).toBe("upcoming");
   });
 
-  it("is airing while the programme is on air, and not once it has ended", async () => {
+  it("is airing while the programme is on air, and on a break once it has ended with nothing ahead", async () => {
     await clearProgrammes();
     await programme("now", FILE, Date.now() - H / 2, H);
     expect(await state.deriveShowStatus(SHOW, null)).toBe("airing");
     await clearProgrammes();
     await programme("past", FILE, Date.now() - 3 * H, H);
+    expect(await state.deriveShowStatus(SHOW, null)).toBe("hiatus");
+    // A programme of an unmapped file that already aired says nothing about the show.
+    await clearProgrammes();
+    await programme("pastloose", LOOSE, Date.now() - 3 * H, H);
     expect(await state.deriveShowStatus(SHOW, null)).toBe("upcoming");
   });
 
