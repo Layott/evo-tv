@@ -265,13 +265,19 @@ export default function ClipDetailPage() {
         {!clip.mp4Url && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center">
             <div className="text-sm font-semibold text-white">
-              {clip.requiresAuth ? "Sign in to watch this clip" : "This clip is from a paid video"}
+              {clip.comingSoon
+                ? "This clip is not out yet"
+                : clip.requiresAuth
+                  ? "Sign in to watch this clip"
+                  : "This clip is from a paid video"}
             </div>
-            <Button asChild className="h-11">
-              <Link href={clip.requiresAuth ? "/login" : "/upgrade"}>
-                {clip.requiresAuth ? "Sign in" : "See the plans"}
-              </Link>
-            </Button>
+            {clip.requiresAuth || clip.requiresPremium ? (
+              <Button asChild className="h-11">
+                <Link href={clip.requiresAuth ? "/login" : "/upgrade"}>
+                  {clip.requiresAuth ? "Sign in" : "See the plans"}
+                </Link>
+              </Button>
+            ) : null}
           </div>
         )}
 

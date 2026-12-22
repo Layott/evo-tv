@@ -202,16 +202,10 @@ export function stripEpisodePlayback<T extends Episode>(
     premiumContent: viewer.premium,
     earlyAccess: viewer.earlyAccess,
   });
-  if (access.reason === "unaired") return { ...episode, hlsUrl: "", comingSoon: true as const };
-  if (!viewer.signedIn) return { ...episode, hlsUrl: "", requiresAuth: true as const };
-  if (!access.canWatch) {
-    return {
-      ...episode,
-      hlsUrl: "",
-      requiresPremium: true as const,
-      ...(access.availableAt ? { availableAt: access.availableAt } : {}),
-    };
-  }
+  const opens = access.availableAt ? { availableAt: access.availableAt } : {};
+  if (access.reason === "unaired") return { ...episode, hlsUrl: "", comingSoon: true as const, ...opens };
+  if (!viewer.signedIn) return { ...episode, hlsUrl: "", requiresAuth: true as const, ...opens };
+  if (!access.canWatch) return { ...episode, hlsUrl: "", requiresPremium: true as const, ...opens };
   return { ...episode, hlsUrl: vodPlaybackUrlFor(episode.hlsUrl, viewer) };
 }
 
@@ -219,9 +213,15 @@ export function stripEpisodePlayback<T extends Episode>(
 /* Clips                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Clips cut from something paid for: the video, the episode (or its show), or the broadcast says premium. */
-async function paidClipIds(ids: string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
+type ClipLock = "comingSoon" | "paid";
+
+/**
+ * What stands between this viewer and each clip, judged by what it was cut from: not out yet (nobody), or paid for
+ * or in its early access window (not this viewer). A clip missing from the answer plays.
+ */
+async function clipLocks(ids: string[], viewer: PlaybackViewer): Promise<Map<string, ClipLock>> {
+  const locks = new Map<string, ClipLock>();
+  if (ids.length === 0) return locks;
   const rows = await db
     .select({
       id: schema.clips.id,
@@ -229,6 +229,8 @@ async function paidClipIds(ids: string[]): Promise<Set<string>> {
       vod: schema.vods.isPremium,
       vodPublishAt: schema.vods.publishAt,
       episode: schema.episodes.isPremium,
+      premiereAt: schema.episodes.premiereAt,
+      releasedAt: schema.episodes.releasedAt,
       show: schema.shows.isPremium,
       stream: schema.streams.isPremium,
     })
@@ -238,25 +240,35 @@ async function paidClipIds(ids: string[]): Promise<Set<string>> {
     .leftJoin(schema.shows, eq(schema.shows.id, schema.clips.showId))
     .leftJoin(schema.streams, eq(schema.streams.id, schema.clips.streamId))
     .where(inArray(schema.clips.id, ids));
-  return new Set(
-    rows
-      .filter((r) => r.vod || r.stream || (r.episodeId ? r.episode : r.show) || !isReleased(r.vodPublishAt))
-      .map((r) => r.id),
-  );
+  for (const r of rows) {
+    // The same question the episode itself is asked.
+    const episode = r.episodeId
+      ? episodeAccess(
+          { premiereAt: r.premiereAt!, releasedAt: r.releasedAt!, isPremium: r.episode! },
+          { isPremium: r.show! },
+          { premiumContent: viewer.premium, earlyAccess: viewer.earlyAccess },
+        )
+      : null;
+    const paidSource = r.vod || r.stream || (!r.episodeId && r.show);
+    if (!isReleased(r.vodPublishAt) || episode?.reason === "unaired") locks.set(r.id, "comingSoon");
+    else if ((episode && !episode.canWatch) || (paidSource && !viewer.premium)) locks.set(r.id, "paid");
+  }
+  return locks;
 }
 
 /**
- * A clip is a free highlight and plays for anybody, unless what it was cut from is paid for (or not out yet): then
- * only somebody entitled to the source gets the file.
+ * A clip is a free highlight and plays for anybody, unless what it was cut from is paid for or not out yet: then the
+ * file goes only to somebody who may watch the source.
  */
 export async function stripClipPlaybackAll<T extends Pick<Clip, "id" | "mp4Url">>(
   clips: T[],
   viewer: PlaybackViewer,
-): Promise<Array<Gated<T & { requiresAuth?: true; requiresPremium?: true }>>> {
-  if (viewer.premium) return clips.map((c) => ({ ...c }));
-  const paid = await paidClipIds(clips.map((c) => c.id));
+): Promise<Array<Gated<T & { requiresAuth?: true; requiresPremium?: true; comingSoon?: true }>>> {
+  const locks = await clipLocks(clips.map((c) => c.id), viewer);
   return clips.map((c) => {
-    if (!paid.has(c.id)) return { ...c };
+    const lock = locks.get(c.id);
+    if (!lock) return { ...c };
+    if (lock === "comingSoon") return { ...c, mp4Url: "", comingSoon: true as const };
     return viewer.signedIn
       ? { ...c, mp4Url: "", requiresPremium: true as const }
       : { ...c, mp4Url: "", requiresAuth: true as const };

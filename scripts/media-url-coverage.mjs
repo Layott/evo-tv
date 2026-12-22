@@ -1,16 +1,15 @@
 /**
  * No public route answers with a video URL that nobody decided about.
  *
- * Search, the season list and trending clips each returned `hlsUrl` or `mp4Url` to signed-out callers, premium rows
- * included, while the VOD page's route was stripping them (22 December 2026). A list kept by hand is what let that
- * happen, so this keeps none: the strip functions in `lib/api/playback.ts` mark their result's type (`Gated`), and
+ * A list of routes kept by hand goes stale the day a route is added, so this keeps none: the strip functions in `lib/api/playback.ts` mark their result's type (`Gated`), and
  * the TypeScript checker is asked what each response in `app/api` is made of. Anything with a media URL field and no
  * mark fails. Comments and strings are not read, and a route added tomorrow is covered without touching this file.
  *
  *   node scripts/media-url-coverage.mjs              check the tree
  *   node scripts/media-url-coverage.mjs --self-test  prove it fails on a planted leak and passes on a stripped one
  *
- * Its limit: it sees types. A route that casts its answer to `any` hides it.
+ * Its limits: it sees types and route handlers. An answer cast to `any`, a media address renamed to another field,
+ * and props a server page hands to the browser are not seen.
  */
 import path from "node:path";
 import ts from "typescript";
@@ -83,10 +82,15 @@ function check(files, virtual = new Map()) {
     const visit = (node) => {
       if (ts.isCallExpression(node) && node.arguments.length > 0) {
         const callee = node.expression.getText(source);
-        if (/^(NextResponse\.json|Response\.json|JSON\.stringify)$/.test(callee)) {
+        // A helper that builds the response (`ok(data)`) is a way out too, so anything returning one is read.
+        const returns = checker.getTypeAtLocation(node).getSymbol()?.getName();
+        const answers = returns === "NextResponse" || returns === "Response";
+        if (answers || /^(NextResponse\.json|Response\.json|JSON\.stringify)$/.test(callee)) {
           responses += 1;
           const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-          leaks(checker.getTypeAtLocation(node.arguments[0]), `${rel(file)}:${line}`, "", new Set(), 0);
+          for (const arg of node.arguments) {
+            leaks(checker.getTypeAtLocation(arg), `${rel(file)}:${line}`, "", new Set(), 0);
+          }
         }
       }
       ts.forEachChild(node, visit);
@@ -130,6 +134,7 @@ ${body}
   const cases = [
     ["leak", true, `  return NextResponse.json({ items: await listVods() });`],
     ["one-field", true, `  return NextResponse.json((await listVods()).map((v) => ({ id: v.id, mp4Url: v.mp4Url })));`],
+    ["helper", true, `  const ok = (data: unknown) => NextResponse.json(data);\n  return ok({ items: await listVods() });`],
     ["stripped", false, `  return NextResponse.json({ items: stripVodPlaybackAll(await listVods(), await resolveViewer()) });`],
     ["no-media", false, `  // hlsUrl in a comment is not a field\n  return NextResponse.json((await listVods()).map((v) => v.title));`],
   ];
