@@ -43,7 +43,6 @@ import {
   listCaptionLanguages,
   type CaptionLang,
 } from "@/lib/client/player-features";
-import { LiveBadge } from "@/components/ui/live-dot";
 
 /**
  * Seconds of video to bank before a live stream starts playing.
@@ -1221,27 +1220,12 @@ export function VideoPlayer({
             />
           </div>
 
-          {/*
-            Live says LIVE, and nothing else.
-
-            This used to read "0:26 behind · Go live" whenever the playhead sat
-            more than five seconds off the edge. That was accurate and it was
-            still wrong to show: the player now deliberately holds a cushion of
-            about twenty seconds, so the honest readout was permanently on,
-            reporting the fix as though it were a fault and pointing at a button
-            whose whole effect was to undo it. Latency on a broadcast is not a
-            number a viewer has any use for.
-
-            Falling genuinely far behind is handled by hls.js resyncing, not by
-            asking the viewer to notice and press something.
-          */}
-          <span className="ml-1 text-xs font-mono text-white tabular-nums">
-            {isLive ? (
-              <LiveBadge />
-            ) : (
-              `${formatTime(currentTime)} / ${formatTime(duration)}`
-            )}
-          </span>
+          {/* A live stream shows no clock here: LIVE is in the text under the player. */}
+          {isLive ? null : (
+            <span className="ml-1 text-xs font-mono text-white tabular-nums">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-1">
             {/* Captions menu */}

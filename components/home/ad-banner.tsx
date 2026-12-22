@@ -18,16 +18,14 @@ export function AdBanner() {
       rel="noopener noreferrer"
       className="block overflow-hidden rounded-xl border border-border bg-card/60 transition-colors hover:bg-card"
     >
-      <div className="relative">
-        <img
+              <img
           src={ad.mediaUrl}
           alt={ad.advertiser}
           className="h-24 w-full object-cover sm:h-32"
         />
-        <span className="absolute right-2 top-2 rounded-md bg-black px-2 py-0.5 text-[10px] text-muted-foreground">
-          Ad · {ad.advertiser}
-        </span>
-      </div>
+      <p className="px-3 py-1.5 text-xs text-muted-foreground">
+        Ad · {ad.advertiser}
+      </p>
     </a>
   );
 }

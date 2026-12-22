@@ -462,10 +462,10 @@ function PaywallOverlay({
     <div className="relative aspect-video w-full">
       <MediaImage src={thumb} alt={title} className="absolute inset-0 size-full object-cover opacity-40" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center">
-        <Badge className="bg-sky-500 text-ink">
-          <Lock className="size-3" />
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+          <Lock className="size-4" />
           Premium VOD
-        </Badge>
+        </p>
         <h2 className="text-xl font-bold text-white max-w-md">{title}</h2>
         <p className="text-sm text-foreground/80 max-w-md">
           Unlock archives and deep-dive VODs with EVO Premium.

@@ -42,9 +42,6 @@ export function VodRelated({ vods }: { vods: Vod[] }) {
           >
             <div className="relative aspect-video bg-card">
               <MediaImage src={v.thumbnailUrl} alt={v.title} className="absolute inset-0 size-full object-cover" />
-              <span className="absolute bottom-1.5 right-1.5 rounded bg-black px-1.5 py-0.5 text-[10px] font-mono text-white">
-                {fmtDuration(v.durationSec)}
-              </span>
             </div>
             <div className="p-2.5">
               <h3 className="text-sm font-medium text-foreground line-clamp-2">
@@ -53,6 +50,7 @@ export function VodRelated({ vods }: { vods: Vod[] }) {
               {/* Off the picture and solid, never a tinted chip over the video (owner, 22 Dec 2026). */}
               {v.isPremium ? <StatusChip className="mt-1">Premium</StatusChip> : null}
               <p className="mt-1 text-[11px] text-muted-foreground">
+                {`${fmtDuration(v.durationSec)} · `}
                 {typeof v.viewCount === "number"
                   ? `${v.viewCount.toLocaleString()} views · `
                   : ""}

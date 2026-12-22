@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { NeedsAccount } from "@/components/auth/needs-account";
+import { MediaImage } from "@/components/ui/media-image";
 import { Radio, Clock, Eye, Heart, Share2, Info } from "@/components/icons";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers";
 import { BackButton } from "@/components/shell/back-button";
 import {
@@ -52,7 +53,6 @@ function slotLabel(row: EpgRow): string {
 }
 
 export default function ChannelPage() {
-  const router = useRouter();
   const { role, toggleFollow, isFollowing } = useAuth();
   /*
    * The flagship is whichever stream carries `isMainChannel`, not a stream
@@ -136,7 +136,7 @@ export default function ChannelPage() {
               toast.success("Link copied");
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5 text-xs text-foreground/80 hover:bg-card hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs text-foreground/80 hover:bg-accent hover:text-sky-300"
         >
           <Share2 className="h-3.5 w-3.5" /> Share
         </button>
@@ -213,17 +213,11 @@ export default function ChannelPage() {
               >
                 Watch now
               </Link>
-              {/* This was a toast and nothing else: it said "Following EVO TV
-                  Channel" without writing a follow, and the state was gone on
-                  reload. It now goes through the real follows table, and a
-                  guest is sent to sign in rather than being told it worked. */}
+              {/* A real write to the follows table. A visitor gets a sign-in entry instead. */}
+              <NeedsAccount action="follow" className="rounded-full px-5">
               <button
                 type="button"
                 onClick={() => {
-                  if (role === "guest") {
-                    router.push("/login?next=/channel");
-                    return;
-                  }
                   if (!mainChannelId) return;
                   toggleFollow("streamer", mainChannelId);
                 }}
@@ -240,6 +234,7 @@ export default function ChannelPage() {
                 <Heart className={`h-4 w-4 ${following ? "fill-current" : ""}`} />
                 {following ? "Following" : "Follow"}
               </button>
+              </NeedsAccount>
             </div>
           </div>
 
@@ -333,13 +328,7 @@ export default function ChannelPage() {
                   className="group overflow-hidden rounded-xl border border-border bg-card/60 transition-colors hover:bg-card"
                 >
                   <div className="relative aspect-video bg-background">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={s.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
-                    {typeof s.viewerCount === "number" ? (
-                      <div className="absolute right-2 top-2 rounded-md bg-black px-1.5 py-0.5 text-[10px] text-paper">
-                        {fmtViewers(s.viewerCount)}
-                      </div>
-                    ) : null}
+                    <MediaImage src={s.thumbnailUrl} alt="" seed={s.id} className="h-full w-full object-cover opacity-80" />
                   </div>
                   <div className="p-3">
                     <div className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-sky-300">
@@ -347,6 +336,11 @@ export default function ChannelPage() {
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                       <LiveBadge /> {s.streamerName}
+                      {typeof s.viewerCount === "number" ? (
+                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                          <Eye className="h-3 w-3" /> {fmtViewers(s.viewerCount)}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </Link>
@@ -365,8 +359,7 @@ export default function ChannelPage() {
               className="group overflow-hidden rounded-xl bg-card/60 hover:bg-card"
             >
               <div className="relative aspect-[9/16] bg-background">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
+                <MediaImage src={c.thumbnailUrl} alt="" seed={c.id} className="h-full w-full object-cover opacity-80" />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
                   <div className="line-clamp-2 text-[11px] font-medium text-foreground">{c.title}</div>
                 </div>

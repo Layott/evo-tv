@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DurationField } from "@/components/admin/duration-field";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -490,9 +490,9 @@ export function LibraryManagerPage({
             {row.isReplay || row.streamId ? (
               <p className="truncate text-xs text-muted-foreground">
                 {row.isReplay ? (
-                  <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
+                  <StatusChip className="mr-1.5">
                     Replay
-                  </span>
+                  </StatusChip>
                 ) : null}
                 {row.streamId ? channelName.get(row.streamId) ?? "A channel" : null}
               </p>
@@ -549,9 +549,9 @@ export function LibraryManagerPage({
       key: "access",
       header: "Access",
       cell: (row) => (
-        <Badge variant={row.isPremium ? "default" : "secondary"}>
+        <StatusChip tone={row.isPremium ? "positive" : "neutral"}>
           {row.isPremium ? "Paid" : "Free"}
-        </Badge>
+        </StatusChip>
       ),
     },
     {

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { MediaImage } from "@/components/ui/media-image";
 import { Price } from "@/components/ui/price";
 
@@ -23,19 +23,15 @@ export function ProductCard({ product }: { product: Product }) {
           seed={product.id}
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <Badge className="absolute left-2 top-2 bg-background/70 text-foreground/80 capitalize">
-          {product.category}
-        </Badge>
-        {product.featured ? (
-          <Badge className="absolute right-2 top-2 bg-muted text-foreground">
-            Featured
-          </Badge>
-        ) : null}
       </div>
       <div className="flex flex-1 flex-col p-3">
         <p className="line-clamp-2 text-sm font-semibold text-foreground">
           {product.name}
         </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <StatusChip className="capitalize">{product.category}</StatusChip>
+          {product.featured ? <StatusChip tone="positive">Featured</StatusChip> : null}
+        </div>
         <div className="mt-auto pt-2 text-base font-bold text-sky-400">
           <Price ngn={product.priceNgn} />
         </div>

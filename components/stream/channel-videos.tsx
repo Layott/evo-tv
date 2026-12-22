@@ -61,13 +61,11 @@ function VideoGrid({ vods }: { vods: Vod[] }) {
         <Link key={v.id} href={vodHref(v)} className="group min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
           <div className="relative aspect-video overflow-hidden rounded-lg bg-card">
             <MediaImage src={v.thumbnailUrl} alt="" seed={v.id} className="absolute inset-0 size-full object-cover" />
-            <span className="absolute bottom-1.5 right-1.5 rounded bg-black px-1.5 py-0.5 font-mono text-[11px] text-white">
-              {duration(v.durationSec)}
-            </span>
           </div>
           <h3 className="mt-2 line-clamp-2 text-sm font-medium text-foreground group-hover:text-sky-300">{v.title}</h3>
           <div className="mt-0.5 flex items-center gap-2">
             <p className="text-xs text-muted-foreground">{aired(v.publishedAt)}</p>
+            <p className="font-mono text-xs text-muted-foreground">{duration(v.durationSec)}</p>
             {/* Off the picture and solid, never a tinted chip over the video (owner, 22 Dec 2026). */}
             {v.isPremium ? <StatusChip>Premium</StatusChip> : null}
           </div>

@@ -425,7 +425,8 @@ export function ChannelBreaks({ children, nowNext, streamId }: Props) {
   }, [config, liveVideo, showAd, endAd]);
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef}>
+      <div className="relative">
       {children}
 
       {ad ? (
@@ -444,31 +445,6 @@ export function ChannelBreaks({ children, nowNext, streamId }: Props) {
             onError={endAd}
           />
 
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-            <span className="rounded bg-black px-2 py-1 text-[0.7rem] text-white/80">
-              {adKind === "live_filler" ? "Back shortly" : "Ad"}
-            </span>
-            {ad.clickUrl ? (
-              <a
-                href={`/api/ads/click?adId=${encodeURIComponent(ad.id)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pointer-events-auto rounded bg-sky-500 px-3 py-1 text-[0.8rem] font-semibold text-ink hover:bg-sky-600"
-              >
-                {ad.advertiser ? `Visit ${ad.advertiser}` : "Learn more"}
-              </a>
-            ) : null}
-          </div>
-
-          {adKind === "mid_roll" ? (
-            <button
-              type="button"
-              onClick={endAd}
-              className="absolute bottom-3 right-3 rounded bg-sky-500 px-3 py-1.5 text-[0.8rem] font-semibold text-ink hover:bg-sky-600"
-            >
-              Back to live
-            </button>
-          ) : null}
         </div>
       ) : null}
 
@@ -510,6 +486,33 @@ export function ChannelBreaks({ children, nowNext, streamId }: Props) {
             templateUrl: config?.upNext.url || undefined,
           }}
         />
+      ) : null}
+      </div>
+      {ad ? (
+        <div className="flex flex-wrap items-center gap-2 bg-card px-3 py-2">
+          <p className="min-w-0 flex-1 text-xs text-foreground">
+            {adKind === "live_filler" ? "Back shortly" : "Ad"}
+          </p>
+          {ad.clickUrl ? (
+            <a
+              href={`/api/ads/click?adId=${encodeURIComponent(ad.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center rounded-lg bg-sky-500 px-4 text-sm font-semibold text-ink hover:bg-sky-600"
+            >
+              {ad.advertiser ? `Visit ${ad.advertiser}` : "Learn more"}
+            </a>
+          ) : null}
+          {adKind === "mid_roll" ? (
+            <button
+              type="button"
+              onClick={endAd}
+              className="inline-flex h-11 items-center rounded-lg bg-sky-500 px-4 text-sm font-semibold text-ink hover:bg-sky-600"
+            >
+              Back to live
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -64,25 +64,24 @@ export function PrerollAd({
   onSkip: () => void;
 }) {
   return (
-    <div className="relative aspect-video w-full bg-black">
-      <MediaImage src={ad.mediaUrl} alt={ad.advertiser} className="absolute inset-0 size-full object-cover" />
-      <div className="absolute top-3 left-3 rounded bg-black px-2 py-1 text-xs font-semibold text-white">
-        Ad · {ad.advertiser}
+    <div className="w-full bg-black">
+      <div className="relative aspect-video w-full">
+        <MediaImage src={ad.mediaUrl} alt={ad.advertiser} className="absolute inset-0 size-full object-cover" />
       </div>
-      <div className="absolute bottom-3 right-3">
+      <div className="flex flex-wrap items-center gap-2 bg-card px-3 py-2">
+        <p className="min-w-0 flex-1 text-xs text-foreground">
+          Ad · {ad.advertiser}. Resumes in {timeLeft}s
+        </p>
         {skippable ? (
-          <Button size="sm" onClick={onSkip} className="bg-black/80 text-white hover:bg-black">
+          <Button onClick={onSkip} className="h-11">
             <SkipForward className="size-4" />
             Skip ad
           </Button>
         ) : (
-          <div className="rounded bg-black px-3 py-1.5 text-xs text-white">
+          <p className="flex h-11 items-center text-xs text-muted-foreground">
             Skip in {Math.max(0, 3 - (5 - timeLeft))}s
-          </div>
+          </p>
         )}
-      </div>
-      <div className="absolute bottom-3 left-3 rounded bg-black px-2 py-1 text-xs text-white">
-        Resumes in {timeLeft}s
       </div>
     </div>
   );

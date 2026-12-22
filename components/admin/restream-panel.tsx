@@ -188,7 +188,7 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
                   }
                   ladderMut.mutate({ serverLadderRungs: next });
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium ${on ? "bg-sky-500 text-ink" : "bg-background/60 text-muted-foreground hover:bg-accent"}`}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium ${on ? "bg-sky-500 text-ink" : "bg-muted text-muted-foreground hover:bg-accent"}`}
               >
                 {r.label}
                 <span className="ml-1.5 text-[10px] opacity-70">{r.videoKbps + r.audioKbps} kbps</span>

@@ -147,7 +147,7 @@ export default function DiscoverPage() {
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               gameFilter === null
                 ? "bg-sky-500 text-ink"
-                : "bg-card/70 text-muted-foreground hover:bg-card"
+                : "bg-card text-muted-foreground hover:bg-accent"
             }`}
           >
             All games
@@ -160,7 +160,7 @@ export default function DiscoverPage() {
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 gameFilter === g.id
                   ? "bg-sky-500 text-ink"
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {g.shortName}
@@ -175,7 +175,7 @@ export default function DiscoverPage() {
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${
                 contentFilter === c
                   ? "bg-sky-500 text-ink"
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {c}
@@ -220,16 +220,16 @@ export default function DiscoverPage() {
                           seed={s.id}
                           className="h-full w-full object-cover"
                         />
-                        {typeof s.viewerCount === "number" ? (
-                          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black px-1.5 py-0.5 text-[11px] text-paper">
-                            <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
-                          </div>
-                        ) : null}
                       </div>
                       <div className="space-y-1 p-3">
                         <h3 className="line-clamp-2 text-sm font-semibold">{s.title}</h3>
                         <p className="flex items-center gap-2 text-xs text-muted-foreground">
                           {s.isLive && <LiveBadge />} {s.streamerName}
+                          {typeof s.viewerCount === "number" ? (
+                            <span className="ml-auto flex shrink-0 items-center gap-1">
+                              <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
+                            </span>
+                          ) : null}
                         </p>
                         {game && <p className="text-[11px] text-sky-400">{game.shortName}</p>}
                       </div>
@@ -259,12 +259,12 @@ export default function DiscoverPage() {
                           seed={v.id}
                           className="h-full w-full object-cover"
                         />
-                        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black px-1.5 py-0.5 text-[11px] text-paper">
-                          <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
-                        </div>
                       </div>
                       <div className="space-y-1 p-3">
                         <h3 className="line-clamp-2 text-sm font-semibold">{v.title}</h3>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
+                        </p>
                         {game && <p className="text-[11px] text-sky-400">{game.shortName}</p>}
                       </div>
                     </Link>

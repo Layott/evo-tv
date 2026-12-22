@@ -1,6 +1,6 @@
 "use client";
 
-import { CHIP_TONES } from "@/components/ui/status-chip";
+import { CHIP_TONES, StatusChip } from "@/components/ui/status-chip";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -20,10 +20,6 @@ function formatNgn(n: number): string {
   return `₦${n.toLocaleString()}`;
 }
 
-function tierColor(t: string): string {
-  return t === "s" ? CHIP_TONES.positive : CHIP_TONES.neutral;
-}
-
 function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string }) {
   return (
     <Link
@@ -32,11 +28,6 @@ function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string
     >
       <div className="relative aspect-square w-32 shrink-0 overflow-hidden sm:w-48">
         <img src={event.bannerUrl} alt={event.title} className="h-full w-full object-cover" />
-        <span
-          className={`absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${tierColor(event.tier)}`}
-        >
-          {event.tier.toUpperCase()}
-        </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-sm font-semibold text-foreground sm:text-base">
@@ -44,6 +35,7 @@ function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string
         </h3>
         <p className="flex items-center gap-2 text-xs text-sky-400">
           {event.status === "live" && <LiveBadge />} {gameName}
+          <StatusChip tone={event.tier === "s" ? "positive" : "neutral"}>Tier {event.tier.toUpperCase()}</StatusChip>
         </p>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1">
@@ -116,7 +108,7 @@ export default function EventsPage() {
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               gameFilter === null
                 ? "bg-sky-500 text-ink"
-                : "bg-card/70 text-muted-foreground hover:bg-card"
+                : "bg-card text-muted-foreground hover:bg-accent"
             }`}
           >
             All games
@@ -129,7 +121,7 @@ export default function EventsPage() {
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 gameFilter === g.id
                   ? "bg-sky-500 text-ink"
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {g.shortName}
@@ -146,8 +138,8 @@ export default function EventsPage() {
               onClick={() => setTierFilter(tierFilter === t ? null : t)}
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
                 tierFilter === t
-                  ? tierColor(t)
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  ? CHIP_TONES[t === "s" ? "positive" : "neutral"]
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {t}

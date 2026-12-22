@@ -193,15 +193,6 @@ export function MultiStreamView() {
                       focused={isFocused(layout, id)}
                       onSoundBlocked={() => setLayout((l) => ({ ...l, soundId: null }))}
                     />
-                    <span
-                      className={cn(
-                        "pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold",
-                        sound ? "bg-primary text-primary-foreground" : "bg-black/70 text-white",
-                      )}
-                    >
-                      {sound ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
-                      {sound ? "Sound on" : "Muted"}
-                    </span>
                   </div>
                 ) : (
                   <TileMessage
@@ -225,13 +216,14 @@ export function MultiStreamView() {
                   {tile?.state === "live" ? (
                     <>
                       <Button
-                        variant="ghost"
-                        className="size-11"
+                        variant={sound ? "default" : "secondary"}
+                        className="h-11 shrink-0 px-3"
                         aria-label={sound ? "Sound is on for this stream" : "Turn on this stream's sound"}
                         aria-pressed={sound}
                         onClick={() => setLayout((l) => giveSound(l, id))}
                       >
                         {sound ? <Volume2 /> : <VolumeX />}
+                        {sound ? "Sound on" : "Muted"}
                       </Button>
                       {ids.length > 1 ? (
                         <Button

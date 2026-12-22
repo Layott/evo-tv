@@ -34,7 +34,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Lock, ArrowLeft, Unlock, Play } from "@/components/icons";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
@@ -490,10 +489,10 @@ function PaywallOverlay({
     <div className="relative aspect-video w-full">
       <MediaImage src={thumb} alt={title} className="absolute inset-0 size-full object-cover opacity-40" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center">
-        <Badge className="bg-sky-500 text-ink">
-          <Lock className="size-3" />
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+          <Lock className="size-4" />
           Premium content
-        </Badge>
+        </p>
         <h2 className="text-xl font-bold text-white max-w-md">{title}</h2>
         <p className="text-sm text-foreground/80 max-w-md">
           This stream is for Premium members, who also get no ad breaks and 720p
