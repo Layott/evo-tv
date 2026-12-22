@@ -204,7 +204,10 @@ export function SubscriptionsPage() {
               type="button"
               size="sm"
               variant="ghost"
-              disabled={row.status === "canceled"}
+              // A viewer's cancel still runs to its end date, so it can be ended.
+              disabled={
+                row.status === "canceled" && new Date(row.currentPeriodEnd ?? 0) <= new Date()
+              }
               onClick={() => setCancelling(row)}
             >
               <XCircle className="h-3.5 w-3.5" />

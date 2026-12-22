@@ -100,6 +100,15 @@ export function getTier(id: TierId): Tier | null {
 }
 
 /**
+ * The plan a payment paid for, or null. Null for a shop order (no plan) and for
+ * an amount under the plan's price, so neither can buy a subscription.
+ */
+export function paidTier(payment: { plan?: string; amountNgn: number }): Tier | null {
+  const tier = TIERS.find((t) => t.id === payment.plan && t.priceNgn > 0);
+  return tier && payment.amountNgn >= tier.priceNgn ? tier : null;
+}
+
+/**
  * Map a paid amount (NGN) back to the closest tier. Used when processing
  * webhook callbacks that only carry the charged amount.
  */
