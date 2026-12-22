@@ -369,6 +369,8 @@ export interface ChatMessage {
   userHandle: string | null;
   userAvatarUrl: string;
   userRole: Role;
+  /** The paid plan shown as a badge beside the name. Absent for free viewers. */
+  memberPlan?: SubscriptionTier;
   body: string;
   createdAt: ISODate;
   isDeleted: boolean;
@@ -418,13 +420,15 @@ export interface Follow {
   createdAt: ISODate;
 }
 
-export type SubscriptionTier = "free" | "premium";
+export type SubscriptionTier = "free" | "supporter" | "premium" | "plus";
 export type SubscriptionStatus = "active" | "past_due" | "canceled" | "paused";
 
 export interface Subscription {
   id: UUID;
   userId: UUID;
   tier: SubscriptionTier;
+  /** The plan's name as the screens print it. */
+  planName: string;
   status: SubscriptionStatus;
   provider: "paystack" | "stripe" | "mock";
   providerSubId: string;

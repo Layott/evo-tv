@@ -5,6 +5,7 @@ import { db, schema } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { premiumEndingEmail, premiumRenewalEmail } from "@/lib/email/messages";
 import { getTier } from "@/lib/api/tiers";
+import { PAID_TIERS, PLAN_NAMES, type TierId } from "@/lib/plans/model";
 import { endedBy, endsAfter } from "@/lib/subscriptions/period";
 
 /**
@@ -46,7 +47,7 @@ export interface ReminderStore {
 export function isDueForReminder(sub: EndingSubscription, now: Date): boolean {
   const left = new Date(dueAt(sub)).getTime() - now.getTime();
   return (
-    sub.tier === "premium" &&
+    PAID_TIERS.includes(sub.tier as TierId) &&
     sub.status === "active" &&
     left > 0 &&
     left <= REMINDER_DAYS * 86_400_000
@@ -96,7 +97,7 @@ const dbStore: ReminderStore = {
         id,
         userId: sub.userId,
         type: "subscription",
-        title: sub.autoRenew ? `Premium renews on ${on}` : `Premium ends on ${on}`,
+        title: `${PLAN_NAMES[sub.tier as TierId]} ${sub.autoRenew ? "renews" : "ends"} on ${on}`,
         body: sub.autoRenew
           ? "Your card is charged that day. Turn it off any time in Billing."
           : "Nothing is charged automatically. Pay again to keep it.",
@@ -114,10 +115,11 @@ const dbStore: ReminderStore = {
   },
   async send(sub, on) {
     // Paying again costs today's price; a renewal charges the member's own.
-    const price = getTier("premium")!.priceNgn;
+    const price = getTier(sub.tier as TierId)!.priceNgn;
+    const planName = PLAN_NAMES[sub.tier as TierId];
     const mail = sub.autoRenew
-      ? premiumRenewalEmail({ chargeOn: on, priceNgn: sub.priceNgn || price })
-      : premiumEndingEmail({ endsOn: on, priceNgn: price });
+      ? premiumRenewalEmail({ chargeOn: on, priceNgn: sub.priceNgn || price, planName })
+      : premiumEndingEmail({ endsOn: on, priceNgn: price, planName });
     await sendEmail({ to: sub.email, ...mail });
   },
 };

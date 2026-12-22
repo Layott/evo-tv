@@ -52,7 +52,7 @@ export function SubscriptionPanel({ subscription }: Props) {
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-foreground">
-              Premium
+              {subscription.planName}
             </h3>
             <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-300">
               {subscription.status}

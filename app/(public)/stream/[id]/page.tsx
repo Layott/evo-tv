@@ -40,7 +40,7 @@ import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 export default function StreamPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, isPremium } = useAuth();
+  const { role, isPremium, adFree } = useAuth();
   const streamId = params?.id ?? "";
 
   const [stream, setStream] = React.useState<Stream | null | undefined>(undefined);
@@ -133,7 +133,7 @@ export default function StreamPage() {
 
   // Preroll ad
   React.useEffect(() => {
-    if (isPremium) {
+    if (adFree) {
       setAdDone(true);
       return;
     }

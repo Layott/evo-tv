@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth/guards";
+import { getEntitlements } from "@/lib/api/entitlements";
 
 const querySchema = z.object({
   placement: z
@@ -31,6 +33,16 @@ export async function GET(req: NextRequest) {
   const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
+  }
+
+  // A plan without ads is served none, whichever screen asks. The off-air
+  // filler is the channel's own loop and not an advertisement (owner, 7
+  // December 2026), so it stays.
+  if (parsed.data.placement !== "live_filler") {
+    const user = await getCurrentUser();
+    if (user && (await getEntitlements(user.id, user.role)).adFree) {
+      return NextResponse.json({ ad: null }, { headers: { "Cache-Control": "no-store" } });
+    }
   }
 
   const nowIso = new Date().toISOString();

@@ -89,7 +89,7 @@ export const subscriptions = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    tier: text("tier", { enum: ["free", "premium"] }).notNull(),
+    tier: text("tier", { enum: ["free", "supporter", "premium", "plus"] }).notNull(),
     status: text("status", { enum: ["active", "past_due", "canceled", "paused"] }).notNull(),
     provider: text("provider", { enum: ["paystack", "mock", "stripe"] }).notNull(),
     providerSubId: text("provider_sub_id").notNull().default(""),

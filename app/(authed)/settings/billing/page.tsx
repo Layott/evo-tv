@@ -7,10 +7,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers";
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
-import {
-  cancelMySubscription,
-  getActiveSubscription,
-} from "@/lib/client";
+import { cancelMySubscription, getPlanState } from "@/lib/client";
 import type { Subscription } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,13 +35,15 @@ import { Badge } from "@/components/ui/badge";
 export default function BillingPage() {
   const { user } = useAuth();
   const [sub, setSub] = React.useState<Subscription | null>(null);
+  const [state, setState] = React.useState<Awaited<ReturnType<typeof getPlanState>>>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     if (!user) return;
     (async () => {
-      const s = await getActiveSubscription(user.id);
-      setSub(s);
+      const s = await getPlanState();
+      setState(s);
+      setSub(s?.subscription ?? null);
       setLoading(false);
     })();
   }, [user]);
@@ -99,7 +98,7 @@ export default function BillingPage() {
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-foreground">
-                  {sub ? "Premium" : "Free plan"}
+                  {sub ? sub.planName : "Free plan"}
                 </h2>
                 {sub ? (
                   <Badge className="bg-sky-500/25 text-sky-100">
@@ -116,11 +115,17 @@ export default function BillingPage() {
                     {sub.status === "past_due"
                       ? `Your last payment was declined. ${FAILED_CHARGE_SENTENCE} Pay again with another card to carry on.`
                       : sub.autoRenew
-                        ? `Renews automatically. Your card is charged ${formatNgn(sub.priceNgn)} on ${new Date(
+                        ? `${state?.renewing?.planName ?? sub.planName} renews automatically. Your card is charged ${formatNgn(sub.priceNgn)} on ${new Date(
                             sub.nextChargeAt ?? sub.currentPeriodEnd,
                           ).toLocaleDateString()}.`
                         : `Ends ${new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is charged automatically. To have it renew, pay again with Renew automatically ticked.`}
                   </p>
+                  {state?.then ? (
+                    <p className="text-xs text-muted-foreground">
+                      {sub.planName} until {new Date(state.then.from).toLocaleDateString()}, then{" "}
+                      {state.then.planName} until {new Date(state.then.until).toLocaleDateString()}.
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <p className="mt-1 text-sm text-foreground/80">
@@ -129,7 +134,7 @@ export default function BillingPage() {
               )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
-                  <Link href="/upgrade">{sub ? "See Premium" : "Upgrade"}</Link>
+                  <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
                 </Button>
                 {sub && sub.status !== "canceled" && (sub.autoRenew || sub.status === "active") ? (
                   <AlertDialog>
@@ -141,19 +146,19 @@ export default function BillingPage() {
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>
-                          {sub.autoRenew ? "Turn off automatic renewal?" : "Cancel Premium?"}
+                          {sub.autoRenew ? "Turn off automatic renewal?" : `Cancel ${sub.planName}?`}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                           {sub.autoRenew ? "Your card is not charged again. " : ""}
                           {sub.status === "past_due"
                             ? FAILED_CHARGE_SENTENCE
-                            : `Your Premium benefits stay active until ${new Date(
+                            : `Your ${sub.planName} benefits stay active until ${new Date(
                                 sub.currentPeriodEnd,
                               ).toLocaleDateString()}.`}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Keep Premium</AlertDialogCancel>
+                        <AlertDialogCancel>Keep {sub.planName}</AlertDialogCancel>
                         {/* This showed a success toast and cancelled nothing.
                             The endpoint has always existed. */}
                         <AlertDialogAction
@@ -167,7 +172,7 @@ export default function BillingPage() {
                                 autoRenew: false,
                               });
                               toast.success(
-                                "Done. Premium runs to the end of the period you paid for.",
+                                "Done. Your plan runs to the end of the period you paid for.",
                               );
                             } catch (err) {
                               toast.error((err as Error).message);

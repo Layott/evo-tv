@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, eq, isNull, sql, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { getEntitlements } from "@/lib/api/entitlements";
 
 const bodySchema = z.object({
   name: z.string().min(1).max(120),
@@ -30,6 +31,16 @@ function genInviteCode(): string {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return new NextResponse("Auth required", { status: 401 });
+  if (!(await getEntitlements(user.id, user.role)).hostWatchParty) {
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "PLAN_REQUIRED",
+        message: "Hosting a watch party needs Premium Plus.",
+      },
+      { status: 403 },
+    );
+  }
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });

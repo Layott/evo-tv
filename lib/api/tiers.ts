@@ -8,8 +8,15 @@ import {
   PREMIUM_PROMISES,
   type PremiumPromises,
 } from "@/lib/content/premium-promises";
+import {
+  PLAN_CAPABILITIES,
+  PLAN_DEVICES,
+  PLAN_NAMES,
+  type Capability,
+  type TierId,
+} from "@/lib/plans/model";
 
-export type TierId = "free" | "supporter" | "premium" | "pro";
+export type { TierId };
 
 export interface Tier {
   id: TierId;
@@ -26,9 +33,11 @@ export interface Tier {
    * only paid tiers on sale, and no payment starts or grants one that is not.
    */
   onSale: boolean;
+  /** What it unlocks, from `lib/plans/model`. */
+  capabilities: Capability[];
   /** Premium only: sourced prices the page sets it against (R93). */
   comparisons?: PriceComparison[];
-  /** Premium only: what the buy button promises. */
+  /** Paid tiers: what the buy button promises. */
   promises?: PremiumPromises;
   /** Paid tiers: the words beside the "Renew automatically" box, ticked and not. */
   renewal?: RenewalCopy;
@@ -41,13 +50,13 @@ export interface RenewalCopy {
 }
 
 /**
- * Data-driven subscription tiers. Phase 1E only shipped a hardcoded Premium
- * tier; this exposes the full ladder so the UI / checkout can render them.
+ * The ladder. A feature is listed only when it works today: watch party hosting
+ * and the multi-stream view are Premium Plus capabilities but are not built yet,
+ * so nothing here sells them.
  */
-const LADDER: Tier[] = [
+const LADDER: Omit<Tier, "name" | "capabilities">[] = [
   {
     id: "free",
-    name: "Free",
     priceNgn: 0,
     periodDays: 0,
     features: [
@@ -61,30 +70,27 @@ const LADDER: Tier[] = [
   },
   {
     id: "supporter",
-    name: "Supporter",
     priceNgn: 1_500,
     periodDays: 30,
     features: [
-      "Ad-free home feed",
-      "Supporter badge in chat",
-      "Early access to VOD drops",
+      "A supporter badge beside your name in chat",
+      "No slow mode in chat",
+      "A vote in member polls",
     ],
-    tagline: "Back the channel, lose the feed ads",
+    tagline: "Back the channel and stand out in chat",
     cta: "Become a supporter",
-    // Owner, 22 December 2026: not sold until its perks are decided.
-    onSale: false,
+    onSale: true,
+    promises: PREMIUM_PROMISES,
   },
   {
     id: "premium",
-    name: "Premium",
     priceNgn: 4_500,
     periodDays: 30,
     features: [
-      "No ad breaks on the live channel",
+      "Everything in Supporter",
+      "No ads anywhere, including the live channel",
       "720p and 1080p playback (free stops at 480p)",
       "Premium shows, and new episodes before everyone else",
-      "No slow mode in chat",
-      "A vote in Premium-only polls",
     ],
     tagline: "No ads, HD, premium shows and early episodes",
     cta: "Upgrade with Paystack",
@@ -93,26 +99,26 @@ const LADDER: Tier[] = [
     promises: PREMIUM_PROMISES,
   },
   {
-    id: "pro",
-    name: "Pro",
-    priceNgn: 12_000,
+    id: "plus",
+    priceNgn: 10_000,
     periodDays: 30,
-    features: [
-      "Everything in Premium",
-      "Creator analytics dashboard",
-      "Priority stream ingest slot",
-      "Early API access",
-    ],
-    tagline: "For creators: analytics, ingest priority, API",
-    cta: "Go Pro",
-    // Owner, 22 December 2026: not sold until its perks are decided.
-    onSale: false,
+    features: ["Everything in Premium", `Stay signed in on ${PLAN_DEVICES.plus} devices at once`],
+    tagline: `Premium on ${PLAN_DEVICES.plus} devices at once`,
+    cta: "Get Premium Plus",
+    onSale: true,
+    promises: PREMIUM_PROMISES,
   },
 ];
 
 const naira = (n: number) => `\u20A6${n.toLocaleString("en-NG")}`;
 
-export const TIERS: Tier[] = LADDER.map((t) =>
+const NAMED: Tier[] = LADDER.map((t) => ({
+  ...t,
+  name: PLAN_NAMES[t.id],
+  capabilities: PLAN_CAPABILITIES[t.id],
+}));
+
+export const TIERS: Tier[] = NAMED.map((t) =>
   t.priceNgn > 0
     ? {
         ...t,
@@ -168,19 +174,4 @@ export function grantFor(payment: {
   const onPlan = parsePlanName(payment.planName);
   if (!onPlan) return paidTier(payment);
   return payment.amountNgn >= onPlan.priceNgn ? onPlan.tier : null;
-}
-
-/**
- * Map a paid amount (NGN) back to the closest tier. Used when processing
- * webhook callbacks that only carry the charged amount.
- */
-export function tierOf(priceNgn: number): Tier {
-  // Exact match first.
-  const exact = TIERS.find((t) => t.priceNgn === priceNgn);
-  if (exact) return exact;
-  // Otherwise pick the highest paid tier whose price is <= charged amount.
-  const paid = TIERS.filter((t) => t.priceNgn > 0 && t.priceNgn <= priceNgn).sort(
-    (a, b) => b.priceNgn - a.priceNgn
-  );
-  return paid[0] ?? TIERS[0]!;
 }

@@ -2,6 +2,10 @@ import "server-only";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/sse/bus";
+import { runningTiers } from "@/lib/api/entitlements";
+import { highestTier, type TierId } from "@/lib/plans/model";
+import { isStaff } from "@/lib/auth/entitlements";
+import { roleRank, RANK } from "@/lib/auth/role-catalog";
 import { chatTopic, type ChatTarget } from "@/lib/api/chat-target";
 import type { ChatMessage, Role } from "@/lib/types";
 
@@ -47,6 +51,22 @@ function toChatMessage(row: {
 }
 
 /**
+ * The plan shown beside each author's name: a paid or comped plan that carries
+ * the chat badge. Staff have their own mark and get none for being staff.
+ */
+async function withBadges(messages: ChatMessage[]): Promise<ChatMessage[]> {
+  const paid = await runningTiers([...new Set(messages.map((m) => m.userId))]);
+  return messages.map((m) => {
+    const comped: TierId =
+      !isStaff(m.userRole) && roleRank(m.userRole) >= RANK.premium && m.userRole !== "creator"
+        ? "premium"
+        : "free";
+    const plan = highestTier([paid.get(m.userId) ?? "free", comped]);
+    return plan === "free" ? m : { ...m, memberPlan: plan };
+  });
+}
+
+/**
  * Return the most recent `limit` messages for a stream, ordered oldest → newest.
  */
 export async function listInitialMessages(
@@ -83,7 +103,7 @@ export async function listInitialMessages(
     .limit(limit);
 
   const messages = recent.reverse().map(toChatMessage);
-  return withParents(messages);
+  return withParents(await withBadges(messages));
 }
 
 /**
@@ -197,7 +217,7 @@ export async function postMessage(input: {
     isPinned: false,
   };
 
-  const [hydrated] = await withParents([message]);
+  const [hydrated] = await withParents(await withBadges([message]));
   emit(chatTopic(target), { type: "message", message: hydrated ?? message });
   return hydrated ?? message;
 }

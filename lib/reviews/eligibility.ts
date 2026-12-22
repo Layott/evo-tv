@@ -51,7 +51,11 @@ export async function verifiedUsers(
         .select({ userId: schema.subscriptions.userId })
         .from(schema.subscriptions)
         .where(
-          and(inArray(schema.subscriptions.userId, userIds), eq(schema.subscriptions.tier, "premium")),
+          and(
+            inArray(schema.subscriptions.userId, userIds),
+            // The page sells the whole ladder's main plan and what is above it.
+            inArray(schema.subscriptions.tier, ["premium", "plus"]),
+          ),
         );
       break;
     case "episode":

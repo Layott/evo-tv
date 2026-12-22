@@ -54,6 +54,16 @@ export default function UpgradePage() {
           ))}
         </div>
         <Buy tier={premium} />
+        {others.length > 0 ? (
+          <p className="mt-1">
+            <a
+              href="#other-plans"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 hover:text-sky-200"
+            >
+              {others.map((t) => `${t.name} ${formatNgn(t.priceNgn)}`).join(" or ")}
+            </a>
+          </p>
+        ) : null}
       </header>
 
       <section className="mt-14 rounded-2xl bg-card/40 p-5 sm:p-6">
@@ -100,7 +110,7 @@ export default function UpgradePage() {
       </section>
 
       {others.length > 0 ? (
-        <section className="mt-16">
+        <section id="other-plans" className="mt-16 scroll-mt-20">
           <h2 className="mb-3 text-lg font-semibold text-foreground">Other plans</h2>
           <div className="space-y-3">
             {others.map((t) => (
@@ -108,7 +118,13 @@ export default function UpgradePage() {
                 <p className="text-sm font-semibold text-foreground">
                   {t.name}, {formatNgn(t.priceNgn)} for {t.periodDays} days
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground">{t.tagline}</p>
+                <div className="mt-2 space-y-1">
+                  {t.features.map((f) => (
+                    <p key={f} className="text-sm leading-relaxed text-muted-foreground">
+                      {f}
+                    </p>
+                  ))}
+                </div>
                 <Link
                   href={`/checkout?plan=${t.id}`}
                   className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 hover:text-sky-200"

@@ -19,7 +19,7 @@ import AdBanner from "@/components/home/ad-banner";
 import Recommendations from "@/components/home/recommendations";
 
 export default function HomePage() {
-  const { role, isPremium } = useAuth();
+  const { role, isPremium, adFree } = useAuth();
 
   const featured = useQuery({
     queryKey: ["streams", "featured"],
@@ -73,7 +73,7 @@ export default function HomePage() {
 
       <HeroCarousel streams={withoutFlagship(featured.data ?? [])} />
 
-      {!isPremium && <AdBanner />}
+      {!adFree && <AdBanner />}
 
       <LiveNow
         streams={withoutFlagship(live.data ?? [])}

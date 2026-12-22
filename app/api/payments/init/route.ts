@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getProvider } from "@/lib/payments/provider";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { planNameFor, TIERS } from "@/lib/api/tiers";
-import { isRenewing, stopRenewal } from "@/lib/api/subscriptions";
+import { renewingTiers, stopRenewal } from "@/lib/api/subscriptions";
 import { claimCheckout, releaseCheckout } from "@/lib/payments/pending";
 import { RenewalError } from "@/lib/subscriptions/renewal";
 
@@ -33,7 +33,7 @@ const bodySchema = z.object({
   // The box starts ticked on every screen that shows it, and those send it. A
   // request without the field is from a screen with no box, so it is one-off:
   // nobody is charged monthly without having seen that they would be.
-  autoRenew: z.boolean().default(false),
+  autoRenew: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -74,11 +74,14 @@ export async function POST(req: NextRequest) {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-  const { autoRenew } = parsed.data;
-  const renewing = await isRenewing(user.id);
-  // Nor may somebody already renewing pay a one-off on top: they would be
-  // charged for the month twice.
-  if (renewing) {
+  const autoRenew = parsed.data.autoRenew ?? false;
+  const renewing = await renewingTiers(user.id);
+  // Somebody already renewing this plan would be charged for the month twice,
+  // by a second subscription or a one-off on top. Another plan is a change of
+  // plan, from a screen that says so: an older screen sends no box at all.
+  const changingPlan =
+    renewing.length > 0 && !renewing.includes(tier.id) && parsed.data.autoRenew !== undefined;
+  if (renewing.length > 0 && !changingPlan) {
     return NextResponse.json(
       {
         status: "error",
@@ -107,9 +110,12 @@ export async function POST(req: NextRequest) {
     // A declined or lapsed subscription may still be live at the provider and
     // would charge again next month, whatever this payment is. It goes first,
     // and if it cannot be stopped nothing new is started.
-    await stopRenewal(user.id, user.id).catch((err) => {
-      if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
-    });
+    // A change of plan keeps the old one charging until the new payment lands.
+    if (!changingPlan) {
+      await stopRenewal(user.id, user.id).catch((err) => {
+        if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
+      });
+    }
     if (autoRenew) {
       planCode = await provider.ensurePlan({ name: planNameFor(tier), amountNgn: tier.priceNgn });
     }
@@ -118,7 +124,7 @@ export async function POST(req: NextRequest) {
       amountNgn: tier.priceNgn,
       email: user.email,
       reference,
-      metadata: { userId: user.id, plan: tier.id },
+      metadata: { userId: user.id, plan: tier.id, checkout: reference },
       callbackUrl: `${origin}/api/payments/verify/${encodeURIComponent(reference)}`,
       planCode,
     });

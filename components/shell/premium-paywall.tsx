@@ -30,7 +30,10 @@ export function PremiumPaywallModal({
     queryKey: ["tiers"],
     queryFn: () => listTiers(),
   });
-  const premium = tiers.find((t) => t.id === "premium");
+  // The cheapest plan on sale that opens premium programmes.
+  const premium = tiers
+    .filter((t) => t.onSale && t.capabilities?.includes("premiumContent"))
+    .sort((a, b) => a.priceNgn - b.priceNgn)[0];
   const compare =
     premium?.comparisons?.find((c) => c.priceNgn > premium.priceNgn) ??
     premium?.comparisons?.[0];
@@ -117,7 +120,7 @@ export function PremiumPaywallModal({
             type="button"
             onClick={() => {
               onClose?.();
-              router.push("/checkout?plan=premium");
+              router.push(premium ? `/checkout?plan=${premium.id}` : "/upgrade");
             }}
             className="flex min-h-12 items-center justify-center rounded-full bg-sky-500 px-4 text-base font-semibold text-ink hover:bg-sky-400"
           >

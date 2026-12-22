@@ -47,7 +47,7 @@ interface RawCharge {
   status: string;
   amount: number;
   paid_at: string | null;
-  metadata?: { userId?: string; plan?: string } | null;
+  metadata?: { userId?: string; plan?: string; checkout?: string } | null;
   plan?: RawPlan | string | null;
   plan_object?: RawPlan | null;
   customer?: RawCustomer | null;
@@ -81,6 +81,7 @@ function toPayment(d: RawCharge): VerificationResult {
     amountNgn: Math.round(d.amount / 100),
     userId: d.metadata?.userId,
     plan: d.metadata?.plan,
+    checkoutRef: d.metadata?.checkout,
     paidAt: d.paid_at ?? undefined,
     planCode: plan.plan_code ?? d.plan_object?.plan_code,
     planName: plan.name ?? d.plan_object?.name,
