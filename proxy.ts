@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { clientIp } from "@/lib/http/client-ip";
 
 /* ── Page-level auth routing ────────────────────────────────────────── */
 
@@ -79,7 +80,13 @@ function handleApi(req: NextRequest): NextResponse {
     return res;
   }
 
-  const res = NextResponse.next();
+  // Every rate limit and audit row downstream, Better Auth's included, reads
+  // `x-forwarded-for`, so put the visitor there once.
+  const headers = new Headers(req.headers);
+  const ip = clientIp(req.headers);
+  if (ip) headers.set("x-forwarded-for", ip);
+
+  const res = NextResponse.next({ request: { headers } });
   for (const [k, v] of Object.entries(corsHeaders(allow, false))) {
     res.headers.set(k, v);
   }
