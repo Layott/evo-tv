@@ -24,16 +24,19 @@ Nothing new goes in `/srv/evotv/.env`: the recorder reads `RESTREAM_SECRET`, `SP
 
 ```
 cd /srv/evotv
-docker compose --profile record build recorder
-docker compose --profile record up -d recorder
-docker compose logs --tail 20 recorder      # expect: "recorder up: sink s3, hls /var/hls, polling 2000 ms"
+docker compose --profile rtmp --profile record build recorder
+docker compose --profile rtmp --profile record up -d --no-deps recorder
+docker compose --profile rtmp --profile record logs --tail 20 recorder   # expect: "recorder up: sink s3, ..."
 ```
 
 After that, `deploy.sh` rebuilds and (only if the image changed) recreates it on every deploy, because its
 container exists. Restarting it mid-broadcast loses nothing: nginx keeps 300 s of segments and the recorder
 resumes from what the app says it already has.
 
-To switch recording off everywhere: `docker compose --profile record stop recorder`. Broadcasts keep going; the
+Both profiles every time: the recorder depends on nginx-rtmp (profile `rtmp`), and compose refuses `--profile
+record` alone with "depends on undefined service". Done on production 22 December 2026.
+
+To switch recording off everywhere: `docker compose --profile rtmp --profile record stop recorder`. Broadcasts keep going; the
 open recording is finished with what it has after 10 minutes (`FINALIZE_TIMEOUT_MS`).
 
 ## Proving it on production (Chrome, desktop and 390x844)
