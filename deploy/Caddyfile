@@ -141,6 +141,18 @@
 	#   - the playlist must never be cached, or viewers sit on a stale segment
 	#     list and playback stalls a few seconds in;
 	#   - segments are immutable, so they should be cached hard.
+	# Video requests only, written down for the restream alarm (lib/restream-watch):
+	# segments never reach the app. Small and short lived: 2 files of 20 MB.
+	log {
+		output file /var/log/edge/hls.log {
+			roll_size 20MiB
+			roll_keep 2
+		}
+		format json
+	}
+	@notvideo not path /hls/*
+	log_skip @notvideo
+
 	handle /hls/* {
 		header {
 			Access-Control-Allow-Origin "*"

@@ -6,7 +6,8 @@ import { formatLocation, locateIp } from "@/lib/geo/ip-location";
 
 const SALT = process.env.LOGIN_HASH_SALT ?? "evotv-fallback-salt";
 
-function hashIp(ip: string): string {
+/** The one salted form an address is kept in, here and in the restream watch. */
+export function hashIp(ip: string): string {
   return crypto.createHash("sha256").update(ip + SALT).digest("hex");
 }
 

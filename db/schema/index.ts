@@ -25,3 +25,4 @@ export * from "./recordings";
 export * from "./reviews";
 export * from "./role_invitations";
 export * from "./viewer_codes";
+export * from "./restream_watch";

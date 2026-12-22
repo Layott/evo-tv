@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { getEntitlements } from "@/lib/api/entitlements";
 import { filterMaster } from "@/lib/video/master-playlist";
 import { readPlaybackTicket } from "@/lib/video/playback-ticket";
+import { noteRequest } from "@/lib/restream-watch/activity";
 
 /**
  * GET /api/hls/[id]/master.m3u8
@@ -124,8 +125,10 @@ export async function GET(
    */
   const ticket = readPlaybackTicket(req.nextUrl.searchParams.get("k"));
   let hd = ticket.hd;
+  // Also who is asking, for the restream alarm: a ticket names nobody, a cookie or bearer does.
+  const user = await getCurrentUser();
+  noteRequest(req.headers, user?.id ?? null, "master");
   if (!hd) {
-    const user = await getCurrentUser();
     if (user) {
       const entitlements = await getEntitlements(user.id, user.role);
       hd = entitlements.hdPlayback;
