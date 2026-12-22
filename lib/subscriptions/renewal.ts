@@ -105,3 +105,15 @@ export async function stopAtProvider(row: RenewingRow, email: string): Promise<v
     }
   }
 }
+
+/** True when the provider holds a charging plan of ours other than `code`. */
+export async function anotherCharging(
+  providerId: string,
+  customer: string,
+  code: string,
+): Promise<boolean> {
+  const listed = await providerFor(providerId).findSubscriptions(customer);
+  return listed.some(
+    (s) => s.code !== code && parsePlanName(s.planName) && CHARGING.includes(s.status ?? ""),
+  );
+}

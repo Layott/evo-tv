@@ -4,6 +4,7 @@ import { getProvider } from "@/lib/payments/provider";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { planNameFor, TIERS } from "@/lib/api/tiers";
 import { isRenewing, stopRenewal } from "@/lib/api/subscriptions";
+import { RenewalError } from "@/lib/subscriptions/renewal";
 
 /**
  * Start a subscription payment.
@@ -73,7 +74,8 @@ export async function POST(req: NextRequest) {
       .join("");
 
   const { autoRenew } = parsed.data;
-  if (autoRenew && (await isRenewing(user.id))) {
+  const renewing = await isRenewing(user.id);
+  if (autoRenew && renewing) {
     return NextResponse.json(
       {
         status: "error",
@@ -88,9 +90,15 @@ export async function POST(req: NextRequest) {
   let result;
   try {
     let planCode: string | undefined;
+    // A declined or lapsed subscription may still be live at the provider and
+    // would charge again next month, whatever this payment is. It goes first,
+    // and if it cannot be stopped nothing new is started.
+    if (!renewing) {
+      await stopRenewal(user.id, user.id).catch((err) => {
+        if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
+      });
+    }
     if (autoRenew) {
-      // A lapsed subscription may still be live at the provider.
-      await stopRenewal(user.id).catch(() => {});
       planCode = await provider.ensurePlan({ name: planNameFor(tier), amountNgn: tier.priceNgn });
     }
     result = await provider.initCheckout({

@@ -1,3 +1,4 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import "server-only";
 
 import {
@@ -219,25 +220,15 @@ export function premiumRenewalEmail(input: {
   });
 }
 
-export function premiumCardDeclinedEmail(input: {
-  /** Paystack's page for changing the card, when it gave one. */
-  updateUrl: string | null;
-}): RenderedEmail {
+export function premiumCardDeclinedEmail(): RenderedEmail {
   return render("Your card was declined", {
     preheader: "EVO TV Premium did not renew.",
     heading: "Your card was declined",
     blocks: [
       {
-        text: input.updateUrl
-          ? "We could not take your monthly Premium payment. Update your card and Premium carries on. You keep it for a few days while you do."
-          : "We could not take your monthly Premium payment. Open Billing to turn renewal off and subscribe again with another card. You keep Premium for a few days while you do.",
+        text: `We could not take your monthly Premium payment. ${FAILED_CHARGE_SENTENCE} To carry on, pay again with another card.`,
       },
-      {
-        cta: {
-          label: input.updateUrl ? "Update your card" : "Open Billing",
-          url: input.updateUrl ?? "https://evotv.co/settings/billing",
-        },
-      },
+      { cta: { label: "Pay again", url: "https://evotv.co/upgrade" } },
     ],
     footnote: "You are getting this because your EVO TV Premium renews automatically.",
   });

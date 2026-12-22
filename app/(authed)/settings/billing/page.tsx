@@ -6,10 +6,10 @@ import { Loader2, CreditCard, ArrowLeft, BadgeCheck } from "@/components/icons";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers";
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import {
   cancelMySubscription,
   getActiveSubscription,
-  getCardUpdateLink,
 } from "@/lib/client";
 import type { Subscription } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -114,7 +114,7 @@ export default function BillingPage() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {sub.status === "past_due"
-                      ? "Your last payment was declined. Update your card, or turn off automatic renewal."
+                      ? `Your last payment was declined. ${FAILED_CHARGE_SENTENCE} Pay again with another card to carry on.`
                       : sub.autoRenew
                         ? `Renews automatically. Your card is charged ${formatNgn(sub.priceNgn)} on ${new Date(
                             sub.nextChargeAt ?? sub.currentPeriodEnd,
@@ -131,22 +131,7 @@ export default function BillingPage() {
                 <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
                   <Link href="/upgrade">{sub ? "See Premium" : "Upgrade"}</Link>
                 </Button>
-                {sub?.autoRenew && sub.status === "past_due" ? (
-                  <Button
-                    variant="secondary"
-                    className="h-11"
-                    onClick={async () => {
-                      try {
-                        window.location.href = await getCardUpdateLink();
-                      } catch (err) {
-                        toast.error((err as Error).message);
-                      }
-                    }}
-                  >
-                    Update card
-                  </Button>
-                ) : null}
-                {sub && sub.status !== "canceled" ? (
+                {sub && sub.status !== "canceled" && (sub.autoRenew || sub.status === "active") ? (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="secondary" className="h-11">
@@ -159,9 +144,12 @@ export default function BillingPage() {
                           {sub.autoRenew ? "Turn off automatic renewal?" : "Cancel Premium?"}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                          {sub.autoRenew ? "Your card is not charged again. " : ""}Your
-                          Premium benefits stay active until{" "}
-                          {new Date(sub.currentPeriodEnd).toLocaleDateString()}.
+                          {sub.autoRenew ? "Your card is not charged again. " : ""}
+                          {sub.status === "past_due"
+                            ? FAILED_CHARGE_SENTENCE
+                            : `Your Premium benefits stay active until ${new Date(
+                                sub.currentPeriodEnd,
+                              ).toLocaleDateString()}.`}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -173,7 +161,11 @@ export default function BillingPage() {
                           onClick={async () => {
                             try {
                               await cancelMySubscription();
-                              setSub({ ...sub, status: "canceled", autoRenew: false });
+                              setSub({
+                                ...sub,
+                                status: sub.status === "past_due" ? "past_due" : "canceled",
+                                autoRenew: false,
+                              });
                               toast.success(
                                 "Done. Premium runs to the end of the period you paid for.",
                               );

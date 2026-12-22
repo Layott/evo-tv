@@ -240,10 +240,4 @@ export const paystack: PaymentProvider = {
       body: JSON.stringify({ code, token: emailToken }),
     });
   },
-  async manageLink(code) {
-    const res = await psFetch<{ data: { link?: string } }>(
-      `/subscription/${encodeURIComponent(code)}/manage/link`,
-    );
-    return res.data.link ?? null;
-  },
 };

@@ -13,6 +13,7 @@ const { initCheckout, getProvider } = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/payments/provider", () => ({ getProvider }));
+vi.mock("@/lib/api/subscriptions", () => ({ isRenewing: async () => false, stopRenewal: async () => {} }));
 vi.mock("@/lib/auth/guards", () => ({
   getCurrentUser: async () => ({ id: "u1", email: "viewer@example.com" }),
 }));

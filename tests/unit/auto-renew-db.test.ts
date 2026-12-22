@@ -54,7 +54,6 @@ function paystackStandIn() {
       remote.status = "non-renewing";
       return Response.json({ status: true });
     }
-    if (pathname.endsWith("/manage/link")) return Response.json({ data: { link: "https://paystack.test/manage" } });
     if (pathname.startsWith("/subscription/")) return Response.json({ data: subscription });
     throw new Error(`unexpected ${pathname}`);
   });
@@ -207,7 +206,7 @@ run("automatic renewal", () => {
     expect(await role()).toBe("premium");
   });
 
-  it("marks a declined card past_due, mails once, and gives up after a week", async () => {
+  it("marks a declined card past_due, mails once, and gives up after 3 days", async () => {
     await send("invoice.payment_failed", invoice());
     await send("invoice.payment_failed", invoice());
     expect((await row()).status).toBe("past_due");
@@ -216,15 +215,49 @@ run("automatic renewal", () => {
     await subs.lapseEndedSubscriptions();
     expect((await ent.getEntitlements(userId, await role())).adFree).toBe(true);
 
-    await set({ currentPeriodEnd: new Date(Date.now() - 8 * 86_400_000).toISOString() });
+    await set({ currentPeriodEnd: new Date(Date.now() - 2 * 86_400_000).toISOString() });
     await subs.lapseEndedSubscriptions();
-    expect((await row()).status).toBe("canceled");
+    expect((await row()).status).toBe("past_due");
+
+    await set({ currentPeriodEnd: new Date(Date.now() - 4 * 86_400_000).toISOString() });
+    await subs.lapseEndedSubscriptions();
     expect(await role()).toBe("user");
+    // Switched off at Paystack too, so nobody is charged for what they lost.
+    expect(remote.disabled).toEqual([{ code: CODE, token: TOKEN }]);
+    expect(await row()).toMatchObject({ status: "canceled", autoRenew: false });
+    remote.disabled.length = 0;
+    remote.status = "active";
 
     // A charge that lands later brings the same row back.
     await send("charge.success", charge("late"));
     expect(await rows()).toHaveLength(1);
-    expect(await row()).toMatchObject({ status: "active", autoRenew: true, providerSubscriptionCode: CODE });
+    expect(await row()).toMatchObject({ status: "active", autoRenew: true });
+    await set({ providerSubscriptionCode: CODE });
+  });
+
+  it("stops a declined subscription before starting another payment", async () => {
+    await set({ status: "past_due", currentPeriodEnd: new Date(Date.now() - 86_400_000).toISOString() });
+    remote.down = true;
+    const inits = remote.inits.length;
+    expect((await checkout({ plan: "premium" })).status).toBe(502);
+    expect(remote.inits).toHaveLength(inits);
+    remote.down = false;
+
+    expect((await checkout({ plan: "premium", autoRenew: false })).status).toBe(200);
+    expect(remote.disabled).toEqual([{ code: CODE, token: TOKEN }]);
+    // The 3 days still run after renewal is off.
+    await subs.lapseEndedSubscriptions();
+    expect(await row()).toMatchObject({ status: "past_due", autoRenew: false });
+    expect((await ent.getEntitlements(userId, await role())).adFree).toBe(true);
+    const off = await dbm.db
+      .select()
+      .from(dbm.schema.auditLog)
+      .where(eq(dbm.schema.auditLog.actorId, userId));
+    expect(off.map((a) => a.action)).toContain("subscription.renewal_off");
+
+    remote.disabled.length = 0;
+    remote.status = "active";
+    await set({ status: "active", autoRenew: true });
   });
 
   it("does not claim renewal is off when Paystack cannot be told", async () => {
@@ -258,6 +291,20 @@ run("automatic renewal", () => {
       expect((await ent.getEntitlements(userId, await role())).adFree).toBe(true);
     },
   );
+
+  it("leaves the new subscription alone when an old one reports late", async () => {
+    await set({ status: "active", autoRenew: true, providerSubscriptionCode: null });
+    remote.status = "active";
+    await send("subscription.disable", { ...created(), subscription_code: "SUB_replaced" });
+    expect(await row()).toMatchObject({ status: "active", autoRenew: true });
+  });
+
+  it("never matches an event to a member by email alone", async () => {
+    await set({ status: "active", autoRenew: true, providerSubscriptionCode: null });
+    const before = (await row()).currentPeriodEnd;
+    await send("charge.success", charge("stranger", { customer: { customer_code: "CUS_nobody", email } }));
+    expect((await row()).currentPeriodEnd).toBe(before);
+  });
 
   it("acknowledges an event it does not know", async () => {
     expect((await send("transfer.success", { reference: "x", amount: 1 })).status).toBe(200);

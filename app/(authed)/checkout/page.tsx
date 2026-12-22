@@ -176,7 +176,10 @@ export default function CheckoutPage() {
           toast.error("That plan is not available");
           return;
         }
-        const { redirectUrl } = await startSubscription(planTier.id, autoRenew);
+        const { redirectUrl } = await startSubscription(
+          planTier.id,
+          Boolean(planTier.renewal) && autoRenew,
+        );
         // Leave the SPA entirely: this is the provider's hosted page.
         window.location.href = redirectUrl;
         return;

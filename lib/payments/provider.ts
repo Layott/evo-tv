@@ -69,8 +69,6 @@ export interface PaymentProvider {
   /** By customer code or email. */
   findSubscriptions(customer: string): Promise<ProviderSubscription[]>;
   disableSubscription(input: { code: string; emailToken: string }): Promise<void>;
-  /** The provider's own page for changing the card, when it has one. */
-  manageLink(code: string): Promise<string | null>;
 }
 
 export { paystack } from "./paystack";

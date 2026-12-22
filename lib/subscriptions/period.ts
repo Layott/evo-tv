@@ -5,19 +5,19 @@ import { schema } from "@/lib/db";
 /**
  * When a subscription has run out, decided once.
  *
- * A row that renews gets a few days past its end date: the charge arrives some
- * hours into the day it is due, and without the slack a member would lose
- * Premium in between. A declined card (`past_due`) gets a week to be fixed
- * (the provider tries again only at the next monthly date, so it cannot be left
- * open for ever). Rows that do not renew get none.
+ * One rule (owner, 22 December 2026): when the monthly charge does not arrive
+ * or fails, the member keeps Premium for 3 days past the paid period, then it
+ * ends. That covers a row that renews (the charge lands some hours into the day
+ * it is due) and a declined card (`past_due`), whether or not renewal has since
+ * been switched off. Everything else ends on its date.
  */
-export const RENEWAL_GRACE_DAYS = 3;
-export const PAST_DUE_GRACE_DAYS = 7;
+export const FAILED_CHARGE_GRACE_DAYS = 3;
 
 // A function, so importing this file never reads the schema.
 const paidThrough = () => sql`${schema.subscriptions.currentPeriodEnd}::timestamptz + case
-  when ${schema.subscriptions.autoRenew} and ${schema.subscriptions.status} = 'active' then make_interval(days => ${sql.raw(String(RENEWAL_GRACE_DAYS))})
-  when ${schema.subscriptions.autoRenew} and ${schema.subscriptions.status} = 'past_due' then make_interval(days => ${sql.raw(String(PAST_DUE_GRACE_DAYS))})
+  when ${schema.subscriptions.status} = 'past_due'
+    or (${schema.subscriptions.autoRenew} and ${schema.subscriptions.status} = 'active')
+  then make_interval(days => ${sql.raw(String(FAILED_CHARGE_GRACE_DAYS))})
   else interval '0' end`;
 
 /**

@@ -89,7 +89,4 @@ export const mock: PaymentProvider = {
     const sub = subscriptions.get(code);
     if (sub) sub.status = "cancelled";
   },
-  async manageLink() {
-    return null;
-  },
 };

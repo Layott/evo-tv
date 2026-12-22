@@ -294,7 +294,7 @@ export async function DELETE() {
 
   // A deleted account must not go on being charged. If Paystack cannot be
   // reached the deletion still happens and the reminders cron tries again.
-  await stopRenewal(user.id).catch((err) => {
+  await stopRenewal(user.id, user.id).catch((err) => {
     log.error("user.delete.renewal_not_stopped", {
       userId: user.id,
       err: (err as Error)?.message,
