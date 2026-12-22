@@ -1,8 +1,8 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { db } from "@/lib/db";
 import * as schema from "@/db/schema";
@@ -14,13 +14,19 @@ import {
   CODE_LIFETIME_SEC,
   codeAfter,
   codeBefore,
-  dropUnprovenPassword,
   signupCountry,
 } from "./email-code";
 import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, signupCodeEmail, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
 import { SESSION_MAX_AGE_SEC, SESSION_UPDATE_AGE_SEC } from "./idle";
+import {
+  claimOnEmailCode,
+  claimOnPasswordReset,
+  claimOnSocialLink,
+  isFromBeforeClaim,
+  sessionCacheVersion,
+} from "./account-claim";
 
 /**
  * Origins allowed to drive auth from a browser.
@@ -123,18 +129,18 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     // A reset is what somebody does when another person has the account.
     revokeSessionsOnPasswordReset: true,
+    // Runs before the address is marked verified: see account-claim.ts.
+    onPasswordReset: async ({ user }) => {
+      await claimOnPasswordReset(user.id);
+    },
   },
-  // Sign-up is refused without a solved bot check (R68). Then SIGN-UP CODE.
-  hooks: {
-    before: createAuthMiddleware(async (ctx) => {
-      await requireBotCheck(ctx.path, ctx.headers?.get(BOT_CHECK_HEADER));
-      await codeBefore(ctx);
-    }),
-    after: createAuthMiddleware(async (ctx) => {
-      await codeAfter(ctx, sendSignupCode);
-      await saveSignupCountry(ctx);
-    }),
-  },
+  /*
+   * Google or Apple may join an account whose address was never verified.
+   * Better Auth 1.7 refuses that by default, which would lock the owner of the
+   * inbox out of an account somebody else registered. It is safe here because
+   * account-claim.ts removes the unproven password and sessions first.
+   */
+  account: { accountLinking: { requireLocalEmailVerified: false } },
   // Phase 8.1 SSO providers. Each block activates only when both env vars
   // are present - keeps the auth instance bootable without creds in dev.
   socialProviders: {
@@ -166,7 +172,7 @@ export const auth = betterAuth({
     // Kept at or below `updateAge`: a request served from the cached cookie
     // never reaches the database, so it neither slides the session nor lets
     // the idle check see it.
-    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC },
+    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC, version: sessionCacheVersion },
   },
   rateLimit: {
     enabled: true,
@@ -331,6 +337,24 @@ export const auth = betterAuth({
     }),
   ],
 
+  hooks: {
+    // Sign-up is refused without a solved bot check (R68). Then SIGN-UP CODE,
+    // then a change-of-address link from before the account was claimed.
+    before: createAuthMiddleware(async (ctx) => {
+      await requireBotCheck(ctx.path, ctx.headers?.get(BOT_CHECK_HEADER));
+      await codeBefore(ctx);
+      if (ctx.path !== "/verify-email") return;
+      const token = (ctx.query as { token?: string } | undefined)?.token;
+      if (token && (await isFromBeforeClaim(token))) {
+        throw new APIError("UNAUTHORIZED", { code: "INVALID_TOKEN", message: "Invalid token" });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      await codeAfter(ctx, sendSignupCode);
+      await saveSignupCountry(ctx);
+    }),
+  },
+
   /**
    * Block sign-in for users with an active `suspended` or `banned` sanction.
    * Better-Auth fires `session.create.before` right before a row is written
@@ -339,10 +363,18 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
+    // An inbox proof on an unverified password account: see account-claim.ts.
     account: {
       create: {
-        before: async (account, ctx) => {
-          await dropUnprovenPassword(account, ctx);
+        before: async (account, context) => {
+          await claimOnSocialLink(account, context?.path);
+        },
+      },
+    },
+    user: {
+      update: {
+        before: async (change, context) => {
+          await claimOnEmailCode(change, context);
         },
       },
     },
