@@ -3,7 +3,7 @@ import "server-only";
 import type { Stream, Vod } from "@/lib/types";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
-import { playbackUrlFor } from "@/lib/video/playback-url";
+import { playbackUrlFor, vodPlaybackUrlFor } from "@/lib/video/playback-url";
 import { hasMinRole } from "@/lib/auth/roles";
 
 /**
@@ -148,7 +148,8 @@ export function stripVodPlayback<
   if (vod.isPremium && !viewer.premium) {
     return { ...vod, hlsUrl: "", mp4Url: "", requiresPremium: true as const };
   }
-  return vod;
+  // A replay's master is ours and drops HD rungs per viewer, so it is handed out absolute and ticketed.
+  return { ...vod, hlsUrl: vodPlaybackUrlFor(vod.hlsUrl, viewer.hd) };
 }
 
 export function stripVodPlaybackAll<

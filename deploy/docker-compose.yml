@@ -216,6 +216,38 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Stream recorder (owner, 22 December 2026: replays like YouTube, and live rewind).
+  # Copies the segments nginx writes in hls_data to Spaces as they appear and reports them to the app, which
+  # builds the replay and live-rewind playlists. No transcode: reading files and uploading them is the whole cost,
+  # plus one ffmpeg frame grab per broadcast for the thumbnail. The app decides what is recorded (never the 24/7
+  # channel). Its own profile, like the relay, so `--profile rtmp up` keeps starting exactly what it did:
+  #   docker compose --profile record up -d recorder
+  # Only the variables it needs, never the whole .env.
+  recorder:
+    build: ./api/deploy/restream
+    image: evotv-restream:latest
+    profiles: ["record"]
+    restart: always
+    depends_on:
+      - nginx-rtmp
+    command: ["node", "recorder.mjs"]
+    volumes:
+      - hls_data:/var/hls:ro
+    environment:
+      API_URL: http://api-1:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      HLS_DIR: /var/hls
+      SINK: s3
+      SPACES_REGION: ${SPACES_REGION:-fra1}
+      SPACES_BUCKET: ${SPACES_BUCKET:-}
+      SPACES_KEY: ${SPACES_KEY:-}
+      SPACES_SECRET: ${SPACES_SECRET:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   caddy_data:
   caddy_config:

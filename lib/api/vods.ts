@@ -1,5 +1,5 @@
 import "server-only";
-import { and, arrayOverlaps, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { releasedCondition } from "@/lib/api/release";
 import type { Vod, Clip } from "@/lib/types";
@@ -10,6 +10,7 @@ function toVod(r: typeof schema.vods.$inferSelect): Vod {
   return {
     id: r.id,
     streamId: r.streamId,
+    isReplay: r.recordingId != null,
     slug: r.slug,
     title: r.title,
     description: r.description,
@@ -78,6 +79,41 @@ export async function listVods(filter?: {
   return (await q).map(toVod);
 }
 
+/**
+ * A channel's videos, newest first: its replays (`kind: "replay"`) or the uploads filed under it (`"upload"`).
+ * Same release rule as every public list, so a scheduled upload stays hidden until its date.
+ */
+export async function listChannelVods(
+  streamId: string,
+  kind: "replay" | "upload",
+  limit = 24,
+): Promise<Vod[]> {
+  const rows = await db
+    .select()
+    .from(schema.vods)
+    .where(
+      and(
+        eq(schema.vods.streamId, streamId),
+        isNull(schema.vods.deletedAt),
+        releasedCondition(schema.vods.publishAt),
+        kind === "replay" ? isNotNull(schema.vods.recordingId) : isNull(schema.vods.recordingId),
+      ),
+    )
+    .orderBy(desc(schema.vods.publishedAt))
+    .limit(limit);
+  return rows.map(toVod);
+}
+
+/** Whether a video may be filed under this channel: the streams row exists and is not deleted. */
+export async function channelExists(streamId: string): Promise<boolean> {
+  const r = await db
+    .select({ id: schema.streams.id })
+    .from(schema.streams)
+    .where(and(eq(schema.streams.id, streamId), isNull(schema.streams.deletedAt)))
+    .limit(1);
+  return r.length > 0;
+}
+
 export async function getVodById(id: string): Promise<Vod | null> {
   const r = (
     await db
@@ -108,20 +144,24 @@ export async function getVodBySlugOrId(param: string): Promise<Vod | null> {
   return r ? toVod(r) : getVodById(param);
 }
 
-export async function listRelatedVods(vodId: string, limit = 6): Promise<Vod[]> {
-  const base = (
-    await db
-      .select()
-      .from(schema.vods)
-      .where(and(eq(schema.vods.id, vodId), isNull(schema.vods.deletedAt)))
-      .limit(1)
-  )[0];
+export async function listRelatedVods(param: string, limit = 6): Promise<Vod[]> {
+  /*
+   * By slug or id, like the page that asks. This read the id only while the page passed its slug, so the base was
+   * never found and the rail fell back to "any videos", the one being watched included (22 December 2026). Neither
+   * branch applied the release rule either, so a video scheduled for later could be listed here early.
+   */
+  const found = await getVodBySlugOrId(param);
+  const vodId = found?.id ?? param;
+  const base = found
+    ? (await db.select().from(schema.vods).where(eq(schema.vods.id, found.id)).limit(1))[0]
+    : undefined;
   if (!base)
     return (
       await db
         .select()
         .from(schema.vods)
-        .where(isNull(schema.vods.deletedAt))
+        .where(and(isNull(schema.vods.deletedAt), releasedCondition(schema.vods.publishAt)))
+        .orderBy(desc(schema.vods.publishedAt))
         .limit(limit)
     ).map(toVod);
   return (
@@ -144,6 +184,7 @@ export async function listRelatedVods(vodId: string, limit = 6): Promise<Vod[]> 
               : undefined,
           ne(schema.vods.id, vodId),
           isNull(schema.vods.deletedAt),
+          releasedCondition(schema.vods.publishAt),
         ),
       )
       .orderBy(desc(schema.vods.publishedAt))
