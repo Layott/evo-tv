@@ -44,6 +44,15 @@ export const priceWindow = z.object({
 });
 
 /**
+ * A show row without the retired `rating` column (see `db/schema/shows.ts`):
+ * the CMS routes answer with raw rows, and nothing may read that number.
+ */
+export function withoutStoredRating<T extends { rating: number }>(row: T): Omit<T, "rating"> {
+  const { rating: _retired, ...rest } = row;
+  return rest;
+}
+
+/**
  * Recompute the denormalised counters after any season or episode write.
  *
  * `shows.totalSeasons`, `shows.totalEpisodes` and `seasons.episodeCount` are

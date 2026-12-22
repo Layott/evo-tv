@@ -7,7 +7,7 @@ import { requireMinRole } from "@/lib/auth/guards";
 import { generateId, requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
 import { getShowById } from "@/lib/api/shows";
-import { priceWindow, socialLink, urlOrPath } from "@/lib/api/shows-admin";
+import { priceWindow, socialLink, urlOrPath, withoutStoredRating } from "@/lib/api/shows-admin";
 import { refreshShowStatus, replacePriceWindows } from "@/lib/api/show-state";
 import { MAX_PRICE_WINDOWS } from "@/lib/shows/pricing";
 import { slugForShow } from "@/lib/api/slugs";
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   return NextResponse.json({
-    shows,
+    shows: shows.map(withoutStoredRating),
     total: totalRow[0]?.value ?? 0,
     limit,
     offset,
@@ -102,7 +102,6 @@ const createSchema = z.object({
   contentTags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
   /** Null clears it. The column is nullable and the read mapper substitutes the epoch. */
   releasedAt: z.string().datetime().nullable().default(null),
-  rating: z.number().min(0).max(10).default(0),
 });
 
 /**
@@ -163,7 +162,6 @@ export async function POST(req: NextRequest) {
     socialLinks: input.socialLinks,
     totalSeasons: 0,
     totalEpisodes: 0,
-    rating: input.rating,
     releasedAt: input.releasedAt,
     tags: input.tags,
     isPremium: input.isPremium,
@@ -176,17 +174,21 @@ export async function POST(req: NextRequest) {
   }
   await refreshShowStatus(id);
 
+  const created = await getShowById(id);
+  // The rating belongs to the Reviews model, so it is no part of this write.
+  const { rating: _rating, ratingCount: _ratingCount, ...written } = created!;
+
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
     capability: "editorial",
     action: "show.create",
     before: null,
-    after: (await getShowById(id)) as unknown as Record<string, unknown>,
+    after: written as unknown as Record<string, unknown>,
     targetType: "show",
     targetId: id,
     meta: { title: input.title, slug, isPremium: input.isPremium },
   });
 
-  return NextResponse.json(await getShowById(id), { status: 201 });
+  return NextResponse.json(created, { status: 201 });
 }

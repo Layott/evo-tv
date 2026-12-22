@@ -183,8 +183,8 @@ export default async function ShowPage({
 
   const facts: { label: string; value: string }[] = [];
   if (row) {
-    // A rating of zero is "nobody has rated it", not "zero out of five".
-    if (row.rating > 0) facts.push({ label: "Rating", value: `${row.rating.toFixed(1)} / 5` });
+    // Null means nobody has reviewed it, so there is no rating to print.
+    if (row.rating !== null) facts.push({ label: "Rating", value: `${row.rating.toFixed(1)} / 5` });
     if (row.totalEpisodes > 0) {
       facts.push({
         label: "Episodes",
@@ -369,7 +369,7 @@ export default async function ShowPage({
       ) : null}
 
       {row && reviewPage ? (
-        <ReviewsSection targetType="show" targetId={row.id} initial={reviewPage} />
+        <ReviewsSection targetType="show" targetId={row.id} initial={reviewPage} refreshPage />
       ) : null}
 
       {merch.length > 0 ? (

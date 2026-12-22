@@ -7,7 +7,7 @@ import { resolveAvatarUrl } from "@/lib/avatar";
 import { log } from "@/lib/log";
 import { ReviewError } from "./errors";
 import { mayReview, verifiedUsers } from "./eligibility";
-import { summarize } from "./summary";
+import { summarize, summarizeByTarget } from "./summary";
 import { describeTarget } from "./targets";
 import { notEligibleSentence } from "./words";
 import type { CreateReviewInput, UpdateReviewInput } from "./schema";
@@ -45,9 +45,9 @@ function toIso(value: string): string {
 
 const onThing = (type: TargetType, id: string) => and(eq(t.targetType, type), eq(t.targetId, id));
 
-/** Visible reviews by accounts that still exist. */
-const counted = (type: TargetType, id: string) =>
-  and(onThing(type, id), eq(t.status, "visible"), isNull(schema.user.deletedAt));
+/** Visible reviews by accounts that still exist: the only ones that count. */
+const countable = () => and(eq(t.status, "visible"), isNull(schema.user.deletedAt));
+const counted = (type: TargetType, id: string) => and(onThing(type, id), countable());
 
 export async function getSummary(type: TargetType, id: string): Promise<ReviewSummary> {
   const rows = await db
@@ -57,6 +57,21 @@ export async function getSummary(type: TargetType, id: string): Promise<ReviewSu
     .where(counted(type, id))
     .groupBy(t.rating);
   return summarize(rows);
+}
+
+/** Averages and counts for many things in one query. A thing nobody reviewed is absent. */
+export async function getSummaries(
+  type: TargetType,
+  ids: readonly string[],
+): Promise<Map<string, ReviewSummary>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ targetId: t.targetId, rating: t.rating, n: count() })
+    .from(t)
+    .innerJoin(schema.user, eq(schema.user.id, t.userId))
+    .where(and(eq(t.targetType, type), inArray(t.targetId, [...ids]), countable()))
+    .groupBy(t.targetId, t.rating);
+  return summarizeByTarget(rows);
 }
 
 const authorColumns = {

@@ -74,6 +74,10 @@ export const shows = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
     totalSeasons: integer("total_seasons").notNull().default(0),
     totalEpisodes: integer("total_episodes").notNull().default(0),
+    /**
+     * Retired: nothing reads or writes this. A show's rating is the average of
+     * its visible reviews (`lib/reviews`). Kept so no migration is needed.
+     */
     rating: doublePrecision("rating").notNull().default(0),
     releasedAt: timestamp("released_at", { withTimezone: true, mode: "string" }),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),

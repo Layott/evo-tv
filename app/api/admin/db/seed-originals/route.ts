@@ -31,7 +31,6 @@ interface ShowSeed {
   primaryCreatorHandle: string;
   totalSeasons: number;
   totalEpisodes: number;
-  rating: number;
   releasedDaysAgo: number;
   tags: string[];
 }
@@ -55,7 +54,6 @@ const SHOWS: ShowSeed[] = [
     primaryCreatorHandle: "evotv-originals",
     totalSeasons: 2,
     totalEpisodes: 8,
-    rating: 8.6,
     releasedDaysAgo: 120,
     tags: ["Docuseries", "Africa", "Esports"],
   },
@@ -73,7 +71,6 @@ const SHOWS: ShowSeed[] = [
     primaryCreatorHandle: "otaku-talk",
     totalSeasons: 2,
     totalEpisodes: 12,
-    rating: 9.1,
     releasedDaysAgo: 90,
     tags: ["Anime", "Debate", "Weekly"],
   },
@@ -91,7 +88,6 @@ const SHOWS: ShowSeed[] = [
     primaryCreatorHandle: "cosplay-sunday",
     totalSeasons: 1,
     totalEpisodes: 6,
-    rating: 8.4,
     releasedDaysAgo: 45,
     tags: ["Anime", "Cosplay", "Build-along"],
   },
@@ -109,7 +105,6 @@ const SHOWS: ShowSeed[] = [
     primaryCreatorHandle: "lagos-lifestyle-pod",
     totalSeasons: 1,
     totalEpisodes: 8,
-    rating: 8.9,
     releasedDaysAgo: 30,
     tags: ["Lifestyle", "Podcast", "Lagos", "Audio-doc"],
   },
@@ -127,7 +122,6 @@ const SHOWS: ShowSeed[] = [
     primaryCreatorHandle: "tech-talk-africa",
     totalSeasons: 3,
     totalEpisodes: 24,
-    rating: 9.3,
     releasedDaysAgo: 200,
     tags: ["Lifestyle", "Tech", "Interview", "Long-form"],
   },
@@ -247,7 +241,6 @@ export async function POST() {
           primaryCreatorHandle: s.primaryCreatorHandle,
           totalSeasons: s.totalSeasons,
           totalEpisodes: s.totalEpisodes,
-          rating: s.rating,
           releasedAt: daysAgo(s.releasedDaysAgo),
           tags: s.tags,
         })

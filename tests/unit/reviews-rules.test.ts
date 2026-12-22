@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createReviewSchema, moderateReviewSchema, updateReviewSchema } from "@/lib/reviews/schema";
-import { summarize } from "@/lib/reviews/summary";
+import { byRating, summarize, summarizeByTarget } from "@/lib/reviews/summary";
 import { JsonLd, tvSeries, withReviews } from "@/lib/seo/json-ld";
 
 /** The rules of the Reviews model that need no database. The rest is in reviews-db.test.ts. */
@@ -64,5 +64,28 @@ describe("structured data", () => {
     expect(out.aggregateRating).toMatchObject({ ratingValue: 5, reviewCount: 1 });
     expect(out.review).toHaveLength(1);
     expect(JsonLd({ data: out })).toBeTruthy();
+  });
+});
+
+describe("ratings for many things", () => {
+  it("averages each thing on its own", () => {
+    const all = summarizeByTarget([
+      { targetId: "a", rating: 4, n: 1 },
+      { targetId: "b", rating: 2, n: 3 },
+      { targetId: "a", rating: 5, n: 1 },
+    ]);
+    expect(all.get("a")).toMatchObject({ average: 4.5, count: 2 });
+    expect(all.get("b")).toMatchObject({ average: 2, count: 3 });
+    expect(all.get("c")).toBeUndefined();
+  });
+
+  it("sorts best first and the unreviewed last", () => {
+    const list = [
+      { id: "none", rating: null, ratingCount: 0 },
+      { id: "good", rating: 4, ratingCount: 1 },
+      { id: "best", rating: 5, ratingCount: 1 },
+      { id: "liked", rating: 4, ratingCount: 9 },
+    ];
+    expect(list.sort(byRating).map((s) => s.id)).toEqual(["best", "liked", "good", "none"]);
   });
 });
