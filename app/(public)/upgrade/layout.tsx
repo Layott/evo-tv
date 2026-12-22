@@ -1,5 +1,6 @@
 import { UPGRADE_FAQ } from "@/lib/content/upgrade-faq";
-import { JsonLd, faqPage } from "@/lib/seo/json-ld";
+import { listTiers } from "@/lib/api/tiers";
+import { JsonLd, faqPage, product } from "@/lib/seo/json-ld";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -30,6 +31,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         answer a reader cannot see is a manual-action offence rather than a
         grey area, which is why both read from one module.
       */}
+      {/* The price range a searcher sees, from the plans on sale. */}
+      <JsonLd
+        data={product({
+          name: "EVO TV membership",
+          description: "Paid plans for watching EVO TV.",
+          path: "/upgrade",
+          currency: "NGN",
+          inStock: true,
+          variantPrices: listTiers()
+            .filter((t) => t.onSale && t.priceNgn > 0)
+            .map((t) => t.priceNgn),
+        })}
+      />
       <JsonLd data={faqPage(UPGRADE_FAQ.map((item) => ({ question: item.q, answer: item.a })))} />
       {children}
     </>

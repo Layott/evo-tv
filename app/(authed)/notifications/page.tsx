@@ -55,7 +55,7 @@ function Row({
       onClick={onClick}
       className={cn(
         "flex w-full items-start gap-3 border-b border-border p-4 text-left transition hover:bg-accent",
-        unread ? "bg-sky-500/5" : ""
+        unread ? "bg-card" : ""
       )}
     >
       <div className="relative shrink-0">

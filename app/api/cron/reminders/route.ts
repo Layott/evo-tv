@@ -6,6 +6,12 @@ import { sendExpoPushToUser } from "@/lib/api/expo-push";
 import { sendPushToUser } from "@/lib/push";
 import { createNotification } from "@/lib/api/notifications";
 import { writeAudit } from "@/lib/api/audit";
+import {
+  lapseEndedSubscriptions,
+  stopRenewalsForDeletedUsers,
+} from "@/lib/api/subscriptions";
+import { sendPremiumEndingReminders } from "@/lib/subscriptions/premium-ending";
+import { protectAllVideo } from "@/lib/access/gate";
 
 /**
  * EPG reminder fan-out.
@@ -173,8 +179,19 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const deletedRenewals = await stopRenewalsForDeletedUsers();
+  const premiumEnding = await sendPremiumEndingReminders();
+  const lapsed = await lapseEndedSubscriptions();
+  // Closes any video file still open. Not awaited: the first sweep of a long back catalogue outlasts the request.
+  void protectAllVideo()
+    .then((r) => r.failed && console.error("video files left open", r.failed))
+    .catch((err) => console.error("video sweep failed", (err as Error).message));
+
   return NextResponse.json({
     ok: true,
+    premiumEnding,
+    deletedRenewals,
+    lapsed,
     candidates: candidates.length,
     due: due.length,
     stamped,

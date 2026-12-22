@@ -248,7 +248,7 @@ export function LiveChat({
 
   const visibleMessages = subsOnly
     ? messages.filter(
-        (m) => m.userRole === "premium" || hasMinRole(m.userRole, "admin")
+        (m) => Boolean(m.memberPlan) || hasMinRole(m.userRole, "admin")
       )
     : messages;
 

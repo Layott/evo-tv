@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberResetEmail } from "@/lib/auth/reset-email";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/auth/form-field";
 import { authClient } from "@/lib/auth/client";
+import { signInErrorMessage } from "@/lib/auth/sign-in-errors";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -50,7 +52,7 @@ export default function ForgotPasswordPage() {
     });
 
     if (error) {
-      toast.error(error.message ?? "Could not send the code. Try again.");
+      toast.error(signInErrorMessage(error));
       return;
     }
 
@@ -60,7 +62,11 @@ export default function ForgotPasswordPage() {
     });
     // Carry the address forward so the reset screen does not ask for it twice.
     setTimeout(
-      () => router.push(`/reset-password?email=${encodeURIComponent(values.email)}`),
+      () => {
+        // Carried in this tab only: an address in a URL ends up in history and logs.
+        rememberResetEmail(values.email);
+        router.push("/reset-password");
+      },
       1200,
     );
   };
@@ -68,7 +74,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-3 text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-sky-500/25 text-sky-100">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-sky-400">
           {sent ? (
             <CheckCircle2 className="size-6 text-sky-400" />
           ) : (
@@ -88,7 +94,7 @@ export default function ForgotPasswordPage() {
       {!sent ? (
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4 rounded-2xl border border-border bg-card/50 p-6"
+          className="space-y-4 rounded-2xl bg-card/50 p-6"
           noValidate
         >
           <TextField
@@ -98,21 +104,22 @@ export default function ForgotPasswordPage() {
             autoComplete="email"
             placeholder="you@example.com"
             error={errors.email?.message}
+            className="h-12 border-0 bg-muted/60"
             {...register("email")}
           />
 
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="h-11 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
+            className="h-12 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
           >
             {isSubmitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                Sending link…
+                Sending code…
               </>
             ) : (
-              "Send reset link"
+              "Send code"
             )}
           </Button>
         </form>

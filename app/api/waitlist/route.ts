@@ -3,12 +3,14 @@ import { eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { BOT_CHECK_HEADER, BOT_CHECK_MESSAGES, verifyBotCheck } from "@/lib/bot-check";
 
 /**
  * Public pre-launch waitlist with email confirmation (double opt-in).
  *
  *   GET  /api/waitlist?username=foo   -> { available: boolean }
  *   POST /api/waitlist { email, username }  -> reserve + email a verify link
+ *        (needs a solved bot check in `x-bot-check`, R68: it sends mail)
  *
  * A username is "held" while it is verified, or unverified but reserved within
  * the last 24 hours. After 24 hours unverified, it opens up for someone else.
@@ -22,7 +24,7 @@ const HOLD_MS = 24 * 60 * 60 * 1000;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, X-Bot-Check",
 };
 
 function json(body: unknown, status = 200) {
@@ -114,6 +116,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const check = await verifyBotCheck(req.headers.get(BOT_CHECK_HEADER));
+  if (!check.ok) {
+    return json(
+      { status: "error", code: check.code, message: BOT_CHECK_MESSAGES[check.code], error: BOT_CHECK_MESSAGES[check.code] },
+      403,
+    );
+  }
+
   const origin = new URL(req.url).origin;
   const body = (await req.json().catch(() => null)) as {
     email?: unknown;

@@ -55,6 +55,9 @@ export const RANK: Record<PlatformRole, number> = {
 
 const VALID_ROLES = Object.keys(RANK) as PlatformRole[];
 
+/** Every role, for schemas. A route that typed its own list left two roles out. */
+export const PLATFORM_ROLES = VALID_ROLES as [PlatformRole, ...PlatformRole[]];
+
 export function isPlatformRole(value: unknown): value is PlatformRole {
   return (
     typeof value === "string" && (VALID_ROLES as readonly string[]).includes(value)
@@ -84,6 +87,8 @@ export interface RoleInfo {
   label: string;
   /** One line, in the words an operator granting it would use. */
   summary: string;
+  /** One line to the person receiving the role, for the emails. */
+  recipient: string;
   /** True for the tiers that can reach the admin dashboard at all. */
   isStaff: boolean;
   /** Whether this role can be handed out from the roster screen. */
@@ -94,6 +99,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "guest",
     label: "Guest",
+    recipient: "You can browse EVO TV without signing in.",
     summary:
       "Signed out. Never granted: giving it to an account locks it out rather than demoting it.",
     isStaff: false,
@@ -102,6 +108,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "user",
     label: "User",
+    recipient: "You can watch the free content on EVO TV with your account.",
     summary: "A normal account. Free content only.",
     isStaff: false,
     assignable: true,
@@ -109,6 +116,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "premium",
     label: "Premium",
+    recipient: "You can watch everything on EVO TV, including the content behind the paywall.",
     summary: "Past the paywall. Granted here only for comps and staff; paying members get it from Paystack.",
     isStaff: false,
     assignable: true,
@@ -116,6 +124,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "creator",
     label: "Creator",
+    recipient: "You are set up as an EVO TV content partner.",
     summary:
       "A content partner. Not assignable: every creator screen is still Coming Soon, so granting it changes nothing a person can see.",
     isStaff: false,
@@ -127,6 +136,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "support_admin",
     label: "Support",
+    recipient: "You can look up accounts and orders to help people who write in.",
     summary: "Reads accounts and orders to answer tickets. Changes nothing that a viewer sees.",
     isStaff: true,
     assignable: true,
@@ -134,6 +144,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "programmer",
     label: "Programmer",
+    recipient: "You can plan what airs: shows, episodes, the library, the calendar and the schedule.",
     summary:
       "Plans what airs: shows, episodes, library, calendar and the schedule. No streams, no money, no roles.",
     isStaff: true,
@@ -142,6 +153,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "broadcast_op",
     label: "Broadcast",
+    recipient: "You can run the control room: live streams, stream keys, playout and ending a broadcast.",
     summary:
       "The control room: streams, ingest keys, playout and ending a broadcast. Nothing editorial.",
     isStaff: true,
@@ -150,6 +162,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "moderator",
     label: "Moderator",
+    recipient: "You can look after the community: chat, reports and sanctions.",
     summary:
       "Chat, reports and sanctions, plus read access to the library. Cannot publish or change the schedule.",
     isStaff: true,
@@ -158,6 +171,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "finance_admin",
     label: "Finance",
+    recipient: "You can see and manage orders, subscriptions and payouts.",
     summary: "Orders, subscriptions and payouts. No editorial control.",
     isStaff: true,
     assignable: true,
@@ -165,6 +179,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "admin",
     label: "Admin",
+    recipient: "You can manage shows, the schedule, streams, ads and the team's roles.",
     summary:
       "Everything a viewer sees: shows, schedule, streams, ads, roles. Can add other admins.",
     isStaff: true,
@@ -173,6 +188,7 @@ export const ROLE_CATALOG: RoleInfo[] = [
   {
     value: "head_admin",
     label: "Head admin",
+    recipient: "You have full control of EVO TV, including the activity log and the other admins.",
     summary:
       "Admin, plus the audit log in full and the only role that can grant head admin.",
     isStaff: true,

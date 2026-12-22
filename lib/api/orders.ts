@@ -1,6 +1,7 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { claimDiscount, recordRedemption, type AppliedDiscount } from "@/lib/discounts/service";
 import type { Order, OrderItem, OrderStatus } from "@/lib/types";
 
 const SHIPPING_FLAT_NGN = 2_500;
@@ -27,6 +28,7 @@ function toOrder(r: typeof schema.orders.$inferSelect): Order {
     items: r.items,
     subtotalNgn: r.subtotalNgn,
     shippingNgn: r.shippingNgn,
+    discountNgn: Math.max(0, r.subtotalNgn + r.shippingNgn - r.totalNgn),
     totalNgn: r.totalNgn,
     shipping: {
       fullName: shipping.fullName,
@@ -76,6 +78,8 @@ export interface CreateOrderInput {
     country: string;
   };
   paymentProvider: "paystack" | "mock" | "stripe";
+  /** The code the buyer typed. What it is worth is decided here, never sent. */
+  discountCode?: string;
 }
 
 export class OrderValidationError extends Error {
@@ -95,20 +99,29 @@ export class OrderValidationError extends Error {
   }
 }
 
+export interface PricedCart {
+  items: OrderItem[];
+  subtotalNgn: number;
+  shippingNgn: number;
+}
+
 /**
- * Validate stock, compute subtotal/shipping/total, insert an `orders` row in
- * `pending` state, and return the persisted order. Payment init is handled by
- * the caller via `getProvider().initCheckout`.
+ * What the lines cost, from the products table alone (R73). The quote and the
+ * order both price through here. A quote skips the stock check: running out is
+ * said when the order is placed.
  */
-export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  if (!input.items.length) {
+export async function priceCart(
+  lines: CreateOrderItemInput[],
+  { checkStock = true }: { checkStock?: boolean } = {},
+): Promise<PricedCart> {
+  if (!lines.length) {
     throw new OrderValidationError("empty_cart", "Cart is empty");
   }
 
-  const enrichedItems: OrderItem[] = [];
+  const items: OrderItem[] = [];
   let subtotalNgn = 0;
 
-  for (const line of input.items) {
+  for (const line of lines) {
     const product = (
       await db
         .select()
@@ -145,7 +158,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       variantId = variant.id;
     }
 
-    if (variantInventory < line.qty) {
+    if (checkStock && variantInventory < line.qty) {
       throw new OrderValidationError(
         "out_of_stock",
         `Insufficient stock for ${product.name}`,
@@ -154,7 +167,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       );
     }
 
-    enrichedItems.push({
+    items.push({
       productId: product.id,
       productName: product.name,
       variantId,
@@ -166,23 +179,35 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     subtotalNgn += unitPriceNgn * line.qty;
   }
 
-  const shippingNgn = computeShipping(subtotalNgn);
-  const totalNgn = subtotalNgn + shippingNgn;
+  return { items, subtotalNgn, shippingNgn: computeShipping(subtotalNgn) };
+}
 
+/**
+ * Insert an `orders` row in `pending` state at the server's price, with the
+ * code's use recorded in the same transaction. Payment init is the caller's.
+ */
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  const cart = await priceCart(input.items);
   const id = genOrderId();
-  const paymentRef = id.replace(/^ord_/, "ord_");
-  const createdAt = new Date().toISOString();
 
-  await db
-    .insert(schema.orders)
-    .values({
+  await db.transaction(async (tx) => {
+    let discount: AppliedDiscount | null = null;
+    if (input.discountCode) {
+      discount = await claimDiscount(tx, {
+        code: input.discountCode,
+        userId: input.userId,
+        subtotalNgn: cart.subtotalNgn,
+      });
+    }
+
+    await tx.insert(schema.orders).values({
       id,
       userId: input.userId,
       status: "pending",
-      items: enrichedItems,
-      subtotalNgn,
-      shippingNgn,
-      totalNgn,
+      items: cart.items,
+      subtotalNgn: cart.subtotalNgn,
+      shippingNgn: cart.shippingNgn,
+      totalNgn: cart.subtotalNgn - (discount?.amountOffNgn ?? 0) + cart.shippingNgn,
       shipping: {
         fullName: input.shipping.fullName,
         phone: input.shipping.phone,
@@ -193,19 +218,22 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         country: input.shipping.country,
       },
       paymentProvider: input.paymentProvider,
-      paymentRef,
-      createdAt,
+      paymentRef: id,
+      createdAt: new Date().toISOString(),
       trackingNumber: null,
     });
 
-  const row = (
-    await db
-      .select()
-      .from(schema.orders)
-      .where(eq(schema.orders.id, id))
-      .limit(1)
-  )[0];
-  return toOrder(row!);
+    if (discount) {
+      await recordRedemption(tx, {
+        codeId: discount.codeId,
+        userId: input.userId,
+        orderId: id,
+        amountOffNgn: discount.amountOffNgn,
+      });
+    }
+  });
+
+  return (await getOrderById(id))!;
 }
 
 export async function getOrderById(id: string): Promise<Order | null> {

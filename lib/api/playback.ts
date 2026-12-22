@@ -6,9 +6,11 @@ import type { Clip, Episode, Show, Stream, Vod } from "@/lib/types";
 import { db, schema } from "@/lib/db";
 import { episodeAccess } from "@/lib/api/episode-access";
 import { isReleased } from "@/lib/api/release";
-import { getCurrentUser } from "@/lib/auth/guards";
+import { getCurrentUser, getSession } from "@/lib/auth/guards";
+import { decide, itemKey, vodTarget, type Decision, type PaidBook } from "@/lib/access/rules";
+import { loadPaidBook } from "@/lib/access/service";
+import { gatedVideoUrl, liveMasterUrl, type Holder } from "@/lib/access/gate";
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
-import { playbackUrlFor, vodPlaybackUrlFor } from "@/lib/video/playback-url";
 import { hasMinRole } from "@/lib/auth/roles";
 
 /**
@@ -31,44 +33,57 @@ export type Gated<T> = T & { readonly __playbackGated?: true };
  * live state are what a shared link needs to render a preview and what a search
  * engine needs to index the page, and none of it is the broadcast itself.
  */
-export function stripPlayback<T extends Pick<Stream, "id" | "hlsUrl">>(
+export function stripPlayback<T extends Pick<Stream, "id" | "hlsUrl"> & { isPremium?: boolean }>(
   stream: T,
-  viewer: PlaybackViewer | boolean,
-): Gated<T & { requiresAuth?: true }> {
-  // Call sites used to pass a bare `signedIn`. Both still work, because the
-  // only thing that changes for a caller with no viewer to hand over is that
-  // the URL comes back without an HD ticket, which is the safe answer.
-  const resolved: PlaybackViewer =
-    typeof viewer === "boolean"
-      ? { signedIn: viewer, premium: false, hd: false, earlyAccess: false, admin: false }
-      : viewer;
+  viewer: PlaybackViewer,
+): Gated<T & SaleMarks & { requiresAuth?: true; requiresPremium?: true }> {
+  const sale = decide(viewer.book, { type: "stream", id: stream.id });
 
-  if (!resolved.signedIn) {
+  if (!viewer.signedIn) {
     return {
       ...stream,
       hlsUrl: "",
       // Explicit, so a client can tell "no video source configured yet" apart
       // from "you are not allowed to see it" and say the right thing.
       requiresAuth: true as const,
+      ...marks(sale),
     };
   }
 
+  // Sold on its own: a plan does not open it unless the admin said so.
+  if (!sale.paid && stream.isPremium && !viewer.premium) {
+    return { ...stream, hlsUrl: "", requiresPremium: true as const };
+  }
+
   /*
-   * The playback URL is ours, not nginx's.
-   *
-   * nginx advertises every rung it knows about and cannot tell who is asking,
-   * so handing its master out is handing out 1080p to anybody who signs up for
-   * free. The route this points at serves the same manifest with the premium
-   * rungs removed for viewers who have not paid for them.
+   * The playback URL is ours, never nginx's: the edge refuses nginx's own address. Ours carries a token bound to
+   * this session, and the master it points at drops the premium rungs for viewers who have not paid for them.
+   * An address that is not our ingest (a pasted manifest) cannot be closed and is passed on as it is.
    */
-  return { ...stream, hlsUrl: playbackUrlFor(stream.id, stream.hlsUrl, resolved.hd) };
+  const base = process.env.RTMP_HLS_BASE_URL?.replace(/\/+$/, "");
+  const ours = Boolean(base && stream.hlsUrl?.startsWith(`${base}/`));
+  if (sale.paid) {
+    const open = sale.allowed && ours && viewer.holder;
+    return { ...stream, hlsUrl: open ? liveMasterUrl(stream.id, viewer.holder!) : "", ...marks(sale) };
+  }
+  if (!ours) return { ...stream };
+  return { ...stream, hlsUrl: viewer.holder ? liveMasterUrl(stream.id, viewer.holder) : "" };
 }
 
-export function stripPlaybackAll<T extends Pick<Stream, "id" | "hlsUrl">>(
+export function stripPlaybackAll<T extends Pick<Stream, "id" | "hlsUrl"> & { isPremium?: boolean }>(
   streams: T[],
-  viewer: PlaybackViewer | boolean,
-): Array<Gated<T & { requiresAuth?: true }>> {
+  viewer: PlaybackViewer,
+): Array<Gated<T & SaleMarks & { requiresAuth?: true; requiresPremium?: true }>> {
   return streams.map((s) => stripPlayback(s, viewer));
+}
+
+/** The live address this viewer may play, or null when their sign-in, plan or purchase does not open it. */
+export function liveAddress(
+  stream: Pick<Stream, "id" | "hlsUrl"> & { isPremium?: boolean },
+  viewer: PlaybackViewer,
+): Gated<{ hlsUrl: string }> | null {
+  const { hlsUrl, requiresAuth, requiresPremium, requiresPurchase } = stripPlayback(stream, viewer);
+  return requiresAuth || requiresPremium || requiresPurchase || !hlsUrl ? null : { hlsUrl };
 }
 
 /* ------------------------------------------------------------------ */
@@ -91,11 +106,40 @@ export interface PlaybackViewer {
   earlyAccess: boolean;
   /** Staff. Audience numbers are theirs and nobody else's. */
   admin: boolean;
+  /** What is sold on its own, and what this viewer has bought. */
+  book: PaidBook;
+  /** Who a video address is bound to. Absent when there is no session to bind (signed out, or an API key). */
+  holder?: Holder;
+}
+
+/** How a client knows an item is sold on its own, and whether this viewer still has to buy it. */
+export type SaleMarks = {
+  paid?: true;
+  requiresPurchase?: true;
+  /** When a bought pass ends; null is forever. */
+  accessExpiresAt?: string | null;
+};
+
+function marks(sale: Decision): SaleMarks {
+  if (!sale.paid) return {};
+  if (!sale.allowed) return { paid: true, requiresPurchase: true };
+  return { paid: true, ...(sale.grant === "purchase" ? { accessExpiresAt: sale.expiresAt } : {}) };
 }
 
 export async function resolveViewer(): Promise<PlaybackViewer> {
-  const user = await getCurrentUser();
-  if (!user) return { signedIn: false, premium: false, hd: false, earlyAccess: false, admin: false };
+  const session = await getSession();
+  const user = session?.user ?? (await getCurrentUser());
+  if (!user) {
+    return { signedIn: false, premium: false, hd: false, earlyAccess: false, admin: false, book: await loadPaidBook(null) };
+  }
+  return viewerFor(user, session?.session?.id);
+}
+
+/** The same facts for a known account and session: what the delivery gate judges with (lib/access/check.ts). */
+export async function viewerFor(
+  user: { id: string; role?: string | null },
+  sessionId: string | undefined,
+): Promise<PlaybackViewer> {
   const entitlements = await getEntitlements(user.id, user.role).catch(
     () => NO_ENTITLEMENTS,
   );
@@ -104,7 +148,9 @@ export async function resolveViewer(): Promise<PlaybackViewer> {
     premium: entitlements.premiumContent,
     hd: entitlements.hdPlayback,
     earlyAccess: entitlements.earlyAccess,
-    admin: hasMinRole((user as { role?: string }).role, "admin"),
+    admin: hasMinRole(user.role ?? undefined, "admin"),
+    book: await loadPaidBook(user),
+    holder: sessionId ? { userId: user.id, sessionId, hd: entitlements.hdPlayback } : undefined,
   };
 }
 
@@ -136,13 +182,13 @@ export async function resolveViewer(): Promise<PlaybackViewer> {
  * ladder and was never a security boundary. This is the boundary.
  */
 export function stripVodPlayback<
-  T extends Pick<Vod, "hlsUrl" | "mp4Url" | "isPremium"> & {
+  T extends Sellable & {
     publishAt?: string | null;
   },
 >(
   vod: T,
   viewer: PlaybackViewer,
-): Gated<T & {
+): Gated<T & SaleMarks & {
   requiresAuth?: true;
   requiresPremium?: true;
   comingSoon?: true;
@@ -158,22 +204,29 @@ export function stripVodPlayback<
   if (vod.publishAt && new Date(vod.publishAt).getTime() > Date.now()) {
     return { ...vod, hlsUrl: "", mp4Url: "", comingSoon: true as const };
   }
+  const sale = decide(viewer.book, vodTarget(vod));
   if (!viewer.signedIn) {
-    return { ...vod, hlsUrl: "", mp4Url: "", requiresAuth: true as const };
+    return { ...vod, hlsUrl: "", mp4Url: "", requiresAuth: true as const, ...marks(sale) };
+  }
+  if (sale.paid) {
+    const url = sale.allowed ? (gatedVideoUrl("vod", vod.id, [vod.hlsUrl, vod.mp4Url], viewer.holder) ?? "") : "";
+    return { ...vod, hlsUrl: url, mp4Url: "", ...marks(sale) };
   }
   if (vod.isPremium && !viewer.premium) {
     return { ...vod, hlsUrl: "", mp4Url: "", requiresPremium: true as const };
   }
-  // A replay's master is ours and drops HD rungs per viewer, so it is handed out absolute and ticketed.
-  return { ...vod, hlsUrl: vodPlaybackUrlFor(vod.hlsUrl, viewer) };
+  // A replay or an uploaded file is played through our address; an outside link is all we have to hand on.
+  const url = gatedVideoUrl("vod", vod.id, [vod.hlsUrl, vod.mp4Url], viewer.holder);
+  return url === null ? { ...vod } : { ...vod, hlsUrl: url, mp4Url: "" };
 }
 
-export function stripVodPlaybackAll<
-  T extends Pick<Vod, "hlsUrl" | "mp4Url" | "isPremium">,
->(
+/** The fields a video needs for a decision: a replay is also sold with its channel. */
+type Sellable = Pick<Vod, "id" | "streamId" | "isReplay" | "publishedAt" | "durationSec" | "hlsUrl" | "mp4Url" | "isPremium">;
+
+export function stripVodPlaybackAll<T extends Sellable>(
   vods: T[],
   viewer: PlaybackViewer,
-): Array<Gated<T & { requiresAuth?: true; requiresPremium?: true }>> {
+): Array<Gated<T & SaleMarks & { requiresAuth?: true; requiresPremium?: true }>> {
   return vods.map((v) => stripVodPlayback(v, viewer));
 }
 
@@ -197,27 +250,34 @@ export function stripEpisodePlayback<T extends Episode>(
   episode: T,
   show: Pick<Show, "isPremium">,
   viewer: PlaybackViewer,
-): Gated<T & EpisodeLock> {
+): Gated<T & SaleMarks & EpisodeLock> {
+  const sale = decide(viewer.book, { type: "episode", id: episode.id });
   const access = episodeAccess(episode, show, {
     premiumContent: viewer.premium,
     earlyAccess: viewer.earlyAccess,
   });
   const opens = access.availableAt ? { availableAt: access.availableAt } : {};
   if (access.reason === "unaired") return { ...episode, hlsUrl: "", comingSoon: true as const, ...opens };
-  if (!viewer.signedIn) return { ...episode, hlsUrl: "", requiresAuth: true as const, ...opens };
+  if (!viewer.signedIn) return { ...episode, hlsUrl: "", requiresAuth: true as const, ...opens, ...marks(sale) };
+  // Bought on its own, it plays from the day it airs, early access or not.
+  if (sale.paid) {
+    const url = sale.allowed ? (gatedVideoUrl("episode", episode.id, [episode.hlsUrl], viewer.holder) ?? "") : "";
+    return { ...episode, hlsUrl: url, ...marks(sale) };
+  }
   if (!access.canWatch) return { ...episode, hlsUrl: "", requiresPremium: true as const, ...opens };
-  return { ...episode, hlsUrl: vodPlaybackUrlFor(episode.hlsUrl, viewer) };
+  const url = gatedVideoUrl("episode", episode.id, [episode.hlsUrl], viewer.holder);
+  return { ...episode, hlsUrl: url ?? episode.hlsUrl };
 }
 
 /* ------------------------------------------------------------------ */
 /* Clips                                                              */
 /* ------------------------------------------------------------------ */
 
-type ClipLock = "comingSoon" | "paid";
+type ClipLock = "comingSoon" | "paid" | "unbought";
 
 /**
- * What stands between this viewer and each clip, judged by what it was cut from: not out yet (nobody), or paid for
- * or in its early access window (not this viewer). A clip missing from the answer plays.
+ * What stands between this viewer and each clip, judged by what it was cut from: not out yet (nobody), sold on its
+ * own and not bought, or paid for by plan (or in its early access window). A clip missing from the answer plays.
  */
 async function clipLocks(ids: string[], viewer: PlaybackViewer): Promise<Map<string, ClipLock>> {
   const locks = new Map<string, ClipLock>();
@@ -226,6 +286,8 @@ async function clipLocks(ids: string[], viewer: PlaybackViewer): Promise<Map<str
     .select({
       id: schema.clips.id,
       episodeId: schema.clips.episodeId,
+      vodId: schema.clips.vodId,
+      streamId: schema.clips.streamId,
       vod: schema.vods.isPremium,
       vodPublishAt: schema.vods.publishAt,
       episode: schema.episodes.isPremium,
@@ -250,27 +312,42 @@ async function clipLocks(ids: string[], viewer: PlaybackViewer): Promise<Map<str
         )
       : null;
     const paidSource = r.vod || r.stream || (!r.episodeId && r.show);
+    const sold = [
+      r.vodId ? ({ type: "vod", id: r.vodId } as const) : null,
+      r.episodeId ? ({ type: "episode", id: r.episodeId } as const) : null,
+      r.streamId ? ({ type: "stream", id: r.streamId } as const) : null,
+    ].filter((s) => s !== null && viewer.book.onSale.has(itemKey(s.type, s.id)));
     if (!isReleased(r.vodPublishAt) || episode?.reason === "unaired") locks.set(r.id, "comingSoon");
-    else if ((episode && !episode.canWatch) || (paidSource && !viewer.premium)) locks.set(r.id, "paid");
+    else if (sold.length > 0) {
+      const bought = sold.every((s) => {
+        const sale = decide(viewer.book, s!);
+        return sale.paid && sale.allowed;
+      });
+      if (!bought) locks.set(r.id, "unbought");
+    } else if ((episode && !episode.canWatch) || (paidSource && !viewer.premium)) locks.set(r.id, "paid");
   }
   return locks;
 }
 
 /**
- * A clip is a free highlight and plays for anybody, unless what it was cut from is paid for or not out yet: then the
- * file goes only to somebody who may watch the source.
+ * A clip is a free highlight and plays for any signed-in viewer, unless what it was cut from is paid for or not out
+ * yet: then the file goes only to somebody who may watch the source.
  */
 export async function stripClipPlaybackAll<T extends Pick<Clip, "id" | "mp4Url">>(
   clips: T[],
   viewer: PlaybackViewer,
-): Promise<Array<Gated<T & { requiresAuth?: true; requiresPremium?: true; comingSoon?: true }>>> {
+): Promise<Array<Gated<T & SaleMarks & { requiresAuth?: true; requiresPremium?: true; comingSoon?: true }>>> {
   const locks = await clipLocks(clips.map((c) => c.id), viewer);
   return clips.map((c) => {
     const lock = locks.get(c.id);
-    if (!lock) return { ...c };
     if (lock === "comingSoon") return { ...c, mp4Url: "", comingSoon: true as const };
-    return viewer.signedIn
-      ? { ...c, mp4Url: "", requiresPremium: true as const }
-      : { ...c, mp4Url: "", requiresAuth: true as const };
+    // Signed out plays nothing, free highlights included.
+    if (!viewer.signedIn) return { ...c, mp4Url: "", requiresAuth: true as const };
+    if (!lock) return { ...c, mp4Url: gatedVideoUrl("clip", c.id, [c.mp4Url], viewer.holder) ?? c.mp4Url };
+    const why =
+      lock === "unbought"
+        ? { paid: true as const, requiresPurchase: true as const }
+        : { requiresPremium: true as const };
+    return { ...c, mp4Url: "", ...why };
   });
 }

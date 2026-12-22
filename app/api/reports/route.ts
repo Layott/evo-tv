@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { listScheduleForDay } from "@/lib/api/schedule";
 import { zonedDateKey } from "@/lib/epg/grid";
 import { getStreamById } from "@/lib/api/streams";
+import { reviewsByIds } from "@/lib/reviews/service";
 
 /**
  * What was on air, in the channel's own terms, at the moment of the report.
@@ -58,7 +59,7 @@ async function onAirContext(
   }
 }
 
-const TARGET_TYPES = ["stream", "vod", "clip", "user", "chat_message", "party"] as const;
+const TARGET_TYPES = ["stream", "vod", "clip", "user", "chat_message", "party", "review"] as const;
 const CATEGORIES = [
   "spam",
   "abuse",
@@ -115,6 +116,17 @@ export async function POST(req: NextRequest) {
       { error: "Cannot report yourself" },
       { status: 400 },
     );
+  }
+
+  // A review report must point at a review that is up, and not your own.
+  if (targetType === "review") {
+    const review = (await reviewsByIds([targetId])).get(targetId);
+    if (!review || review.status !== "visible") {
+      return NextResponse.json({ error: "That review was not found" }, { status: 404 });
+    }
+    if (review.userId === user.id) {
+      return NextResponse.json({ error: "Cannot report your own review" }, { status: 400 });
+    }
   }
 
   const id = "rpt_" + crypto.randomBytes(8).toString("hex");

@@ -55,7 +55,7 @@ async function makeSink() {
     credentials: { accessKeyId: env("SPACES_KEY"), secretAccessKey: env("SPACES_SECRET") },
   });
   return {
-    async put(key, file, contentType) {
+    async put(key, file, contentType, isPrivate = false) {
       const body = await fs.readFile(file);
       await client.send(
         new PutObjectCommand({
@@ -63,8 +63,9 @@ async function makeSink() {
           Key: key,
           Body: body,
           ContentType: contentType,
-          // Media in this bucket is world-readable (lib/storage/spaces.ts); a segment never changes once written.
-          ACL: "public-read",
+          // Segments are private: the app hands them out as short signed links to signed-in viewers. The thumbnail is
+          // public. A segment never changes once written.
+          ACL: isPrivate ? "private" : "public-read",
           CacheControl: "public, max-age=31536000, immutable",
         }),
       );
@@ -165,7 +166,7 @@ async function collect(rec, rungs, sink) {
     if (fresh.length === 0) continue;
 
     const planned = fresh.map((s, i) => ({ ...s, seq: resume.nextSeq + i, key: segmentKey(rec.storagePrefix, rung, resume.nextSeq + i) }));
-    const results = await mapLimit(planned, UPLOAD_PARALLEL, (s) => sink.put(s.key, s.file, "video/mp2t"));
+    const results = await mapLimit(planned, UPLOAD_PARALLEL, (s) => sink.put(s.key, s.file, "video/mp2t", true));
     // Report only the unbroken run that made it, so the sequence never has a hole the next pass cannot fill.
     const firstFail = results.findIndex((r) => r instanceof Error);
     const ok = firstFail === -1 ? planned : planned.slice(0, firstFail);

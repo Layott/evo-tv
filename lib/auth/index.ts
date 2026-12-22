@@ -2,14 +2,32 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { db } from "@/lib/db";
 import * as schema from "@/db/schema";
 import { isAccountBlocked } from "@/lib/sanctions";
+import { requireBotCheck } from "./bot-check-hook";
+import { BOT_CHECK_HEADER } from "@/lib/bot-check";
+import {
+  CODE_ATTEMPTS,
+  CODE_LIFETIME_SEC,
+  codeAfter,
+  codeBefore,
+  signupCountry,
+} from "./email-code";
+import { applyInvitationAfter } from "./invitation-hook";
 import { sendEmail } from "@/lib/email/send";
-import { changeEmailRequested, verifyEmail } from "@/lib/email/messages";
+import { changeEmailRequested, signupCodeEmail, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
 import { SESSION_MAX_AGE_SEC, SESSION_UPDATE_AGE_SEC } from "./idle";
+import {
+  claimOnEmailCode,
+  claimOnPasswordReset,
+  claimOnSocialLink,
+  isFromBeforeClaim,
+  sessionCacheVersion,
+} from "./account-claim";
 
 /**
  * Origins allowed to drive auth from a browser.
@@ -67,6 +85,23 @@ const TRUSTED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
  */
 export const AUTH_BASE_URL = (process.env.BETTER_AUTH_URL ?? "http://localhost:3060").replace(/\/+$/, "");
 
+/** A fresh code for somebody whose sign-in was just refused (see email-code.ts). */
+async function sendSignupCode(email: string): Promise<void> {
+  await auth.api.sendVerificationOTP({ body: { email, type: "email-verification" } });
+}
+
+/** Profiles are written by their own service; a miss leaves the default. */
+async function saveSignupCountry(ctx: Parameters<typeof signupCountry>[0]): Promise<void> {
+  const found = signupCountry(ctx);
+  if (!found) return;
+  try {
+    const { updateProfile } = await import("@/lib/api/users");
+    await updateProfile(found.userId, { country: found.country });
+  } catch (err) {
+    console.warn("[auth] sign-up country not saved", err);
+  }
+}
+
 export const auth = betterAuth({
   baseURL: AUTH_BASE_URL,
   ...(TRUSTED_ORIGINS.length > 0 ? { trustedOrigins: TRUSTED_ORIGINS } : {}),
@@ -82,10 +117,31 @@ export const auth = betterAuth({
   secret: process.env.AUTH_SECRET ?? "dev_secret",
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: false,
+    /*
+     * SIGN-UP CODE. An account made with email and password cannot be used
+     * until its 6 digit code is entered. Before this, anyone could register
+     * somebody else's address with a password of their own.
+     * Owner, 22 December 2026: "send a code when they sign up for them to input
+     * as part of sign up process".
+     * Sign-up makes no session, and sign-in to an unverified account is refused
+     * with EMAIL_NOT_VERIFIED. Google arrives already verified.
+     */
+    requireEmailVerification: true,
     minPasswordLength: 8,
-    autoSignIn: true,
+    // A reset is what somebody does when another person has the account.
+    revokeSessionsOnPasswordReset: true,
+    // Runs before the address is marked verified: see account-claim.ts.
+    onPasswordReset: async ({ user }) => {
+      await claimOnPasswordReset(user.id);
+    },
   },
+  /*
+   * Google or Apple may join an account whose address was never verified.
+   * Better Auth 1.7 refuses that by default, which would lock the owner of the
+   * inbox out of an account somebody else registered. It is safe here because
+   * account-claim.ts removes the unproven password and sessions first.
+   */
+  account: { accountLinking: { requireLocalEmailVerified: false } },
   // Phase 8.1 SSO providers. Each block activates only when both env vars
   // are present - keeps the auth instance bootable without creds in dev.
   socialProviders: {
@@ -117,7 +173,7 @@ export const auth = betterAuth({
     // Kept at or below `updateAge`: a request served from the cached cookie
     // never reaches the database, so it neither slides the session nor lets
     // the idle check see it.
-    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC },
+    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC, version: sessionCacheVersion },
   },
   rateLimit: {
     enabled: true,
@@ -128,13 +184,20 @@ export const auth = betterAuth({
       "/sign-up/email": { window: 60, max: 5 },
       "/forget-password": { window: 60, max: 3 },
       "/reset-password": { window: 60, max: 5 },
+      // SIGN-UP CODE: sending mail is the costly one; checking allows the five
+      // tries a code has, plus typos on a second code.
+      "/email-otp/send-verification-otp": { window: 60, max: 3 },
+      "/email-otp/verify-email": { window: 60, max: 10 },
+      "/email-otp/check-verification-otp": { window: 60, max: 10 },
     },
   },
   /**
    * Verification links, which the platform had no configuration for at all.
    *
-   * Sign-up deliberately does not require a verified address, and that stays
-   * true. But `changeEmail` refuses to run without this block, so asking to
+   * Sign-up is verified by code, not by link (SIGN-UP CODE above; this comment
+   * said verification was not required until 22 December 2026), so no link is
+   * sent on sign-up or sign-in. But `changeEmail` refuses to run without this
+   * block, so asking to
    * change your email answered "Verification email isn't enabled" and nothing
    * happened, which is a strange thing to tell somebody who never asked for
    * verification.
@@ -143,6 +206,10 @@ export const auth = betterAuth({
    * this works in development without a mail provider.
    */
   emailVerification: {
+    // SIGN-UP CODE: the code replaces the link, and entering it signs in.
+    sendOnSignUp: false,
+    sendOnSignIn: false,
+    autoSignInAfterVerification: true,
     async sendVerificationEmail({
       user,
       url,
@@ -176,11 +243,8 @@ export const auth = betterAuth({
      * handle, so people were looking at one they had never used. With the real
      * one now on screen, the obvious next question is how to change it.
      *
-     * Verification is deliberately not required here, matching
-     * `emailAndPassword.requireEmailVerification: false` above. Turning it on
-     * for this one flow would leave somebody signed in with an address they can
-     * no longer use if the mail never arrives, which is a worse failure than
-     * the one it guards against on a platform that does not verify at sign-up.
+     * The new address is only written once its link is clicked, so mail that
+     * never arrives leaves the old, working address in place.
      */
     changeEmail: {
       enabled: true,
@@ -256,14 +320,43 @@ export const auth = betterAuth({
     bearer(),
     emailOTP({
       otpLength: 6,
-      expiresIn: 600, // 10 minutes
+      expiresIn: CODE_LIFETIME_SEC,
+      allowedAttempts: CODE_ATTEMPTS,
+      // Never readable in the database (R63).
+      storeOTP: "encrypted",
       sendVerificationOnSignUp: true,
+      // Signing in by code must not create an account: that would be a second
+      // way to sign up, with no bot check on it.
+      disableSignUp: true,
       async sendVerificationOTP({ email, otp, type }) {
-        const { subject, text, html } = renderOtpEmail({ otp, type });
+        const { subject, text, html } =
+          type === "email-verification"
+            ? signupCodeEmail({ code: otp, minutes: CODE_LIFETIME_SEC / 60 })
+            : renderOtpEmail({ otp, type });
         await sendEmail({ to: email, subject, text, html });
       },
     }),
   ],
+
+  hooks: {
+    // Sign-up is refused without a solved bot check (R68). Then SIGN-UP CODE,
+    // then a change-of-address link from before the account was claimed.
+    before: createAuthMiddleware(async (ctx) => {
+      await requireBotCheck(ctx.path, ctx.headers?.get(BOT_CHECK_HEADER));
+      await codeBefore(ctx);
+      if (ctx.path !== "/verify-email") return;
+      const token = (ctx.query as { token?: string } | undefined)?.token;
+      if (token && (await isFromBeforeClaim(token))) {
+        throw new APIError("UNAUTHORIZED", { code: "INVALID_TOKEN", message: "Invalid token" });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      await codeAfter(ctx, sendSignupCode);
+      await saveSignupCountry(ctx);
+      // A role invitation waiting for this person (it never fails the request).
+      await applyInvitationAfter(ctx);
+    }),
+  },
 
   /**
    * Block sign-in for users with an active `suspended` or `banned` sanction.
@@ -273,6 +366,29 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account, context) => {
+          // An inbox proof on an unverified password account: see account-claim.ts.
+          await claimOnSocialLink(account, context?.path);
+          /*
+           * Keep the ID token of a login made from the app. Better Auth stores it
+           * for the browser round trip only, and a role invitation reads from it
+           * which address the login is for (lib/auth/invite-proof.ts).
+           */
+          const sent = (context?.body as { idToken?: { token?: string } } | undefined)?.idToken?.token;
+          if (account.idToken || !sent) return;
+          return { data: { ...account, idToken: sent } };
+        },
+      },
+    },
+    user: {
+      update: {
+        before: async (change, context) => {
+          await claimOnEmailCode(change, context);
+        },
+      },
+    },
     session: {
       create: {
         before: async (session) => {

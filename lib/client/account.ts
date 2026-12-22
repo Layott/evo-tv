@@ -1,3 +1,6 @@
+import type { PlanState } from "@/lib/api/subscriptions";
+import type { Entitlements } from "@/lib/api/entitlements";
+import type { PlanChange } from "@/lib/subscriptions/change";
 import type {
   EsportsEvent,
   Follow,
@@ -207,6 +210,16 @@ export async function getActiveSubscription(
   return res?.subscription ?? null;
 }
 
+/** The viewer's plan, what is charged next and what follows; with `plan`, what buying it would do. */
+export async function getPlanState(plan?: string): Promise<(PlanState & { change?: PlanChange }) | null> {
+  return apiGet<PlanState & { change?: PlanChange }>("/api/subscriptions/me", { plan });
+}
+
+/** What the server says this viewer's plan unlocks. */
+export async function getMyEntitlements(): Promise<Entitlements | null> {
+  return apiGet<Entitlements>("/api/me/entitlements");
+}
+
 export async function listSubscriptionsForUser(
   _userId?: string,
 ): Promise<Subscription[]> {
@@ -280,11 +293,49 @@ export interface CreateOrderResult {
 export async function createOrder(input: {
   items: Array<{ productId: string; variantId?: string | null; qty: number }>;
   shipping: ShippingAddress;
+  discountCode?: string;
+  /** One per order being placed, so a double tap cannot place two. */
+  idempotencyKey: string;
 }): Promise<CreateOrderResult> {
-  return apiSend<CreateOrderResult>("POST", "/api/orders", {
-    items: input.items,
-    shipping: input.shipping,
+  return apiSend<CreateOrderResult>(
+    "POST",
+    "/api/orders",
+    { items: input.items, shipping: input.shipping, discountCode: input.discountCode },
+    { "idempotency-key": input.idempotencyKey },
+  );
+}
+
+export type QuoteLine = { productId: string; variantId?: string | null; qty: number };
+
+export interface CartQuote {
+  subtotalNgn: number;
+  shippingNgn: number;
+  discountNgn: number;
+  totalNgn: number;
+  /** Set only when the typed code was accepted. */
+  discountCode: string | null;
+}
+
+/** A refusal is an answer here, not an exception: the screen prints its sentence. */
+export async function quoteCart(
+  items: QuoteLine[],
+  discountCode?: string,
+): Promise<{ ok: true; quote: CartQuote } | { ok: false; code: string; message: string }> {
+  const res = await fetch("/api/orders/quote", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ items, discountCode }),
   });
+  const body = (await res.json().catch(() => null)) as
+    | { data?: CartQuote; code?: string; message?: string }
+    | null;
+  if (res.ok && body?.data) return { ok: true, quote: body.data };
+  return {
+    ok: false,
+    code: body?.code ?? "SERVER_ERROR",
+    message: body?.message ?? "We could not work out your total. Try again.",
+  };
 }
 
 export interface StartSubscriptionResult {
@@ -304,6 +355,12 @@ export interface StartSubscriptionResult {
  */
 export async function startSubscription(
   plan: string,
+  autoRenew: boolean,
 ): Promise<StartSubscriptionResult> {
-  return apiSend<StartSubscriptionResult>("POST", "/api/payments/init", { plan });
+  return apiSend<StartSubscriptionResult>("POST", "/api/payments/init", { plan, autoRenew });
+}
+
+/** Also turns off automatic renewal. Throws with the server's sentence. */
+export async function cancelMySubscription(): Promise<void> {
+  await apiSend("POST", "/api/subscriptions/cancel");
 }

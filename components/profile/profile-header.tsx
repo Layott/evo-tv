@@ -55,12 +55,12 @@ export function ProfileHeader({ profile, onEdit, canEdit = false }: Props) {
             {profile.displayName}
           </h1>
           {isPremium ? (
-            <Badge className="bg-amber-500/25 text-amber-100">
+            <Badge className="bg-sky-500 text-ink">
               <BadgeCheck className="size-3" /> Premium
             </Badge>
           ) : null}
           {isAdmin ? (
-            <Badge className="bg-sky-500/25 text-sky-100">
+            <Badge className="bg-sky-500 text-ink">
               <ShieldCheck className="size-3" /> Admin
             </Badge>
           ) : null}
@@ -82,7 +82,7 @@ export function ProfileHeader({ profile, onEdit, canEdit = false }: Props) {
         <Button
           onClick={onEdit}
           variant="outline"
-          className="self-start text-sky-100 hover:bg-sky-500/25"
+          className="self-start text-sky-400 hover:bg-muted"
         >
           <Edit className="size-4" /> Edit profile
         </Button>

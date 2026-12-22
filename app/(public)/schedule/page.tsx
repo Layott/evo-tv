@@ -297,7 +297,7 @@ function SlotRow({
           {/* Quieter than On now on purpose: one thing is happening, the other
               is only about to. Same shape, no red. */}
           {upNext ? (
-            <span className="rounded-sm bg-sky-400/20 px-1.5 py-px text-[10px] font-bold text-sky-300">
+            <span className="rounded-sm bg-sky-500 px-1.5 py-px text-[10px] font-bold text-ink">
               Up next
             </span>
           ) : null}

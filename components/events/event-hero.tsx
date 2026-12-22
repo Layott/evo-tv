@@ -1,8 +1,10 @@
 "use client";
 
+import { CHIP_TONES } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Trophy } from "@/components/icons";
 import type { EsportsEvent, Game } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 interface EventHeroProps {
   event: EsportsEvent;
@@ -19,16 +21,7 @@ function formatNgn(n: number): string {
 }
 
 function tierColor(t: string): string {
-  switch (t) {
-    case "s":
-      return "bg-amber-500/25 text-amber-100";
-    case "a":
-      return "bg-sky-500/25 text-sky-100";
-    case "b":
-      return "bg-sky-500/25 text-sky-100";
-    default:
-      return "bg-muted text-foreground/80";
-  }
+  return t === "s" ? CHIP_TONES.positive : CHIP_TONES.neutral;
 }
 
 export function EventHero({ event, game }: EventHeroProps) {
@@ -55,11 +48,6 @@ export function EventHero({ event, game }: EventHeroProps) {
           >
             Tier {event.tier}
           </span>
-          {event.status === "live" && (
-            <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Live now
-            </span>
-          )}
           {event.status === "completed" && (
             <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
               Concluded
@@ -72,6 +60,7 @@ export function EventHero({ event, game }: EventHeroProps) {
         {/* Fixed light type: this row sits on the black scrim, and the theme
             tokens go near-black on the light palette. */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-paper/80">
+          {event.status === "live" && <LiveBadge />}
           {game && <span className="text-sky-100">{game.name}</span>}
           <span className="flex items-center gap-1">
             <Calendar className="h-3 w-3" />

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Match, Team } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 interface BracketViewProps {
   matches: Match[];
@@ -19,9 +20,7 @@ function MatchCard({ match, teams }: { match: Match; teams: Map<string, Team> })
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-[10px] text-muted-foreground">
         <span>Bo{match.bestOf}</span>
         {match.state === "live" && (
-          <span className="flex items-center gap-1 text-red-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Live
-          </span>
+          <LiveBadge />
         )}
         {match.state === "scheduled" && (
           <span>{new Date(match.scheduledAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
@@ -40,7 +39,7 @@ function Row({ team, score, win, played }: { team: Team | undefined; score: numb
   return (
     <div
       className={`flex items-center gap-2 px-3 py-2 text-sm ${
-        win ? "bg-sky-500/5 text-sky-300" : "text-foreground"
+        win ? "bg-muted text-sky-300" : "text-foreground"
       }`}
     >
       {team ? (

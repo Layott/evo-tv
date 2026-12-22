@@ -1,3 +1,5 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+import { PPV_PROMISES } from "@/lib/access/words";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -78,11 +80,18 @@ export default function TermsPage() {
       <Section heading="Subscriptions and payment">
         <List
           items={[
-            "Free accounts can watch the free schedule. Premium unlocks premium programming and removes ads.",
-            "Premium renews automatically each period until you cancel. Payments are taken by Paystack.",
+            "Free accounts can watch the free schedule. Supporter adds chat perks. Premium and Premium Plus unlock premium programming and remove ads.",
+            "Moving to a higher plan starts it at once and stops charges for the old one, with no refund for its unused days. Moving to a lower plan starts it when the plan you have paid for ends.",
+            "A paid plan renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for.",
+            FAILED_CHARGE_SENTENCE,
+            "With Renew automatically off, one payment covers 30 days. We email you 3 days before your card is charged, or before your plan ends, unless you have turned renewal off. Payments are taken by Paystack.",
             "Cancel any time in Settings. You keep access until the end of the period you have already paid for, and you are not charged again.",
             "We can change the price, but not without telling you at least 30 days beforehand by email. If you do not want the new price, cancel before it takes effect.",
-            "Refunds follow Nigerian consumer law. If the service was not delivered as described, tell us and we will put it right.",
+            "Some live streams, videos and episodes are sold one at a time, with their price on their page. " +
+              PPV_PROMISES.once +
+              " Each option says how long your access lasts: a number of days from payment, or for as long as we offer the video. " +
+              PPV_PROMISES.cancelled,
+            PPV_PROMISES.refund,
           ]}
         />
       </Section>

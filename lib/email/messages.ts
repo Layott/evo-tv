@@ -1,3 +1,4 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import "server-only";
 
 import {
@@ -61,6 +62,21 @@ export function verifyEmail(input: { url: string }): RenderedEmail {
       { cta: { label: "Verify email", url: input.url } },
     ],
     footnote: "If you did not create an EVO TV account, ignore this message.",
+  });
+}
+
+/** The code that finishes sign-up. Never in the subject: subjects are logged. */
+export function signupCodeEmail(input: { code: string; minutes: number }): RenderedEmail {
+  return render("Your EVO TV verification code", {
+    preheader: `Enter it to finish creating your account. It expires in ${input.minutes} minutes.`,
+    heading: "Your verification code",
+    blocks: [
+      {
+        text: `Enter this code to finish creating your account. It expires in ${input.minutes} minutes.`,
+      },
+      { code: input.code },
+    ],
+    footnote: "If you did not ask for this, ignore it.",
   });
 }
 
@@ -182,6 +198,59 @@ export function subscriptionCancelledEmail(input: {
   });
 }
 
+export function premiumEndingEmail(input: {
+  endsOn: string;
+  priceNgn: number;
+  planName: string;
+}): RenderedEmail {
+  return render(`Your EVO TV ${input.planName} ends on ${input.endsOn}`, {
+    preheader: "Nothing is charged automatically.",
+    heading: `${input.planName} ends in a few days`,
+    blocks: [
+      {
+        text: `Your ${input.planName} ends on <strong>${input.endsOn}</strong>. Nothing is charged automatically. To keep it, pay ${formatNgn(input.priceNgn)} for another 30 days. The days you have left are kept.`,
+      },
+      { cta: { label: `Keep ${input.planName}`, url: "https://evotv.co/upgrade" } },
+      {
+        text: "If you do nothing, your account goes back to Free. Your follows, history and profile stay.",
+      },
+    ],
+    footnote: `You are getting this because your EVO TV ${input.planName} is about to end.`,
+  });
+}
+
+export function premiumRenewalEmail(input: {
+  chargeOn: string;
+  priceNgn: number;
+  planName: string;
+}): RenderedEmail {
+  return render(`EVO TV ${input.planName} renews on ${input.chargeOn}`, {
+    preheader: "Turn it off any time in Billing.",
+    heading: `${input.planName} renews in a few days`,
+    blocks: [
+      {
+        text: `We will charge your card ${formatNgn(input.priceNgn)} on <strong>${input.chargeOn}</strong>. Turn it off any time in Billing.`,
+      },
+      { cta: { label: "Open Billing", url: "https://evotv.co/settings/billing" } },
+    ],
+    footnote: `You are getting this because your EVO TV ${input.planName} renews automatically.`,
+  });
+}
+
+export function premiumCardDeclinedEmail(input: { planName: string }): RenderedEmail {
+  return render("Your card was declined", {
+    preheader: `EVO TV ${input.planName} did not renew.`,
+    heading: "Your card was declined",
+    blocks: [
+      {
+        text: `We could not take your monthly ${input.planName} payment. ${FAILED_CHARGE_SENTENCE} To carry on, pay again with another card.`,
+      },
+      { cta: { label: "Pay again", url: "https://evotv.co/upgrade" } },
+    ],
+    footnote: `You are getting this because your EVO TV ${input.planName} renews automatically.`,
+  });
+}
+
 /* ── Moderation ───────────────────────────────────────────────────────── */
 
 export function reportReceivedEmail(input: {
@@ -231,5 +300,60 @@ export function announcementEmail(input: {
     ],
     footnote:
       "You are getting this because you have an EVO TV account. Turn announcements off in Settings, Notifications.",
+  });
+}
+
+/* ── Roles ────────────────────────────────────────────────────────────── */
+
+// `grantedBy` is a name somebody typed, so it only goes in rows, which the
+// layout escapes.
+export function roleGrantedEmail(input: {
+  roleLabel: string;
+  summary: string;
+  grantedBy: string;
+  url: string;
+}): RenderedEmail {
+  return render(`Your EVO TV role is now ${input.roleLabel}`, {
+    preheader: `Your account has the ${input.roleLabel} role.`,
+    heading: `You are now ${input.roleLabel}`,
+    blocks: [
+      {
+        rows: [
+          { label: "Role", value: input.roleLabel },
+          { label: "Granted by", value: input.grantedBy },
+        ],
+      },
+      { text: input.summary },
+      { cta: { label: "Sign in", url: input.url } },
+      { text: "If you were already signed in, sign out and back in to see it." },
+    ],
+    footnote: "You are getting this because the role on your EVO TV account changed.",
+  });
+}
+
+export function roleInvitationEmail(input: {
+  roleLabel: string;
+  summary: string;
+  grantedBy: string;
+  url: string;
+  days: number;
+}): RenderedEmail {
+  return render(`You are invited to EVO TV as ${input.roleLabel}`, {
+    preheader: `Open your account to get the ${input.roleLabel} role.`,
+    heading: `Join EVO TV as ${input.roleLabel}`,
+    blocks: [
+      {
+        rows: [
+          { label: "Role", value: input.roleLabel },
+          { label: "Invited by", value: input.grantedBy },
+        ],
+      },
+      { text: input.summary },
+      {
+        text: "Open your account with this email address, using the button below. The role is added for you.",
+      },
+      { cta: { label: "Open your account", url: input.url } },
+    ],
+    footnote: `This link works for ${input.days} days. If you did not expect it, ignore this message.`,
   });
 }

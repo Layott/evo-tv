@@ -33,6 +33,7 @@ export interface MainChannelResponse {
     isLive: boolean;
     hlsUrl: string;
     requiresAuth?: true;
+    isPremium: boolean;
     /** Staff only. Absent for everyone else, see lib/api/counts.ts. */
     viewerCount?: number;
     startedAt: string | null;
@@ -55,6 +56,7 @@ export async function GET() {
         isLive: schema.streams.isLive,
         hlsPath: schema.streams.hlsPath,
         viewerCount: schema.streams.viewerCount,
+        isPremium: schema.streams.isPremium,
         startedAt: schema.streams.startedAt,
       })
       .from(schema.streams)
@@ -107,6 +109,7 @@ export async function GET() {
       posterUrl: row.posterUrl,
       thumbnailUrl: row.thumbnailUrl,
       isLive: row.isLive,
+      isPremium: row.isPremium,
       hlsUrl: row.hlsPath ?? "",
       // Audience size is staff only, same rule as every other public endpoint.
       viewerCount: viewer.admin ? (counts.get(row.id) ?? 0) : undefined,

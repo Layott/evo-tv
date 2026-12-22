@@ -35,6 +35,8 @@ export const streamRecordings = pgTable(
     vodId: text("vod_id"),
     durationMs: integer("duration_ms").notNull().default(0),
     bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+    /** Segments stored unreadable to the public: a paid broadcast (lib/access). Playback goes through the gate. */
+    privateSegments: boolean("private_segments").notNull().default(false),
     /** Why it was discarded, or the last error, in plain words for the admin screen. */
     note: text("note"),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),

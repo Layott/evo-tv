@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Eye,
   Fingerprint,
   Key,
   Landmark,
@@ -16,6 +17,7 @@ import {
   Store,
   Shield,
   ShoppingBag,
+  Tag,
   Tv,
   Users,
   Vote,
@@ -114,6 +116,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
         Icon: ShoppingBag,
         capability: "support",
       },
+      {
+        href: "/admin/discounts",
+        label: "Discounts",
+        Icon: Tag,
+        capability: "commerce",
+      },
     ],
   },
   { href: "/admin/moderation", label: "Moderation", Icon: Shield, capability: "community" },
@@ -142,6 +150,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     ],
   },
   { href: "/admin/forensic", label: "Sign-in forensics", Icon: Fingerprint, capability: "broadcast" },
+  { href: "/admin/restream-watch", label: "Restream watch", Icon: Eye, capability: "broadcast" },
   { href: "/admin/audit", label: "Audit log", Icon: ClipboardText, capability: "roster" },
   { href: "/admin/settings", label: "Settings", Icon: Settings },
 ];

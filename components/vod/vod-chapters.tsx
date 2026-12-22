@@ -46,7 +46,7 @@ function ChapterList({ chapters, currentSec, onJump }: Props) {
               // stripe down the left, which is both an accent bar and a line;
               // the row padding already separates the rows, so the `divide-y`
               // that used to draw between them goes with it.
-              i === activeIdx && "bg-sky-500/25"
+              i === activeIdx && "bg-muted"
             )}
           >
             <span className="text-xs font-mono text-muted-foreground w-14 shrink-0">

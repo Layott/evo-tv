@@ -63,4 +63,19 @@ export function removeLine(productId: string, variantId: string | null) {
 
 export function clearCart() {
   write([]);
+  setDiscountCode("");
+}
+
+/** Only the code is kept. What it is worth is asked of the server each time. */
+const CODE_KEY = "evotv_discount_code";
+
+export function getDiscountCode(): string {
+  if (typeof window === "undefined") return "";
+  return window.sessionStorage.getItem(CODE_KEY) ?? "";
+}
+
+export function setDiscountCode(code: string) {
+  if (typeof window === "undefined") return;
+  if (code) window.sessionStorage.setItem(CODE_KEY, code);
+  else window.sessionStorage.removeItem(CODE_KEY);
 }

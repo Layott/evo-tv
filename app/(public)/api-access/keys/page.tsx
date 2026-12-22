@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/status-chip";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -185,9 +186,9 @@ export default function ApiKeysPage() {
       </form>
 
       {error ? (
-        <div className="rounded-xl bg-amber-500/25 p-4 text-sm text-amber-100">
+        <Notice tone="warning">
           {error}
-        </div>
+        </Notice>
       ) : keys === null ? (
         <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
@@ -224,7 +225,7 @@ export default function ApiKeysPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => setConfirmRevoke(k)}
-                      className="ml-auto text-red-300 hover:bg-red-500/20 hover:text-red-200"
+                      className="ml-auto text-red-400 hover:bg-red-600 hover:text-white"
                     >
                       <Trash2 className="size-4" />
                       Revoke
@@ -279,11 +280,11 @@ export default function ApiKeysPage() {
             </code>
           </div>
 
-          <div className="rounded-lg bg-amber-500/25 p-3 text-xs text-amber-100">
+          <Notice tone="warning" className="rounded-lg p-3 text-xs">
             Anyone holding this key can act as your account through the API.
             Treat it like a password, keep it out of screenshots, and never
             commit it.
-          </div>
+          </Notice>
 
           <DialogFooter>
             <Button

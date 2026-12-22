@@ -113,11 +113,11 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
         ) : null}
 
         {!cap.keysStorable ? (
-          <p className="mt-3 rounded-md bg-red-500/10 p-3 text-xs text-red-300">
+          <p className="mt-3 rounded-md bg-red-600 p-3 text-xs text-white">
             Restreaming is switched off on this server: it has no key to store stream keys safely (SECRET_BOX_KEY). Nothing can be added until the person who runs the server sets it.
           </p>
         ) : !cap.agentConfigured ? (
-          <p className="mt-3 rounded-md bg-amber-500/10 p-3 text-xs text-amber-300">
+          <p className="mt-3 rounded-md bg-amber-400 p-3 text-xs text-ink">
             The restream relay is not set up on this server (RESTREAM_SECRET is missing), so destinations you add will not send until it is.
           </p>
         ) : !cap.relayRunning ? (
@@ -188,7 +188,7 @@ export function RestreamPanel({ streamId }: { streamId: string }) {
                   }
                   ladderMut.mutate({ serverLadderRungs: next });
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium ${on ? "bg-blue-500/25 text-blue-100" : "bg-background/60 text-muted-foreground hover:bg-accent"}`}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium ${on ? "bg-sky-500 text-ink" : "bg-muted text-muted-foreground hover:bg-accent"}`}
               >
                 {r.label}
                 <span className="ml-1.5 text-[10px] opacity-70">{r.videoKbps + r.audioKbps} kbps</span>

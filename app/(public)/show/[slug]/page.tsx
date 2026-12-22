@@ -15,7 +15,10 @@ import { Price } from "@/components/ui/price";
 import { LocalTime } from "@/components/ui/local-time";
 import { BackButton } from "@/components/shell/back-button";
 import { MediaImage } from "@/components/ui/media-image";
-import { JsonLd, breadcrumbs, tvSeries } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, tvSeries, withReviews } from "@/lib/seo/json-ld";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { getCurrentUser } from "@/lib/auth/guards";
+import { getReviewPage, reviewsForSeo } from "@/lib/reviews/service";
 import { PILLAR_LABELS, pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
@@ -172,10 +175,19 @@ export default async function ShowPage({
     )
     .slice(0, 6);
 
+  const viewer = row ? await getCurrentUser() : null;
+  // A failed reviews read leaves the section to load itself; it never takes the show down.
+  const reviewPage = row
+    ? await getReviewPage({ targetType: "show", targetId: row.id, viewerId: viewer?.id ?? null }).catch(
+        () => undefined,
+      )
+    : undefined;
+  const seoReviews = row ? await reviewsForSeo("show", row.id) : null;
+
   const facts: { label: string; value: string }[] = [];
   if (row) {
-    // A rating of zero is "nobody has rated it", not "zero out of five".
-    if (row.rating > 0) facts.push({ label: "Rating", value: `${row.rating.toFixed(1)} / 5` });
+    // Null means nobody has reviewed it, so there is no rating to print.
+    if (row.rating !== null) facts.push({ label: "Rating", value: `${row.rating.toFixed(1)} / 5` });
     if (row.totalEpisodes > 0) {
       facts.push({
         label: "Episodes",
@@ -204,14 +216,17 @@ export default async function ShowPage({
       */}
       <JsonLd
         data={[
-          tvSeries({
-            name: title,
-            description: synopsis,
-            path: `/show/${slug}`,
-            image: poster,
-            genre: pillars.length > 0 ? pillars.map((p) => PILLAR_LABELS[p]) : undefined,
-            seasons: row?.totalSeasons ?? seasons.length,
-          }),
+          withReviews(
+            tvSeries({
+              name: title,
+              description: synopsis,
+              path: `/show/${slug}`,
+              image: poster,
+              genre: pillars.length > 0 ? pillars.map((p) => PILLAR_LABELS[p]) : undefined,
+              seasons: row?.totalSeasons ?? seasons.length,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Shows", path: "/shows" },
@@ -354,6 +369,10 @@ export default async function ShowPage({
               </div>
             ))}
         </section>
+      ) : null}
+
+      {row ? (
+        <ReviewsSection targetType="show" targetId={row.id} initial={reviewPage} refreshPage />
       ) : null}
 
       {merch.length > 0 ? (

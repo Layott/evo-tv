@@ -79,33 +79,31 @@ function ClipCard({ clip }: { clip: Clip }) {
   return (
     <Link
       href={`/clips/${clip.id}`}
-      className="group relative overflow-hidden rounded-lg bg-card aspect-[9/16] block"
+      className="group block overflow-hidden rounded-lg bg-card"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <MediaImage src={clip.thumbnailUrl} alt={clip.title} className="absolute inset-0 size-full object-cover" />
-      {/* Hover state. A wash rather than the 2px sky ring it used to draw. */}
-      {hovered && (
-        <div className="pointer-events-none absolute inset-0 bg-sky-400/15" />
-      )}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-2">
-        <p className="text-xs font-semibold text-white line-clamp-2">
-          {clip.title}
-        </p>
-        <div className="mt-1 flex items-center justify-between text-[10px] text-paper/80">
+      <div className="relative aspect-[9/16]">
+        <MediaImage src={clip.thumbnailUrl} alt={clip.title} className="absolute inset-0 size-full object-cover" />
+      </div>
+      <div className="p-2">
+        <p className="line-clamp-2 text-xs font-semibold text-foreground">{clip.title}</p>
+        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
           <span>@{clip.creatorHandle}</span>
           <span>{relTime(clip.createdAt)}</span>
         </div>
-      </div>
-      {typeof clip.viewCount === "number" ? (
-        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
-          <Play className="size-3" />
-          {clip.viewCount.toLocaleString()}
+        <div className="mt-1 flex items-center gap-3 text-[10px] text-muted-foreground">
+          {typeof clip.viewCount === "number" ? (
+            <span className="flex items-center gap-1">
+              <Play className="size-3" />
+              {clip.viewCount.toLocaleString()}
+            </span>
+          ) : null}
+          <span className="flex items-center gap-1">
+            <Heart className="size-3" />
+            {clip.likeCount.toLocaleString()}
+          </span>
         </div>
-      ) : null}
-      <div className="absolute top-2 right-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
-        <Heart className="size-3" />
-        {clip.likeCount.toLocaleString()}
       </div>
     </Link>
   );

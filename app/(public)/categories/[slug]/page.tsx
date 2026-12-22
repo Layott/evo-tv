@@ -15,6 +15,7 @@ import {
 } from "@/lib/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 function formatViewers(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -34,15 +35,6 @@ function formatNgn(n: number): string {
   }
   if (n >= 1_000) return `₦${Math.round(n / 1_000)}K`;
   return `₦${n.toLocaleString()}`;
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 export default function CategoryDetailPage() {
@@ -179,18 +171,17 @@ export default function CategoryDetailPage() {
                 >
                   <div className="relative aspect-video overflow-hidden">
                     <img src={s.thumbnailUrl} alt={s.title} className="h-full w-full object-cover" />
-                    <div className="absolute left-2 top-2">
-                      <LiveBadge />
-                    </div>
-                    {typeof s.viewerCount === "number" ? (
-                      <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
-                        <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
-                      </div>
-                    ) : null}
                   </div>
                   <div className="p-3">
                     <h3 className="line-clamp-2 text-sm font-semibold">{s.title}</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">{s.streamerName}</p>
+                    <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <LiveBadge /> {s.streamerName}
+                      {typeof s.viewerCount === "number" ? (
+                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                          <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
+                        </span>
+                      ) : null}
+                    </p>
                   </div>
                 </Link>
               ))}
@@ -325,12 +316,12 @@ export default function CategoryDetailPage() {
                 >
                   <div className="relative aspect-video overflow-hidden">
                     <img src={v.thumbnailUrl} alt={v.title} className="h-full w-full object-cover" />
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
-                      <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
-                    </div>
                   </div>
                   <div className="p-3">
                     <h3 className="line-clamp-2 text-sm font-semibold">{v.title}</h3>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
+                    </p>
                   </div>
                 </Link>
               ))}

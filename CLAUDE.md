@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project context
 
-EVO TV is a standalone, mobile-first esports streaming platform built for Africa. Primary title: Free Fire. Working roster also includes CoD Mobile, PUBG Mobile, EA FC Mobile. EVO TV does **not** host tournaments itself — it covers them. There is no parent AFC / Game Evo / V-ENT ecosystem; treat any historical mention as legacy copy and replace it. This repo holds the web app.
+EVO TV is a standalone, mobile-first esports streaming platform built for Africa. Primary title: Free Fire. Working roster also includes CoD Mobile, PUBG Mobile, EA FC Mobile. EVO TV does **not** host tournaments itself, it covers them. There is no parent AFC / Game Evo / V-ENT ecosystem; treat any historical mention as legacy copy and replace it. This repo holds the web app.
 
-Current state (**ACTIVE — feature expansion 2026-04-27**): Phase F + Phase 0 DONE, plus a large feature-expansion pass adding mock UI for: watch parties, predictions, pick'em, fantasy, drops/rewards, tipping, creator program, mobile-money + USSD, offline downloads, lite mode, smart-TV / Android / iOS / desktop apps, Chromecast/AirPlay, embeddable player, Discord/Telegram bots, SSO, live captions, AI commentary, multi-language commentary, forensic watermark (admin), public API access (premium-gated), match calendar, auto-clipper, esports betting partner showcase (no real money). UI pages still consume `lib/mock/` everywhere. Phase 1A (Better-Auth + real `/api/auth/*`) remains queued as next backend work. Lessons from prior corrections live in `tasks/lessons.md`.
+Current state (**ACTIVE, feature expansion 2026-04-27**): Phase F + Phase 0 DONE, plus a large feature-expansion pass adding mock UI for: watch parties, predictions, pick'em, fantasy, drops/rewards, tipping, creator program, mobile-money + USSD, offline downloads, lite mode, smart-TV / Android / iOS / desktop apps, Chromecast/AirPlay, embeddable player, Discord/Telegram bots, SSO, live captions, AI commentary, multi-language commentary, forensic watermark (admin), public API access (premium-gated), match calendar, auto-clipper, esports betting partner showcase (no real money). UI pages still consume `lib/mock/` everywhere. Phase 1A (Better-Auth + real `/api/auth/*`) remains queued as next backend work. Lessons from prior corrections live in `tasks/lessons.md`.
 
-**Build strategy (locked 2026-04-22): frontend-first, fully local.** Phase F (tasks/todo.md §4) fills every screen and every user flow against a shared mock-data layer (`lib/mock/`). Only after Phase F exits does the local backend (SQLite + Drizzle + Better-Auth + local filesystem + nginx-rtmp + Paystack test) swap in via `lib/api/` modules with identical function signatures — so UI code changes one import line per domain, not more. Do not add backend code before Phase F exit, and do not hardcode data inside components — always route through `lib/mock/` or `lib/api/`. **No cloud services: no Supabase, no MinIO, no managed DB, no external realtime.** Only Paystack test sandbox is non-local, and it has a `MockProvider` so offline dev works end-to-end.
+**Build strategy (locked 2026-04-22): frontend-first, fully local.** Phase F (tasks/todo.md §4) fills every screen and every user flow against a shared mock-data layer (`lib/mock/`). Only after Phase F exits does the local backend (SQLite + Drizzle + Better-Auth + local filesystem + nginx-rtmp + Paystack test) swap in via `lib/api/` modules with identical function signatures, so UI code changes one import line per domain, not more. Do not add backend code before Phase F exit, and do not hardcode data inside components, always route through `lib/mock/` or `lib/api/`. **No cloud services: no Supabase, no MinIO, no managed DB, no external realtime.** Only Paystack test sandbox is non-local, and it has a `MockProvider` so offline dev works end-to-end.
 
-Locked decisions (2026-04-22): Paystack-first payments (Stripe scaffolded behind flag), official-only streams in MVP (admin issues keys — no creator self-service), web-first (native mobile deferred, so API must stay stateless-JWT-friendly).
+Locked decisions (2026-04-22): Paystack-first payments (Stripe scaffolded behind flag), official-only streams in MVP (admin issues keys, no creator self-service), web-first (native mobile deferred, so API must stay stateless-JWT-friendly).
 
 ## Commands
 
@@ -18,7 +18,7 @@ Package manager is **pnpm** (pnpm-lock.yaml present; do not switch to npm/yarn).
 
 ```bash
 pnpm install        # first-time setup
-pnpm dev            # next dev -p 3060 — local at http://localhost:3060
+pnpm dev            # next dev -p 3060, local at http://localhost:3060
 pnpm build          # next build
 pnpm start          # next start -p 3060 (after build)
 pnpm lint           # eslint .
@@ -31,11 +31,11 @@ No test runner is wired yet. When tests are added per plan, run them via `pnpm t
 ## Architecture
 
 - **Framework:** Next.js 16 App Router + React 19, TypeScript strict, path alias `@/* → ./*`.
-- **UI:** shadcn/ui "new-york" style (see `components.json`) over Tailwind 4.1.9 with CSS variables (base color: neutral). Radix primitives live in `components/ui/`. Icons: lucide-react. Never hand-author primitives that shadcn covers — run `pnpm dlx shadcn@latest add <name>` instead.
+- **UI:** shadcn/ui "new-york" style (see `components.json`) over Tailwind 4.1.9 with CSS variables (base color: neutral). Radix primitives live in `components/ui/`. Icons: lucide-react. Never hand-author primitives that shadcn covers, run `pnpm dlx shadcn@latest add <name>` instead.
 - **Route groups (planned refactor):** the plan reorganizes `app/` into `(auth)`, `(public)`, `(authed)`, `(admin)` groups. Current tree is flat; preserve that only until Phase 0 migration.
-- **Feature components:** organized by domain under `components/` — `home/`, `stream/`, `vod/`, `admin/`. Match this pattern when adding new features (e.g., put chat in `components/chat/`, not in `components/ui/`).
-- **Global layout:** `app/layout.tsx` is currently bare — only Geist fonts + Vercel Analytics. Providers (Theme, QueryClient, Auth, Toaster) are intentionally not wired yet and belong in a single `components/providers/` tree added in Phase 0.
-- **Data fetching (target):** Drizzle ORM over `better-sqlite3` at `./data/evo.db`. Server Components import from `lib/db/` directly; Client Components go through TanStack Query calling `/api/*` route handlers. Zustand handles transient client state only. During Phase F the same call sites read from `lib/mock/` — Phase 0 swap preserves every function signature.
+- **Feature components:** organized by domain under `components/`: `home/`, `stream/`, `vod/`, `admin/`. Match this pattern when adding new features (e.g., put chat in `components/chat/`, not in `components/ui/`).
+- **Global layout:** `app/layout.tsx` is currently bare: only Geist fonts + Vercel Analytics. Providers (Theme, QueryClient, Auth, Toaster) are intentionally not wired yet and belong in a single `components/providers/` tree added in Phase 0.
+- **Data fetching (target):** Drizzle ORM over `better-sqlite3` at `./data/evo.db`. Server Components import from `lib/db/` directly; Client Components go through TanStack Query calling `/api/*` route handlers. Zustand handles transient client state only. During Phase F the same call sites read from `lib/mock/`, Phase 0 swap preserves every function signature.
 - **Streaming (target):** RTMP ingest via self-hosted `nginx-rtmp` in Docker → HLS on local disk under `./uploads/hls/` → served via `/api/uploads/[...path]`. Playback through HLS.js in `components/stream/hls-player.tsx`. Stream keys validated by `/api/rtmp/on-publish` callback. End-of-stream triggers in-process transcode job (FFmpeg) that writes multi-bitrate HLS for `/vod/[id]`.
 - **Realtime (chat, viewer count, polls):** Server-Sent Events from `/api/sse/*` route handlers backed by an in-process pub/sub in `lib/sse/`. No socket library, no external broker.
 - **Auth:** Better-Auth with SQLite adapter. Sessions in `sessions` table, cookies set by `middleware.ts`. `lib/auth/guards.ts` exposes `requireUser`, `requireRole`. No third-party OAuth in Phase 1.
@@ -46,8 +46,8 @@ No test runner is wired yet. When tests are added per plan, run them via `pnpm t
 ## Build config gotchas
 
 - `next.config.mjs` has `typescript.ignoreBuildErrors: true` and `images.unoptimized: true`. These are **v0 defaults to be removed in Phase 0**. Do not rely on them; when surfacing a TS error, fix it rather than adding more suppressions.
-- `app/layout.tsx` declares `_geist` / `_geistMono` with underscore prefix — they are unused on purpose (fonts loaded for side effect only). Don't "fix" the unused-var warning by deleting them; apply `className={geist.variable}` to `<html>` when wiring the theme provider.
-- Vercel Analytics runs **production-only** (gated by `NODE_ENV === 'production'`) — don't remove that guard.
+- `app/layout.tsx` declares `_geist` / `_geistMono` with underscore prefix, they are unused on purpose (fonts loaded for side effect only). Don't "fix" the unused-var warning by deleting them; apply `className={geist.variable}` to `<html>` when wiring the theme provider.
+- Vercel Analytics runs **production-only** (gated by `NODE_ENV === 'production'`), don't remove that guard.
 
 ## Workflow
 
@@ -66,17 +66,17 @@ The repo root `CLAUDE.md` at `C:\Users\Sweez\Desktop\LAYO\CLAUDE\CLAUDE.md` defi
 - Background workers (transcode, email, notifications) → `workers/`
 - Zod validators shared between client + server → `lib/validators/`
 - Server-only helpers (auth session, signed URL minting, DB client) → `lib/db/`, `lib/auth/`, `lib/storage/` with `import 'server-only'` at top
-- Route handlers → `app/api/<feature>/route.ts` — keep thin, delegate to `lib/`
+- Route handlers → `app/api/<feature>/route.ts`, keep thin, delegate to `lib/`
 - SSE endpoints → `app/api/sse/<topic>/route.ts` subscribing to `lib/sse/` topics
 - Never write to `./uploads/` or `./data/` from outside `lib/storage/` or `lib/db/`
 
 ## Environment
 
-Windows 11, bash shell (Unix syntax — forward slashes, `/dev/null` not `NUL`). Node/pnpm run from the repo root. Docker Desktop required only for nginx-rtmp + Mailhog (two containers total) once Phase 0 starts. SQLite is a single file — no DB server process.
+Windows 11, bash shell (Unix syntax: forward slashes, `/dev/null` not `NUL`). Node/pnpm run from the repo root. Docker Desktop required only for nginx-rtmp + Mailhog (two containers total) once Phase 0 starts. SQLite is a single file, no DB server process.
 
 ## Native app sibling
 
-A React Native / Expo SDK 52 twin of this app lives at **`../EVOTV-app/`** (sibling, NOT a workspace nest). It is a separate repo with its own `package.json`. Same brand, same data, same flows. Stack: Expo Router 4, NativeWind v4, expo-video, lucide-react-native, TanStack Query, Zustand. Mock data is ported 1:1 from `lib/mock/*` (with `localStorage` swapped for an AsyncStorage shim). UI primitives at `EVOTV-app/components/ui/` mirror this app's shadcn primitives by name + API. When this app ships Phase 1A bearer-token API routes, the app will swap `lib/mock` imports for `lib/api` modules with identical signatures. Do not couple the two repos with a shared package — keep the duplication intentional. See `EVOTV-app/README.md` for run instructions and `tasks/todo.md` "App Track" section for status.
+A React Native / Expo SDK 52 twin of this app lives at **`../EVOTV-app/`** (sibling, NOT a workspace nest). It is a separate repo with its own `package.json`. Same brand, same data, same flows. Stack: Expo Router 4, NativeWind v4, expo-video, lucide-react-native, TanStack Query, Zustand. Mock data is ported 1:1 from `lib/mock/*` (with `localStorage` swapped for an AsyncStorage shim). UI primitives at `EVOTV-app/components/ui/` mirror this app's shadcn primitives by name + API. When this app ships Phase 1A bearer-token API routes, the app will swap `lib/mock` imports for `lib/api` modules with identical signatures. Do not couple the two repos with a shared package, keep the duplication intentional. See `EVOTV-app/README.md` for run instructions and `tasks/todo.md` "App Track" section for status.
 
 ---
 
@@ -184,9 +184,11 @@ stays untouched, so nothing about the rendering changes.
   values, and `isoDate` treats the epoch as absent because `toEpisode` fills a
   missing `releasedAt` with `new Date(0)`: publishing that would tell every
   crawler these shows came out in 1970.
-- **No `aggregateRating` or `review`.** There are no ratings here. Emitting them
-  to win a rich result is fabricating evidence, and it is a manual action when
-  Google notices.
+- **`aggregateRating` and `review` only from real stored reviews** (R90, 22
+  December 2026). They come from the Reviews model (`lib/reviews`, through
+  `withReviews` in `lib/seo/json-ld.tsx`) and are absent when a thing has no
+  visible review. Never written by hand: a made-up rating is fabricated
+  evidence, and it is a manual action when Google notices.
 - **Prices match the checkout**, read from the same column, and a product with
   variants emits an `AggregateOffer` range rather than the base price.
 - **Marked-up FAQ answers must be visible on the page.** `/upgrade` reads its
@@ -245,21 +247,27 @@ Build hierarchy with **surface + space**, not lines:
 
 Only exceptions: `:focus-visible` a11y focus ring (required, keep it), native form controls the platform draws itself, and an explicit user request for a border in that specific spot.
 
-### Ban 2 - No glow, halos, or ambient animation
+### Ban 2 - No glow or halos
 
-Never: glowing dots or orbs, neon halos, pulsing / breathing accents, animated gradient blobs, blurred color bloom behind elements. They always end up glowing or animating, and it looks cheap.
+Never: glowing dots or orbs, neon halos, animated gradient blobs, blurred color bloom behind elements (a decorative blurred orb or blob of colour). They always end up glowing, and it looks cheap.
+
+**Allowed since 22 December 2026** (owner, answering the UI tips reel: "remove the no pulse rule" and "remove the no blur background rule"; `~/.claude/CLAUDE.md` Ban 2):
+
+- **Pulse.** A pulse, ping or breathing beat (scale or opacity), once to confirm (saved, added, sent) or repeating on a live or status dot. The dot itself stays flat: no glow ring, no neon, no coloured shadow. It stops under `prefers-reduced-motion`.
+- **Background blur.** `backdrop-filter: blur()` and `backdrop-blur-*` behind a modal, sheet, drawer, menu or sticky bar, and frosted panels. Text on a blurred surface still meets contrast. A blurred decorative orb or blob of colour is still banned, because that is glow.
+- Allowed, not required: nothing has to be redesigned to add a pulse or a blur.
 
 Grep-level ban:
-`box-shadow: 0 0 <n> <color>`, `shadow-[0_0_...]`, `drop-shadow(0 0`, colored `text-shadow`, `filter: blur()` on decorative orbs, `blur-2xl` / `blur-3xl` background circles, `animate-pulse`, `animate-ping`, `@keyframes glow|pulse|breathe|shimmer`, `shadow-<color>-500/50`.
+`box-shadow: 0 0 <n> <color>`, `shadow-[0_0_...]`, `drop-shadow(0 0`, colored `text-shadow`, `filter: blur()` on decorative orbs, `blur-2xl` / `blur-3xl` background circles, `@keyframes glow|shimmer`, `shadow-<color>-500/50`.
 
 Replacements:
-- live / status indicator: solid flat dot, no glow, no pulse. Or a text label plus color
+- live / status indicator: solid flat dot (it may pulse), or a text label plus color. Never a glow ring
 - emphasis: color, weight, size, fill. Not light bloom
 - shadows: neutral black elevation only (soft, downward, low opacity). Never colored, never centered bloom
 
 ### Pre-ship check
 
-Screenshot the page (desktop + mobile). If any rectangle is drawn by a thin line, or anything glows or throbs, fix it before showing the user. Both bans outrank any design skill, template, or component library default.
+Screenshot the page (desktop + mobile). If any rectangle is drawn by a thin line, or anything glows, fix it before showing the user. Both bans outrank any design skill, template, or component library default.
 
 ---
 
@@ -275,7 +283,7 @@ Source: aj.on.ai reel, "30 reasons your site looks vibecoded". If a stranger can
 - neon colors and neon accents
 - generic pastel palette (baby blue / blush pink / mint / butter card sets)
 - radial orbs, blurred color blobs, aurora backgrounds
-- **blinking / pulsing neon dot** (the "live" dot with a breathing ring). Static solid dot or a text label. No pulse, no glow, no ping, ever
+- **neon or glowing "live" dot** (a dot with a glow ring, a coloured halo or a neon colour). A solid flat dot, which may pulse since 22 December 2026, or a text label. No glow, ever
 
 Use instead: one committed brand hue, neutrals doing most of the work, colors carrying meaning (live, win, loss, alert), flat fills.
 
@@ -314,18 +322,17 @@ Use instead: real names, real numbers, real quotes. If it does not exist yet, sa
 
 - pure white (`#fff`) page background. Also pure black (`#000`)
 - drop shadows sprinkled on everything
-- liquid glass / frosted glass / heavy backdrop blur panels
 - one soft corner radius applied uniformly to every element
 
-Use instead: off-white or a real dark surface, a small radius scale used with intent (small elements small radius, big surfaces bigger), elevation only where something genuinely floats.
+Use instead: off-white or a real dark surface, a small radius scale used with intent (small elements small radius, big surfaces bigger), elevation only where something genuinely floats. Background blur behind overlays and frosted panels are allowed since 22 December 2026 (owner; Ban 2 above).
 
 ### F. Motion - BANNED
 
 - hover animation on everything (lift, scale, glow, translate)
 - animated arrows, marching chevrons, bouncing CTAs
-- sparkle / shimmer / breathing effects
+- sparkle / shimmer effects
 
-Use instead: instant state changes (fill, color, weight) for hover. Motion only for real feedback: opening, closing, loading, arriving. Respect `prefers-reduced-motion`.
+Use instead: instant state changes (fill, color, weight) for hover. Motion only for real feedback: opening, closing, loading, arriving, confirming (a pulse is allowed since 22 December 2026). Respect `prefers-reduced-motion`. The four interface laws and the motion that explains are R91 (`~/.claude/OWNER-RULES.md` section H).
 
 ### G. Missing pieces that scream vibecoded - REQUIRED
 
@@ -333,6 +340,7 @@ Use instead: instant state changes (fill, color, weight) for hover. Motion only 
 - **loading, empty, and error states**: skeletons or a real loader, a written empty state, a real error path. Every list and page
 - **Terms of Service** and **Privacy Policy** pages that exist and are linked, on anything public facing
 - real content everywhere. No lorem ipsum, no `Feature One`, no placeholder avatars shipped
+- **a reviews section** on every page that sells or shows a product, game, event or service: real reviews only, one Reviews model, a written empty state when there are none (owner, 22 December 2026, R90)
 
 ### Pre-ship check
 

@@ -1,27 +1,20 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { CHIP_TONES } from "@/components/ui/status-chip";
 
 type Tone = "emerald" | "amber" | "red" | "blue" | "neutral";
 
 /**
- * Filled, not outlined.
- *
- * These were a 10% wash held together by a `ring-1` hairline, which is the
- * outlined-chip shape banned product-wide. The fill carries the badge on its
- * own now, so it is doubled and the text lightened a step to keep contrast.
- *
- * There is no violet tone. It was carrying plain classification labels (ad
- * placement, content category), which have no state to signal, and a colour
- * with no meaning behind it is what turns a palette into a rainbow. Those call
- * sites take the neutral fill.
+ * The admin names for the shared chip tones. The fills live in one place,
+ * components/ui/status-chip.tsx.
  */
 const tones: Record<Tone, string> = {
-  emerald: "bg-sky-500/25 text-sky-100",
-  amber: "bg-amber-500/25 text-amber-100",
-  red: "bg-red-500/25 text-red-100",
-  blue: "bg-blue-500/25 text-blue-100",
-  neutral: "bg-muted/60 text-foreground/90",
+  emerald: CHIP_TONES.positive,
+  amber: CHIP_TONES.warning,
+  red: CHIP_TONES.danger,
+  blue: CHIP_TONES.neutral,
+  neutral: CHIP_TONES.neutral,
 };
 
 export function StatusBadge({
@@ -45,15 +38,8 @@ export function StatusBadge({
     >
       {dot ? (
         <span
-          className={cn(
-            "h-1.5 w-1.5 rounded-full",
-            // Flat dot. It used to carry a 6px bloom of its own colour.
-            tone === "emerald" && "bg-sky-400",
-            tone === "amber" && "bg-amber-400",
-            tone === "red" && "bg-red-400",
-            tone === "blue" && "bg-blue-400",
-            tone === "neutral" && "bg-muted-foreground",
-          )}
+          // Flat dot in the colour of the text on the fill.
+          className="h-1.5 w-1.5 rounded-full bg-current"
         />
       ) : null}
       {children}

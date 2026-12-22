@@ -10,9 +10,12 @@ import { useAuth } from "@/components/providers";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 import { VodPlayer } from "@/components/vod/vod-player";
+import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { VodChapters } from "@/components/vod/vod-chapters";
 import { VodRelated } from "@/components/vod/vod-related";
 import { VodComments } from "@/components/vod/vod-comments";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -123,7 +126,10 @@ export default function VodPage() {
   const requiresAuth = Boolean(
     (vod as { requiresAuth?: boolean }).requiresAuth,
   );
-  const paywalled = !requiresAuth && vod.isPremium && !isPremium;
+  // Sold on its own: the server says so, and the plan paywall does not apply to it.
+  const sale = vod as Vod & { paid?: boolean; requiresPurchase?: boolean };
+  const notBought = Boolean(sale.requiresPurchase) && !requiresAuth;
+  const paywalled = !requiresAuth && !sale.paid && vod.isPremium && !isPremium;
 
   /*
    * Not out yet beats both walls.
@@ -218,6 +224,8 @@ export default function VodPage() {
                   )
                 }
               />
+            ) : notBought ? (
+              <LockedForSale poster={vod.thumbnailUrl} />
             ) : paywalled ? (
               <PaywallOverlay
                 thumb={vod.thumbnailUrl}
@@ -232,6 +240,8 @@ export default function VodPage() {
               />
             )}
           </div>
+
+          {comingSoon ? null : <BuyAccess itemType="vod" itemId={vod.id} title={vod.title} />}
 
           {/* Title + meta */}
           <div>
@@ -258,7 +268,7 @@ export default function VodPage() {
                 </>
               ) : null}
               {vod.isPremium && (
-                <Badge className="bg-amber-500 text-ink">Premium</Badge>
+                <Badge className="bg-sky-500 text-ink">Premium</Badge>
               )}
             </div>
           </div>
@@ -302,6 +312,9 @@ export default function VodPage() {
               <BookmarkPlus className="size-4" />
               {saved ? "Saved" : "Save"}
             </Button>
+            {comingSoon || paywalled || requiresAuth ? null : (
+              <WatchTogetherButton targetType="vod" targetId={vod.id} />
+            )}
           </div>
 
           {/* Description */}
@@ -319,6 +332,8 @@ export default function VodPage() {
               onJump={jumpTo}
             />
           </div>
+
+          {comingSoon ? null : <ReviewsSection targetType="vod" targetId={vod.id} />}
 
           <VodRelated vods={related} />
 
@@ -447,17 +462,17 @@ function PaywallOverlay({
     <div className="relative aspect-video w-full">
       <MediaImage src={thumb} alt={title} className="absolute inset-0 size-full object-cover opacity-40" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center">
-        <Badge className="bg-amber-500 text-ink">
-          <Lock className="size-3" />
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+          <Lock className="size-4" />
           Premium VOD
-        </Badge>
+        </p>
         <h2 className="text-xl font-bold text-white max-w-md">{title}</h2>
         <p className="text-sm text-foreground/80 max-w-md">
           Unlock archives and deep-dive VODs with EVO Premium.
         </p>
         <Button
           onClick={onUpgrade}
-          className="bg-amber-500 text-ink hover:bg-amber-400"
+          className="h-12 bg-sky-500 px-6 text-ink hover:bg-sky-400"
         >
           <Unlock className="size-4" />
           Upgrade with Paystack

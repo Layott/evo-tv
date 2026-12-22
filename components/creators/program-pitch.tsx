@@ -43,7 +43,7 @@ export function ProgramPitch() {
           key={f.title}
           className="rounded-xl bg-card/40 p-4 transition hover:bg-card"
         >
-          <div className="flex size-10 items-center justify-center rounded-lg bg-sky-500/25 text-sky-100">
+          <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-sky-400">
             <f.icon className="size-5" />
           </div>
           <h3 className="mt-3 text-sm font-semibold text-foreground">{f.title}</h3>

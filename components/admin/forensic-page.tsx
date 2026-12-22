@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/client";
 import { DataTable, type DataColumn } from "./data-table";
 import { HowTo } from "./how-to";
@@ -63,6 +64,68 @@ function deviceLabel(userAgent: string | null): string {
 function short(value: string | null): string {
   if (!value) return "none";
   return value.slice(0, 10);
+}
+
+interface CodeMatch {
+  code: string;
+  match: {
+    userId: string;
+    name: string | null;
+    handle: string | null;
+    email: string | null;
+    firstSeenAt: string;
+    lastSeenAt: string;
+  } | null;
+}
+
+/** A code read off a recording, back to the account that was shown it. Every lookup is in the audit log. */
+function ViewerCodeLookup() {
+  const [typed, setTyped] = React.useState("");
+  const lookup = useMutation({
+    mutationFn: (code: string) => apiGet<{ data: CodeMatch }>("/api/admin/viewer-codes", { code }),
+  });
+  const found = lookup.data?.data;
+
+  return (
+    <form
+      className="space-y-3 rounded-xl bg-card/60 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        lookup.mutate(typed);
+      }}
+    >
+      <label htmlFor="viewer-code" className="block text-sm text-foreground">
+        Look up a code seen on a recording
+      </label>
+      <div className="flex flex-wrap gap-3">
+        <Input
+          id="viewer-code"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="XXXX-XXXX"
+          maxLength={12}
+          autoComplete="off"
+          className="h-11 w-48 border-0 bg-muted font-mono uppercase"
+        />
+        <Button type="submit" size="lg" disabled={!typed.trim() || lookup.isPending}>
+          {lookup.isPending ? "Looking" : "Look up"}
+        </Button>
+      </div>
+      <div aria-live="polite" className="text-sm">
+        {lookup.isError ? (
+          <p className="text-muted-foreground">A code is 8 letters and numbers. Check it and try again.</p>
+        ) : found && !found.match ? (
+          <p className="text-muted-foreground">No account has been shown {found.code}.</p>
+        ) : found?.match ? (
+          <p className="text-foreground">
+            {found.match.name ?? found.match.handle}
+            {found.match.handle ? ` (@${found.match.handle})` : ""}, {found.match.email}. Shown between{" "}
+            {formatDateTime(found.match.firstSeenAt)} and {formatDateTime(found.match.lastSeenAt)}.
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
 }
 
 export function ForensicPage() {
@@ -174,6 +237,8 @@ export function ForensicPage() {
       />
       <HowTo page="forensic" />
 
+      <ViewerCodeLookup />
+
       {pivot ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card/60 p-4">
           <span className="text-sm text-foreground">
@@ -214,10 +279,8 @@ export function ForensicPage() {
       />
 
       <p className="max-w-[70ch] text-xs text-muted-foreground">
-        Watermarking a stream per viewer, so a leaked recording can be traced
-        back to the account that played it, is not built. It needs the video
-        re-encoded per session, which the playout box does not do and the
-        droplet has no headroom for.
+        The code is drawn by our players over the picture. A copy taken straight
+        from the video address does not carry it.
       </p>
     </div>
   );

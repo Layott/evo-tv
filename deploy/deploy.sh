@@ -137,6 +137,13 @@ if [ -n "$(docker compose --profile rtmp --profile record ps -q recorder 2>/dev/
 	docker compose --profile rtmp --profile record up -d --no-deps recorder
 fi
 
+# The restream watch's frame worker shares that image. Only touched when its profile is up.
+if [ -n "$(docker compose --profile rtmp --profile restream-watch ps -q framer 2>/dev/null)" ]; then
+	echo "==> rebuilding the framer"
+	docker compose --profile rtmp --profile restream-watch build framer
+	docker compose --profile rtmp --profile restream-watch up -d --no-deps framer
+fi
+
 # A changed compose file can add or move a mount, which a reload cannot pick up:
 # the maintenance page is bind mounted into caddy, and without this the config
 # that points at it would be live while the file it points at was not there.

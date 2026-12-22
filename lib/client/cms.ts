@@ -45,7 +45,6 @@ export interface AdminShow {
   socialLinks: SocialLink[];
   totalSeasons: number;
   totalEpisodes: number;
-  rating: number;
   releasedAt: string | null;
   tags: string[];
   isPremium: boolean;
@@ -155,7 +154,6 @@ export interface CreateShowInput {
   contentTags?: string[];
   releasedAt?: string | null;
   endedAt?: string | null;
-  rating?: number;
 }
 
 export async function adminCreateShow(input: CreateShowInput): Promise<AdminShow> {
@@ -437,12 +435,15 @@ export interface AdminSubscription {
   id: string;
   userId: string;
   tier: string;
+  planName: string;
   status: SubscriptionStatus;
   provider: string;
   providerSubId: string | null;
   currentPeriodEnd: string | null;
   priceNgn: number;
   createdAt: string;
+  autoRenew: boolean;
+  nextChargeAt: string | null;
   userEmail: string;
   userName: string | null;
   userHandle: string | null;
@@ -633,17 +634,44 @@ export async function adminSendAnnouncement(
 /* ── Roster ─────────────────────────────────────────────────────────────── */
 
 /**
- * Grant a role to an existing account by email.
- *
- * Throws with the server's message on 404, which is the ordinary case: the
- * person has not signed up yet. That reads better as a toast than as an empty
- * search result.
+ * Grant a role by email. With an account it is set at once; without one the
+ * person is sent an invitation. `emailed` says whether the message went out.
  */
 export async function adminGrantRoleByEmail(
   email: string,
   role: string,
-): Promise<{ id: string; email: string; role: string }> {
+): Promise<{
+  outcome: "granted" | "invited";
+  email: string;
+  role: string;
+  unchanged?: boolean;
+  /** The account has not confirmed its address, so the role waits. */
+  needsConfirmation?: boolean;
+  emailed: boolean;
+}> {
   return apiSend("POST", "/api/admin/users/promote", { email, role });
+}
+
+export interface RoleInvitation {
+  id: string;
+  email: string;
+  role: string;
+  invitedBy: string;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export async function adminListRoleInvitations(): Promise<RoleInvitation[]> {
+  const res = await apiGet<{ invitations: RoleInvitation[] }>("/api/admin/role-invitations");
+  return res?.invitations ?? [];
+}
+
+export async function adminResendRoleInvitation(id: string): Promise<{ emailed: boolean }> {
+  return apiSend("POST", `/api/admin/role-invitations/${encodeURIComponent(id)}/resend`);
+}
+
+export async function adminRevokeRoleInvitation(id: string): Promise<void> {
+  await apiSend("DELETE", `/api/admin/role-invitations/${encodeURIComponent(id)}`);
 }
 
 /* ── Publishing an upload ──────────────────────────────────────────────── */

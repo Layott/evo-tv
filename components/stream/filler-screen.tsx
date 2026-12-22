@@ -102,7 +102,8 @@ export function FillerScreen({
   if (!enabled || !ad || failed) return <>{children}</>;
 
   return (
-    <div className="relative aspect-video w-full bg-black">
+    <div className="w-full bg-black">
+      <div className="relative aspect-video w-full">
       <video
         key={ad.id}
         ref={videoRef}
@@ -114,14 +115,13 @@ export function FillerScreen({
         playsInline
         onError={() => setFailed(true)}
       />
-      <span className="pointer-events-none absolute left-3 top-3 rounded bg-black/70 px-2 py-1 text-[0.7rem] text-white/80">
-        {label}
-      </span>
       {overlay ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-6">
           {overlay}
         </div>
       ) : null}
+      </div>
+      <p className="bg-card px-3 py-2 text-xs text-foreground">{label}</p>
     </div>
   );
 }

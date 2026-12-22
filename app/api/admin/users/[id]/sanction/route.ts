@@ -1,11 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
-import { writeAudit } from "@/lib/api/audit";
-import { activeSanctions, SANCTION_KINDS } from "@/lib/sanctions";
+import { issueSanction, SANCTION_KINDS } from "@/lib/sanctions";
 
 const createSchema = z.object({
   kind: z.enum(SANCTION_KINDS),
@@ -39,93 +37,29 @@ export async function POST(
   const guard = await requireMinRole(minRole);
   if (!guard.ok) return guard.response;
 
-  if (guard.user.id === targetUserId) {
-    return NextResponse.json(
-      { error: "Cannot sanction yourself" },
-      { status: 400 },
-    );
-  }
-
-  const target = (
-    await db.select().from(schema.user).where(eq(schema.user.id, targetUserId)).limit(1)
-  )[0];
-  if (!target) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
-  }
-
-  // Prevent lower-rank admin from sanctioning equal-or-higher-rank.
-  const targetRole = (target as { role?: string }).role ?? "user";
-  if (targetRole === "head_admin" || (targetRole === "admin" && guard.role !== "head_admin")) {
-    return NextResponse.json(
-      { error: `Cannot sanction a ${targetRole}` },
-      { status: 403 },
-    );
-  }
-
-  const existing = await activeSanctions(targetUserId);
-  if (existing.some((s) => s.kind === kind)) {
-    return NextResponse.json(
-      { error: `User already has active ${kind} sanction` },
-      { status: 409 },
-    );
-  }
-
-  const nowMs = Date.now();
-  const id = "san_" + crypto.randomBytes(8).toString("hex");
-  const nowIso = new Date(nowMs).toISOString();
-  const expiresIso = expiresInSec
-    ? new Date(nowMs + expiresInSec * 1000).toISOString()
-    : null;
-
-  await db.insert(schema.userSanctions).values({
-    id,
-    userId: targetUserId,
+  const issued = await issueSanction({
+    actor: { id: guard.user.id, role: guard.role },
+    targetUserId,
     kind,
     reason,
-    issuedBy: guard.user.id,
-    expiresAt: expiresIso,
-    revertedAt: null,
-    revertedBy: null,
-    createdAt: nowIso,
+    expiresInSec,
   });
-
-  // Hard-kick: suspended/banned wipes all active sessions.
-  let sessionsRevoked = 0;
-  if (kind === "suspended" || kind === "banned") {
-    const result = await db
-      .delete(schema.session)
-      .where(eq(schema.session.userId, targetUserId))
-      .returning({ id: schema.session.id });
-    sessionsRevoked = result.length;
+  if (!issued.ok) {
+    const [status, error] = {
+      self: [400, "Cannot sanction yourself"],
+      not_found: [404, "User not found"],
+      outranked: [403, `Cannot sanction a ${issued.targetRole}`],
+      already_active: [409, `User already has active ${kind} sanction`],
+    }[issued.refusal] as [number, string];
+    return NextResponse.json({ error }, { status });
   }
-
-  await writeAudit({
-    actorId: guard.user.id,
-    action: `user.sanction.${kind}`,
-    before: null,
-    after: {
-      kind,
-      reason,
-      expiresAt: expiresIso,
-      sessionsRevoked,
-    },
-    targetType: "user",
-    targetId: targetUserId,
-    meta: {
-      role: guard.role,
-      reason,
-      expiresAt: expiresIso,
-      sessionsRevoked,
-      sanctionId: id,
-    },
-  });
 
   return NextResponse.json({
     ok: true,
-    sanctionId: id,
+    sanctionId: issued.sanctionId,
     kind,
-    expiresAt: expiresIso,
-    sessionsRevoked,
+    expiresAt: issued.expiresAt,
+    sessionsRevoked: issued.sessionsRevoked,
   });
 }
 

@@ -5,6 +5,7 @@ import type { Stream, Game } from "@/lib/types";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/ui/live-dot";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Share2, Flag, Loader2, Languages, Headphones, BadgeCheck } from "@/components/icons";
 import { toast } from "sonner";
+import { NeedsAccount } from "@/components/auth/needs-account";
 import { FollowButton } from "./follow-button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -227,6 +229,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
             <Share2 className="size-3.5" />
             Share
           </Button>
+          <NeedsAccount>
           <Button
             variant="outline"
             size="sm"
@@ -236,10 +239,12 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
             {reporting ? <Loader2 className="size-3.5 animate-spin" /> : <Flag className="size-3.5" />}
             Report
           </Button>
+          </NeedsAccount>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {stream.isLive && <LiveBadge />}
         {game && (
           <Badge variant="secondary" className="bg-muted text-foreground">
             {game.shortName}
@@ -289,7 +294,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
                 className={cn(
                   "rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
                   reason === r.value
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500 text-ink"
                     : "bg-card/60 text-foreground/80 hover:bg-card",
                 )}
               >

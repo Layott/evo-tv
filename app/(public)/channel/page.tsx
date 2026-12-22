@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { NeedsAccount } from "@/components/auth/needs-account";
+import { MediaImage } from "@/components/ui/media-image";
 import { Radio, Clock, Eye, Heart, Share2, Info } from "@/components/icons";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers";
 import { BackButton } from "@/components/shell/back-button";
 import {
@@ -20,6 +21,7 @@ import { listEvents } from "@/lib/client";
 import { pillarsLabel } from "@/lib/pillars";
 import { FillerScreen } from "@/components/stream/filler-screen";
 import { decideFiller } from "@/lib/media/channel-filler";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 function fmtViewers(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -51,7 +53,6 @@ function slotLabel(row: EpgRow): string {
 }
 
 export default function ChannelPage() {
-  const router = useRouter();
   const { role, toggleFollow, isFollowing } = useAuth();
   /*
    * The flagship is whichever stream carries `isMainChannel`, not a stream
@@ -135,31 +136,29 @@ export default function ChannelPage() {
               toast.success("Link copied");
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5 text-xs text-foreground/80 hover:bg-card hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs text-foreground/80 hover:bg-accent hover:text-sky-300"
         >
           <Share2 className="h-3.5 w-3.5" /> Share
         </button>
       </div>
 
-      <section className="relative overflow-hidden rounded-2xl bg-sky-500/10">
+      <section className="relative overflow-hidden rounded-2xl bg-card">
         <div className="relative grid gap-6 p-6 md:grid-cols-[2fr,1fr] md:p-8">
           <div>
             <div className="mb-3 inline-flex items-center gap-2">
               {/* Read from the stream row. This was hardcoded, so the channel
                   announced itself as live even with nothing being broadcast. */}
               {channel?.isLive ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold text-red-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Live
-                </span>
+                <LiveBadge />
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                   Off air
                 </span>
               )}
-              <span className="rounded-md bg-sky-500/25 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+              <span className="rounded-md bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-ink">
                 Flagship
               </span>
-              <span className="rounded-md bg-card/80 px-2 py-0.5 text-[10px] text-muted-foreground">
+              <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                 24 / 7
               </span>
             </div>
@@ -214,17 +213,11 @@ export default function ChannelPage() {
               >
                 Watch now
               </Link>
-              {/* This was a toast and nothing else: it said "Following EVO TV
-                  Channel" without writing a follow, and the state was gone on
-                  reload. It now goes through the real follows table, and a
-                  guest is sent to sign in rather than being told it worked. */}
+              {/* A real write to the follows table. A visitor gets a sign-in entry instead. */}
+              <NeedsAccount action="follow" className="rounded-full px-5">
               <button
                 type="button"
                 onClick={() => {
-                  if (role === "guest") {
-                    router.push("/login?next=/channel");
-                    return;
-                  }
                   if (!mainChannelId) return;
                   toggleFollow("streamer", mainChannelId);
                 }}
@@ -234,13 +227,14 @@ export default function ChannelPage() {
                    than weight, and the ring is banned besides. */
                 className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors ${
                   following
-                    ? "bg-sky-500/25 text-sky-100 hover:bg-sky-500/35"
+                    ? "bg-sky-500 text-ink hover:bg-sky-400"
                     : "bg-input/40 text-foreground hover:bg-input/60 hover:text-sky-300"
                 }`}
               >
                 <Heart className={`h-4 w-4 ${following ? "fill-current" : ""}`} />
                 {following ? "Following" : "Follow"}
               </button>
+              </NeedsAccount>
             </div>
           </div>
 
@@ -334,22 +328,20 @@ export default function ChannelPage() {
                   className="group overflow-hidden rounded-xl border border-border bg-card/60 transition-colors hover:bg-card"
                 >
                   <div className="relative aspect-video bg-background">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={s.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
-                    <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-400">
-                      <span className="h-1 w-1 rounded-full bg-red-500" /> Live
-                    </div>
-                    {typeof s.viewerCount === "number" ? (
-                      <div className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-paper">
-                        {fmtViewers(s.viewerCount)}
-                      </div>
-                    ) : null}
+                    <MediaImage src={s.thumbnailUrl} alt="" seed={s.id} className="h-full w-full object-cover opacity-80" />
                   </div>
                   <div className="p-3">
                     <div className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-sky-300">
                       {s.title}
                     </div>
-                    <div className="text-xs text-muted-foreground">{s.streamerName}</div>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <LiveBadge /> {s.streamerName}
+                      {typeof s.viewerCount === "number" ? (
+                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                          <Eye className="h-3 w-3" /> {fmtViewers(s.viewerCount)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </Link>
               ))}
@@ -367,8 +359,7 @@ export default function ChannelPage() {
               className="group overflow-hidden rounded-xl bg-card/60 hover:bg-card"
             >
               <div className="relative aspect-[9/16] bg-background">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
+                <MediaImage src={c.thumbnailUrl} alt="" seed={c.id} className="h-full w-full object-cover opacity-80" />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
                   <div className="line-clamp-2 text-[11px] font-medium text-foreground">{c.title}</div>
                 </div>
@@ -393,7 +384,7 @@ export default function ChannelPage() {
               className="group rounded-xl bg-card/60 p-4 transition-colors hover:bg-card"
             >
               <div className="mb-2 flex items-center gap-2 text-[10px] text-muted-foreground">
-                <span className="rounded-md bg-sky-500/25 px-1.5 py-0.5 text-sky-100">
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-foreground">
                   Tier {e.tier.toUpperCase()}
                 </span>
                 {new Date(e.startsAt).toLocaleDateString()}

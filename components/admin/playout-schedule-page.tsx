@@ -162,7 +162,7 @@ export function PlayoutSchedulePage() {
       {q.isLoading ? (
         <p className="rounded-lg bg-card p-4 text-sm text-muted-foreground">Loading the day</p>
       ) : !day ? (
-        <p className="rounded-lg bg-red-500/10 p-4 text-sm text-red-300">Could not load the day. {(q.error as Error | null)?.message ?? ""}</p>
+        <p className="rounded-lg bg-red-600 p-4 text-sm text-white">Could not load the day. {(q.error as Error | null)?.message ?? ""}</p>
       ) : items.length === 0 ? (
         <p className="rounded-lg bg-card p-6 text-sm text-muted-foreground">
           Nothing is set for this day. Until you add a programme the guide shows the weekly rotation. Adding one makes this day show only what is listed here.
@@ -173,7 +173,7 @@ export function PlayoutSchedulePage() {
             const onAir = it.start <= nowIso && nowIso < it.end;
             const missing = it.kind === "file" && (!it.file || it.file.missing);
             return (
-              <li key={it.id} className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2.5 ${onAir ? "bg-primary/15" : i % 2 ? "bg-card/60" : "bg-card"}`}>
+              <li key={it.id} className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2.5 ${onAir ? "bg-secondary" : i % 2 ? "bg-card/60" : "bg-card"}`}>
                 <div className="w-24 shrink-0 text-sm tabular-nums text-foreground">
                   {clockInChannel(it.start)} to {clockInChannel(it.end)}
                 </div>

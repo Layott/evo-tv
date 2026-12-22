@@ -118,14 +118,14 @@ export function TopNav() {
               />
               <span className="hidden text-xs text-foreground sm:inline">{user.handle}</span>
               {role === "premium" && (
-                <span className="rounded-sm bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">
+                <span className="rounded-sm bg-sky-500 px-1.5 py-0.5 text-[9px] font-semibold text-ink">
                   Premium
                 </span>
               )}
               {/* Admin and head admin both. This was `role === "admin"`, so the
                   head admin, the highest role there is, got no badge. */}
               {hasMinRole(role, "admin") && (
-                <span className="rounded-sm bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-sky-300">
+                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-foreground">
                   {role === "head_admin" ? "Head admin" : "Admin"}
                 </span>
               )}
@@ -192,7 +192,7 @@ export function TopNav() {
         ) : (
           <Link
             href="/login"
-            className="rounded-full bg-sky-500 px-4 py-1.5 text-xs font-semibold text-ink hover:bg-sky-400"
+            className="shrink-0 whitespace-nowrap rounded-full bg-sky-500 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sky-400 sm:px-4"
           >
             Sign in
           </Link>

@@ -1,5 +1,6 @@
 import { getStreamById } from "@/lib/api/streams";
-import { JsonLd, breadcrumbs, videoObject } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, videoObject, withReviews } from "@/lib/seo/json-ld";
+import { reviewsForSeo } from "@/lib/reviews/service";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -57,24 +58,29 @@ export default async function StreamLayout({
   const stream = await getStreamById(id).catch(() => null);
   if (!stream) return <>{children}</>;
 
+  const seoReviews = await reviewsForSeo("stream", stream.id);
+
   return (
     <>
       <JsonLd
         data={[
-          videoObject({
-            name: stream.title,
-            description: stream.description,
-            path: `/stream/${stream.id}`,
-            thumbnail: stream.thumbnailUrl,
-            // What a viewer would call the publication date. A stream that has
-            // never gone live has neither, and the field is dropped rather
-            // than filled with today.
-            uploadDate: stream.startedAt ?? stream.scheduledStartAt,
-            embedUrl: `/embed/player/${stream.id}`,
-            live: stream.isLive
-              ? { startDate: stream.startedAt, endDate: null }
-              : null,
-          }),
+          withReviews(
+            videoObject({
+              name: stream.title,
+              description: stream.description,
+              path: `/stream/${stream.id}`,
+              thumbnail: stream.thumbnailUrl,
+              // What a viewer would call the publication date. A stream that has
+              // never gone live has neither, and the field is dropped rather
+              // than filled with today.
+              uploadDate: stream.startedAt ?? stream.scheduledStartAt,
+              embedUrl: `/embed/player/${stream.id}`,
+              live: stream.isLive
+                ? { startDate: stream.startedAt, endDate: null }
+                : null,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Channel", path: "/channel" },

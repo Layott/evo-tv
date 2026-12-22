@@ -98,6 +98,7 @@ import { FilmSlate as PFilmSlate } from "@phosphor-icons/react/dist/ssr/FilmSlat
 import { Fingerprint as PFingerprint } from "@phosphor-icons/react/dist/ssr/Fingerprint";
 import { Fire as PFire } from "@phosphor-icons/react/dist/ssr/Fire";
 import { Flag as PFlag } from "@phosphor-icons/react/dist/ssr/Flag";
+import { Star as PStar } from "@phosphor-icons/react/dist/ssr/Star";
 import { FloppyDisk as PFloppyDisk } from "@phosphor-icons/react/dist/ssr/FloppyDisk";
 import { Gauge as PGauge } from "@phosphor-icons/react/dist/ssr/Gauge";
 import { Gear as PGear } from "@phosphor-icons/react/dist/ssr/Gear";
@@ -244,6 +245,8 @@ export const FileText = make(PFileText, "fill", "FileText");
 export const Film = make(PFilmSlate, "fill", "Film");
 export const Fingerprint = make(PFingerprint, "bold", "Fingerprint");
 export const Flag = make(PFlag, "fill", "Flag");
+/** A review's rating, and nothing else: a star as decoration is still banned (see the note above). */
+export const RatingStar = make(PStar, "fill", "RatingStar");
 export const Flame = make(PFire, "fill", "Flame");
 export const Gauge = make(PGauge, "fill", "Gauge");
 export const Globe = make(PGlobe, "fill", "Globe");

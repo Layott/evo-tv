@@ -73,14 +73,14 @@ export function Recommendations({ vods, games, loading }: RecommendationsProps) 
                     seed={v.id}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
-                    <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
-                  </div>
                 </div>
                 <div className="space-y-1 p-3">
                   <h3 className="line-clamp-2 text-sm font-semibold leading-snug">
                     {v.title}
                   </h3>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
+                  </p>
                   {game && (
                     <p className="text-[11px] text-sky-400">{game.shortName}</p>
                   )}
