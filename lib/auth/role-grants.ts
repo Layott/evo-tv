@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
@@ -13,7 +13,7 @@ import { hit } from "@/lib/playout/rate-limit";
 import { SITE_URL } from "@/lib/site";
 import { roleInfo, roleLabel } from "./role-catalog";
 import { canGrantRole, roleRank, type PlatformRole } from "./roles";
-import { mayApply, type Proof } from "./invite-proof";
+import { idTokenEmail, mayApply, type Proof } from "./invite-proof";
 
 /**
  * The one writer of role grants and role invitations.
@@ -44,6 +44,8 @@ export interface Invitation {
 
 const normalise = (email: string) => email.trim().toLowerCase();
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+const sameHash = (a: string, b: string) =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const nowIso = () => new Date().toISOString();
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const open = () => and(isNull(table.acceptedAt), isNull(table.revokedAt));
@@ -248,15 +250,17 @@ export async function applyInvitation(input: {
     .limit(1);
   if (!invite) return { applied: false, reason: "none" };
 
-  const [credential] = await db
-    .select({ id: schema.account.id })
+  const logins = await db
+    .select({ providerId: schema.account.providerId, idToken: schema.account.idToken })
     .from(schema.account)
-    .where(and(eq(schema.account.userId, input.userId), eq(schema.account.providerId, "credential")))
-    .limit(1);
+    .where(eq(schema.account.userId, input.userId));
   const proven = mayApply({
-    tokenMatches: Boolean(input.token) && hashToken(input.token!) === invite.tokenHash,
+    foreignSignIn: logins.some(
+      (l) => l.providerId !== "credential" && idTokenEmail(l.idToken) !== invite.email,
+    ),
+    tokenMatches: Boolean(input.token) && sameHash(hashToken(input.token!), invite.tokenHash),
     emailVerified: account.emailVerified,
-    hasPassword: Boolean(credential),
+    hasPassword: logins.some((l) => l.providerId === "credential"),
     proof: input.proof,
   });
   if (!proven) return { applied: false, reason: "unproven" };

@@ -281,6 +281,20 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
+    /*
+     * Keep the ID token of a login made from the app. Better Auth stores it for
+     * the browser round trip only, and a role invitation reads from it which
+     * address the login is for (lib/auth/invite-proof.ts).
+     */
+    account: {
+      create: {
+        before: async (account, ctx) => {
+          const sent = (ctx?.body as { idToken?: { token?: string } } | undefined)?.idToken?.token;
+          if (account.idToken || !sent) return;
+          return { data: { ...account, idToken: sent } };
+        },
+      },
+    },
     session: {
       create: {
         before: async (session) => {

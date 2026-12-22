@@ -268,6 +268,25 @@ run("role invitations (database)", () => {
     expect(await roleOf(email)).toBe("user");
   });
 
+  it("does not give it to an account whose own login is for another address", async () => {
+    const attacker = at("changer");
+    const victim = at("changed");
+    const first = await google(attacker);
+    const cookie = first.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    await grant(victim, "admin");
+    expect((await authCall("/change-email", { newEmail: victim }, cookie)).status).toBe(200);
+    // The invited person is asked to confirm, and clicks.
+    const link = mail.sent.filter((m) => m.to === victim).at(-1)!.text.match(/https?:\S+verify-email\S+/)![0];
+    await auth.handler(new Request(link, { headers: { "x-forwarded-for": `10.4.0.${++ip}` } }));
+    expect(await account(victim)).toBeDefined();
+    expect(await roleOf(victim)).toBe("user");
+    // Neither later sign-in by the first owner, nor by the invited address, gets it.
+    await google(attacker);
+    await google(victim, invite(tokenFor(victim)));
+    expect(await roleOf(victim)).toBe("user");
+    expect((await invitations(victim))[0]!.acceptedAt).toBeNull();
+  });
+
   it("grants an existing account at once, emails it, and replaces a waiting invitation", async () => {
     const email = at("exists");
     await grant(email, "admin");
