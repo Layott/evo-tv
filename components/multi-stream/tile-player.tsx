@@ -66,6 +66,9 @@ export function TilePlayer({
   const urlRef = React.useRef(hlsUrl);
   urlRef.current = hlsUrl;
 
+  const pausedRef = React.useRef(paused);
+  pausedRef.current = paused;
+
   const applyCap = React.useCallback((instance: HlsType) => {
     instance.autoLevelCapping = capLevelIndex(
       instance.levels.map((l) => l.height ?? 0),
@@ -82,6 +85,11 @@ export function TilePlayer({
     const video = videoRef.current;
     if (!video || !nativeKey) return;
     video.src = nativeRef.current;
+    return () => {
+      // Removing the element alone can leave Safari downloading.
+      video.removeAttribute("src");
+      video.load();
+    };
   }, [nativeKey]);
 
   const key = baseOf(hlsUrl);
@@ -103,15 +111,22 @@ export function TilePlayer({
         maxBufferLength: 20,
         maxMaxBufferLength: 30,
         backBufferLength: 10,
+        // Started by hand below, after the cap is set and only for a tile that is playing.
+        autoStartLoad: false,
       });
       hlsRef.current = instance;
-      instance.on(Hls.Events.MANIFEST_PARSED, () => applyCap(instance));
+      instance.on(Hls.Events.MANIFEST_PARSED, () => {
+        applyCap(instance);
+        if (!pausedRef.current) instance.startLoad();
+      });
       instance.on(Hls.Events.LEVEL_SWITCHED, (_e, data) =>
         reportRung(streamId, rungFromUrl(instance.levels[data.level]?.url?.[0])),
       );
       instance.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return;
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) instance.startLoad();
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          if (!pausedRef.current) instance.startLoad();
+        }
         else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) instance.recoverMediaError();
         else setFailed(true);
       });
@@ -140,6 +155,7 @@ export function TilePlayer({
 
   const blockedRef = React.useRef(onSoundBlocked);
   blockedRef.current = onSoundBlocked;
+  const stoppedRef = React.useRef(false);
   React.useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -147,11 +163,13 @@ export function TilePlayer({
     if (paused) {
       video.pause();
       hlsRef.current?.stopLoad();
+      stoppedRef.current = true;
       return;
     }
     const start = () => {
-      void video.play().catch(() => {
-        if (video.muted || cancelled) return;
+      void video.play().catch((error: unknown) => {
+        // Only a browser refusal. A source still attaching rejects with AbortError.
+        if ((error as Error)?.name !== "NotAllowedError" || video.muted || cancelled) return;
         // The browser refuses sound without a tap: play silently and say so.
         video.muted = true;
         blockedRef.current();
@@ -161,7 +179,9 @@ export function TilePlayer({
     let cancelled = false;
     const instance = hlsRef.current;
     if (instance) {
-      instance.startLoad();
+      // Restarting a loader that is already running would drop its download.
+      if (stoppedRef.current) instance.startLoad();
+      stoppedRef.current = false;
       const live = instance.liveSyncPosition;
       if (live && live - video.currentTime > 30) video.currentTime = live;
     }
