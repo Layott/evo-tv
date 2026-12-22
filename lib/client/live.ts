@@ -145,6 +145,7 @@ export interface Tier {
   features: string[];
   tagline: string;
   cta: string;
+  onSale: boolean;
   comparisons?: Array<{
     item: string;
     priceNgn: number;

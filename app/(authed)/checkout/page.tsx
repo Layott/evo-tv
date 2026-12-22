@@ -71,12 +71,12 @@ export default function CheckoutPage() {
    * And the price was a copy: changing Premium in the database would have left
    * this page charging the old number, silently, with no error anywhere.
    */
-  const { data: tiers = [] } = useQuery({
+  const { data: tiers = [], isSuccess: tiersLoaded } = useQuery({
     queryKey: ["tiers"],
     queryFn: () => listTiers(),
   });
   const planTier = React.useMemo(
-    () => tiers.find((t) => t.id === plan && t.priceNgn > 0) ?? null,
+    () => tiers.find((t) => t.id === plan && t.priceNgn > 0 && t.onSale) ?? null,
     [tiers, plan],
   );
   // `plan` present means the intent is a subscription, even before the ladder
@@ -218,6 +218,20 @@ export default function CheckoutPage() {
 
   function onShippingSubmit(values: ShippingValues) {
     void finishOrder(values);
+  }
+
+  // An old link to a plan that is not sold must not offer a pay button.
+  if (isSubscription && tiersLoaded && !planTier) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <h1 className="text-xl font-bold text-foreground">
+          That plan is not available right now
+        </h1>
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
+          <Link href="/upgrade">See Premium</Link>
+        </Button>
+      </div>
+    );
   }
 
   if (!isSubscription && !loading && resolved.length === 0) {

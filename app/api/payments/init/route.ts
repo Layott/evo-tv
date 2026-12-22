@@ -11,8 +11,9 @@ import { TIERS } from "@/lib/api/tiers";
  * `PREMIUM_PRICE_NGN = 4_500` constant declared at the top of the file. Two
  * problems, and the second is the dangerous one.
  *
- * Supporter and Pro were unbuyable: the ladder has four tiers, this route
- * accepted one, so the other two paid plans 422'd whatever the UI did.
+ * The other paid plans 422'd whatever the UI did: the ladder has four tiers and
+ * this route accepted one. Which of them can be bought is now the ladder's
+ * `onSale`.
  *
  * And the price was a second copy of a number that lives in `lib/api/tiers.ts`.
  * Editing the ladder would have left this route charging the old amount with
@@ -45,6 +46,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Unknown or non-purchasable plan", plan: parsed.data.plan },
       { status: 422 },
+    );
+  }
+
+  if (!tier.onSale) {
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "TIER_NOT_ON_SALE",
+        message: "That plan is not available right now.",
+      },
+      { status: 409 },
     );
   }
 

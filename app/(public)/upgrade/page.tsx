@@ -21,13 +21,15 @@ import { ComparisonLine, Promises } from "@/components/upgrade/premium-ladder";
  * one main button repeated after each section. Every price and promise comes
  * from the server's tier list.
  *
- * A server component, so the whole ladder is in the HTML. Supporter and Pro
- * stay buyable as quiet rows underneath, not as columns beside Premium.
+ * A server component, so the whole ladder is in the HTML. Any other paid tier
+ * the list has on sale is a quiet row underneath, not a column beside Premium.
  */
 export default function UpgradePage() {
   const tiers = listTiers();
   const premium = tiers.find((t) => t.id === "premium")!;
-  const others = tiers.filter((t) => t.priceNgn > 0 && t.id !== "premium");
+  const others = tiers.filter(
+    (t) => t.priceNgn > 0 && t.onSale && t.id !== "premium",
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
@@ -96,25 +98,27 @@ export default function UpgradePage() {
         <Buy tier={premium} />
       </section>
 
-      <section className="mt-16">
-        <h2 className="mb-3 text-lg font-semibold text-foreground">Other plans</h2>
-        <div className="space-y-3">
-          {others.map((t) => (
-            <div key={t.id} className="rounded-2xl bg-card/40 p-5">
-              <p className="text-sm font-semibold text-foreground">
-                {t.name}, {formatNgn(t.priceNgn)} for {t.periodDays} days
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">{t.tagline}</p>
-              <Link
-                href={`/checkout?plan=${t.id}`}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 hover:text-sky-200"
-              >
-                {t.cta}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
+      {others.length > 0 ? (
+        <section className="mt-16">
+          <h2 className="mb-3 text-lg font-semibold text-foreground">Other plans</h2>
+          <div className="space-y-3">
+            {others.map((t) => (
+              <div key={t.id} className="rounded-2xl bg-card/40 p-5">
+                <p className="text-sm font-semibold text-foreground">
+                  {t.name}, {formatNgn(t.priceNgn)} for {t.periodDays} days
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{t.tagline}</p>
+                <Link
+                  href={`/checkout?plan=${t.id}`}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 hover:text-sky-200"
+                >
+                  {t.cta}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

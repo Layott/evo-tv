@@ -23,6 +23,9 @@ export async function POST(req: NextRequest) {
         planName: tier.name,
       });
       emit(`user:${result.userId}:notification`, { type: "subscription", sub });
+    } else if (result.status === "success" && result.plan && !tier) {
+      // Money arrived for a plan we will not grant: it has to be refunded by hand.
+      console.error("paid plan not granted", result.reference, result.plan);
     }
 
     return NextResponse.json({ ok: true });

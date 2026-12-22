@@ -120,7 +120,7 @@ export default function BillingPage() {
               )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button asChild className="bg-sky-500 text-ink hover:bg-sky-500/90">
-                  <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
+                  <Link href="/upgrade">{sub ? "See Premium" : "Upgrade"}</Link>
                 </Button>
                 {sub && sub.status !== "canceled" ? (
                   <AlertDialog>

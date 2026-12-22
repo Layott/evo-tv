@@ -21,6 +21,11 @@ export interface Tier {
   tagline: string;
   /** Button label on the pricing card. */
   cta: string;
+  /**
+   * Whether it can be bought today. Decided here and nowhere else: screens show
+   * only paid tiers on sale, and no payment starts or grants one that is not.
+   */
+  onSale: boolean;
   /** Premium only: sourced prices the page sets it against (R93). */
   comparisons?: PriceComparison[];
   /** Premium only: what the buy button promises. */
@@ -44,6 +49,7 @@ export const TIERS: Tier[] = [
     ],
     tagline: "Watch live and the latest VODs, with ads",
     cta: "Current plan",
+    onSale: true,
   },
   {
     id: "supporter",
@@ -57,6 +63,8 @@ export const TIERS: Tier[] = [
     ],
     tagline: "Back the channel, lose the feed ads",
     cta: "Become a supporter",
+    // Owner, 22 December 2026: not sold until its perks are decided.
+    onSale: false,
   },
   {
     id: "premium",
@@ -72,6 +80,7 @@ export const TIERS: Tier[] = [
     ],
     tagline: "No ads, HD, premium shows and early episodes",
     cta: "Upgrade with Paystack",
+    onSale: true,
     comparisons: PREMIUM_COMPARISONS,
     promises: PREMIUM_PROMISES,
   },
@@ -88,6 +97,8 @@ export const TIERS: Tier[] = [
     ],
     tagline: "For creators: analytics, ingest priority, API",
     cta: "Go Pro",
+    // Owner, 22 December 2026: not sold until its perks are decided.
+    onSale: false,
   },
 ];
 
@@ -100,11 +111,12 @@ export function getTier(id: TierId): Tier | null {
 }
 
 /**
- * The plan a payment paid for, or null. Null for a shop order (no plan) and for
- * an amount under the plan's price, so neither can buy a subscription.
+ * The plan a payment paid for, or null. Null for a shop order (no plan), for an
+ * amount under the plan's price and for a plan that is not on sale, so none of
+ * them can buy a subscription.
  */
 export function paidTier(payment: { plan?: string; amountNgn: number }): Tier | null {
-  const tier = TIERS.find((t) => t.id === payment.plan && t.priceNgn > 0);
+  const tier = TIERS.find((t) => t.id === payment.plan && t.priceNgn > 0 && t.onSale);
   return tier && payment.amountNgn >= tier.priceNgn ? tier : null;
 }
 
