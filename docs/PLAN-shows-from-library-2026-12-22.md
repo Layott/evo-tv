@@ -26,32 +26,35 @@ Owner, in session: "The videos list is what I am saying we should add as shows t
    14 days whose file maps to the show -> airing ("On the channel").
 3. The show page's "On the schedule" list matches by title text. Match by the show the file is mapped to.
 
-## The shows (proposed; titles as the April EPG prints them)
+## The shows (owner answers 22 December 2026: plain lines by me, M-Pro League one show in Season 1, E Soccer League its own show, the four not airing as Coming soon)
 
-| Show | Pillar | Rating | Files on the channel | Notes |
-|---|---|---|---|---|
-| Timmyggz: Elite Plays Live | Esports | 18 (mature) | 12 | streamer |
-| NoBoneZ: Clutch Mode Activated | Esports | 16 (teen) | 10 | streamer |
-| LifeofDemax | Esports | 16 | 8 | streamer (PDF "Deamax") |
-| OgTegs: OG Vibes & Victory Runs | Esports | 16 | 8 | streamer |
-| EAFC With Greed | Esports | 16 | 19 | |
-| Apex Legends | Esports | 16 | 14 | |
-| VGA Show | Esports | 16 | 13 | |
-| The Motherland Gaming | Esports | 16 | 8 | |
-| Need for Speed | Esports | 16 | 4 | |
-| Ghost of Tsushima | Esports | 16 | 4 | |
-| WREE | Esports | 16 | 2 | |
-| M-Pro League | Esports | 16 | 22 | CODM matchdays 2 to 7, Free Fire play-ins and LCQ |
-| Fist of Fury | Esports | 16 | 2 | "Fist of Fury 25" |
-| E Soccer League | Esports | 16 | 0 | on the July list, not loaded |
-| Otaku & Chillz | Anime | 16 | 6 | poster + trailer; episodes: Sword of the Stranger review, Anime Talk, Takopi's Original Sin review |
-| Uncut & Uncensored | Lifestyle | 18 | 6 | episodes: Sugar Dating, Feminism |
-| Sucre's Space | Lifestyle | 16 | 0 | poster + trailer; in editing in July |
-| Open Chair | Lifestyle | 16 | 0 | therapy session; under review in July |
-| Guess the Liar | Lifestyle | 16 | 0 | in editing in July |
+Ratings from the April EPG (16 = teen, 18 = mature; a show rated 18 in any slot of its own is mature). Lines are
+plain facts only; the ones marked "needs a real line" say nothing beyond the name because nothing else is known.
 
-Questions for the owner: synopses, art, the M-Pro League and E Soccer League merges, and whether the four not yet on
-the channel go up now as "Coming soon".
+| Show | Slug | Pillar | Rating | Files | Synopsis |
+|---|---|---|---|---|---|
+| Timmyggz: Elite Plays Live | timmyggz-elite-plays-live | Esports | mature | 12 | Live gameplay streams from Timmyggz. |
+| NoBoneZ: Clutch Mode Activated | nobonez-clutch-mode-activated | Esports | teen | 10 | Gameplay streams from NoBoneZ. |
+| LifeofDemax | lifeofdemax | Esports | mature | 8 | Streams from LifeofDemax. |
+| OgTegs: OG Vibes & Victory Runs | ogtegs-og-vibes-and-victory-runs | Esports | mature | 8 | Gameplay streams from OgTegs. |
+| EAFC With Greed | eafc-with-greed | Esports | teen | 19 | EA Sports FC with Greed. |
+| Apex Legends | apex-legends | Esports | teen | 14 | Apex Legends gameplay. |
+| VGA Show | vga-show | Esports | teen | 13 | The VGA Show. (needs a real line) |
+| The Motherland Gaming | the-motherland-gaming | Esports | teen | 8 | Gaming from The Motherland Gaming. (needs a real line) |
+| Need for Speed | need-for-speed | Esports | teen | 4 | Need for Speed racing gameplay. |
+| Ghost of Tsushima | ghost-of-tsushima | Esports | teen | 4 | Ghost of Tsushima gameplay. |
+| WREE | wree | Esports | teen | 2 | WREE. (needs a real line) |
+| M-Pro League | m-pro-league | Esports | teen | 22, all in Season 1 | Season 1 of the M-Pro League: Call of Duty: Mobile matchdays 2 to 7, and the Free Fire play-ins (groups A, B and C) and last chance qualifier (groups A and B). |
+| Fist of Fury | fist-of-fury | Esports | teen | 2 | Fist of Fury 25. (needs a real line) |
+| E Soccer League | e-soccer-league | Esports | teen | 0 | E Soccer League matches. |
+| Otaku & Chillz | otaku-and-chillz | Anime | teen | 6 | An anime podcast with Cyan: reviews and talk. Episodes include reviews of Sword of the Stranger and Takopi's Original Sin, and Anime Talk. |
+| Uncut & Uncensored | uncut-and-uncensored | Lifestyle | mature | 6 | A talk podcast. Episodes include Sugar Dating and Feminism. |
+| Sucre's Space | sucres-space | Lifestyle | teen | 0 | A podcast from Sucre (@sucresspace). |
+| Open Chair | open-chair | Lifestyle | teen | 0 | A podcast in the form of a therapy session. |
+| Guess the Liar | guess-the-liar | Lifestyle | teen | 0 | A podcast. (needs a real line) |
+
+Slugs follow the new rule (apostrophe dropped, "&" as "and"), so Otaku & Chillz and Sucre's Space land on the
+addresses the artwork registry already published. That is why the shows are created after #361 is live.
 
 ## Steps
 
