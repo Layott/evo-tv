@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { priceAtDay, type PriceWindow } from "@/lib/shows/pricing";
@@ -17,6 +17,9 @@ import { priceAtDay, type PriceWindow } from "@/lib/shows/pricing";
  *   ended_at set                      -> completed
  *   an episode released in the last 45 days -> airing
  *   a live slot in the weekly grid    -> airing
+ *   a programme in a channel's published playout schedule, ending
+ *   after now and starting within 14 days, whose library file is
+ *   mapped to the show                -> airing
  *   an episode released, but not lately -> hiatus
  *   nothing released yet              -> upcoming
  *
@@ -26,6 +29,8 @@ import { priceAtDay, type PriceWindow } from "@/lib/shows/pricing";
 export type DerivedShowStatus = "airing" | "completed" | "upcoming" | "hiatus";
 
 const AIRING_WINDOW_DAYS = 45;
+/** How far ahead a playout programme still makes a show "on the channel". */
+const PLAYOUT_LOOKAHEAD_DAYS = 14;
 
 export async function deriveShowStatus(
   showId: string,
@@ -64,6 +69,28 @@ export async function deriveShowStatus(
   )[0];
   if (slot) return "airing";
 
+  // The 24/7 channel's real schedule, as its playout published it. A programme
+  // counts for the show its file is mapped to (lib/playout/library-store.ts).
+  const i = schema.playoutScheduleItems;
+  const f = schema.playoutMediaFiles;
+  const horizonIso = new Date(nowMs + PLAYOUT_LOOKAHEAD_DAYS * 86_400_000).toISOString();
+  const programme = (
+    await db
+      .select({ id: i.itemId })
+      .from(i)
+      .innerJoin(f, and(eq(f.streamId, i.streamId), eq(f.fileId, i.fileId)))
+      .where(
+        and(
+          eq(f.showId, showId),
+          isNull(i.deletedAt),
+          gt(i.endsAt, new Date(nowMs).toISOString()),
+          lt(i.startsAt, horizonIso),
+        ),
+      )
+      .limit(1)
+  )[0];
+  if (programme) return "airing";
+
   return released.length > 0 ? "hiatus" : "upcoming";
 }
 
@@ -81,6 +108,27 @@ export async function refreshShowStatus(showId: string): Promise<DerivedShowStat
   const status = await deriveShowStatus(showId, show.endedAt);
   await db.update(schema.shows).set({ status }).where(eq(schema.shows.id, showId));
   return status;
+}
+
+/**
+ * Recompute every live show. The answer moves with the clock (a programme ends,
+ * an episode ages past 45 days) as well as with writes, so a job runs this every
+ * hour (`/api/cron/show-status`).
+ */
+export async function refreshAllShowStatuses(): Promise<{ checked: number; changed: number }> {
+  const rows = await db
+    .select({ id: schema.shows.id, endedAt: schema.shows.endedAt, status: schema.shows.status })
+    .from(schema.shows)
+    .where(isNull(schema.shows.deletedAt));
+  let changed = 0;
+  for (const r of rows) {
+    const status = await deriveShowStatus(r.id, r.endedAt);
+    if (status !== r.status) {
+      await db.update(schema.shows).set({ status }).where(eq(schema.shows.id, r.id));
+      changed += 1;
+    }
+  }
+  return { checked: rows.length, changed };
 }
 
 /* ── Pricing ────────────────────────────────────────────────────────────── */

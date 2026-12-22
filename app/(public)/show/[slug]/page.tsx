@@ -152,13 +152,10 @@ export default async function ShowPage({
   const merch = row ? await listProducts({ showId: row.id }) : [];
 
   /**
-   * Airings, matched two ways because there are two kinds of show.
-   *
-   * The registry knows which grid titles belong to a hand-made show. It returns
-   * nothing for the rows backfilled out of the grid, and those were the shows
-   * claiming not to be on the schedule while sitting in the middle of it. Their
-   * titles came from the grid verbatim, so the title is compared when the
-   * registry has no answer.
+   * Airings. A row that knows its show (a grid slot with a show, a playout
+   * programme whose file is mapped, an episode) is matched by that show, so a
+   * rename cannot drop it. A row with no show falls back to the two older
+   * matches: the art registry's grid titles, then the title compared as text.
    */
   const week = await getSchedule(new Date(), LOOKAHEAD_DAYS);
   const normalise = (v: string) => v.trim().toLowerCase();
@@ -167,6 +164,7 @@ export default async function ShowPage({
     .flatMap((day) =>
       day.entries
         .filter((entry) => {
+          if (entry.showSlug) return entry.showSlug === slug;
           const entryArt = artForTitle(entry.title);
           if (entryArt) return entryArt.slug === slug;
           return normalise(entry.title) === showTitle;

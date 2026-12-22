@@ -193,8 +193,12 @@ export async function releaseDay(streamId: string, dateKey: string): Promise<Sto
   });
 }
 
-/** Published items starting in [from, to), in order. */
-export async function itemsBetween(streamId: string, from: string, to: string): Promise<PublishedItem[]> {
+/** Published items starting in [from, to), in order, with the library file each one plays. */
+export async function itemsBetween(
+  streamId: string,
+  from: string,
+  to: string,
+): Promise<(PublishedItem & { fileId: string | null })[]> {
   const rows = await db
     .select()
     .from(schema.playoutScheduleItems)
@@ -214,6 +218,7 @@ export async function itemsBetween(streamId: string, from: string, to: string): 
     kind: r.kind,
     startsAt: iso(r.startsAt),
     endsAt: iso(r.endsAt),
+    fileId: r.kind === "file" ? r.fileId : null,
   }));
 }
 
