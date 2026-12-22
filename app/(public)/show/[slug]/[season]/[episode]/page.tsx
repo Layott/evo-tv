@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { JsonLd, breadcrumbs, tvEpisode } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, tvEpisode, withReviews } from "@/lib/seo/json-ld";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { getReviewPage, reviewsForSeo } from "@/lib/reviews/service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MediaImage } from "@/components/ui/media-image";
@@ -107,6 +109,12 @@ export default async function EpisodePage({ params }: RouteParams) {
   const user = await getCurrentUser();
   const entitlements = await getEntitlements(user?.id, user?.role);
   const access = episodeAccess(ep, show, entitlements);
+  const reviewPage = await getReviewPage({
+    targetType: "episode",
+    targetId: ep.id,
+    viewerId: user?.id ?? null,
+  });
+  const seoReviews = await reviewsForSeo("episode", ep.id);
 
   const seasons = await listSeasonsForShow(show.id);
   const thisSeason = seasons.find((s) => s.seasonNumber === seasonNumber);
@@ -125,18 +133,21 @@ export default async function EpisodePage({ params }: RouteParams) {
       */}
       <JsonLd
         data={[
-          tvEpisode({
-            name: ep.title,
-            description: ep.synopsis,
-            path: episodePath,
-            image: ep.thumbnailUrl,
-            episodeNumber: ep.episodeNumber,
-            seasonNumber: ep.seasonNumber,
-            seriesName: show.title,
-            seriesPath: `/show/${show.slug}`,
-            duration: ep.runtimeSec,
-            released: ep.releasedAt,
-          }),
+          withReviews(
+            tvEpisode({
+              name: ep.title,
+              description: ep.synopsis,
+              path: episodePath,
+              image: ep.thumbnailUrl,
+              episodeNumber: ep.episodeNumber,
+              seasonNumber: ep.seasonNumber,
+              seriesName: show.title,
+              seriesPath: `/show/${show.slug}`,
+              duration: ep.runtimeSec,
+              released: ep.releasedAt,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Shows", path: "/shows" },
@@ -199,6 +210,8 @@ export default async function EpisodePage({ params }: RouteParams) {
             </p>
           ) : null}
         </header>
+
+        <ReviewsSection targetType="episode" targetId={ep.id} initial={reviewPage} />
 
         {siblings.length > 1 ? (
           <section className="mt-10">

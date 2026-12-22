@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { reviewsByAuthor } from "@/lib/reviews/service";
 
 /**
  * GET /api/users/me/export - GDPR / NDPR data export.
@@ -34,6 +35,7 @@ export async function GET() {
     follows,
     auditTrail,
     sessions,
+    reviews,
   ] = await Promise.all([
     db
       .select({
@@ -110,6 +112,7 @@ export async function GET() {
       })
       .from(schema.session)
       .where(eq(schema.session.userId, userId)),
+    reviewsByAuthor(userId),
   ]);
 
   const body = {
@@ -127,6 +130,7 @@ export async function GET() {
     follows,
     auditTrail,
     sessions,
+    reviews,
   };
 
   const filename = `evotv-export-${userId}-${Date.now()}.json`;

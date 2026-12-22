@@ -13,6 +13,7 @@ import { VodPlayer } from "@/components/vod/vod-player";
 import { VodChapters } from "@/components/vod/vod-chapters";
 import { VodRelated } from "@/components/vod/vod-related";
 import { VodComments } from "@/components/vod/vod-comments";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -319,6 +320,8 @@ export default function VodPage() {
               onJump={jumpTo}
             />
           </div>
+
+          {comingSoon ? null : <ReviewsSection targetType="vod" targetId={vod.id} />}
 
           <VodRelated vods={related} />
 

@@ -15,7 +15,10 @@ import { Price } from "@/components/ui/price";
 import { LocalTime } from "@/components/ui/local-time";
 import { BackButton } from "@/components/shell/back-button";
 import { MediaImage } from "@/components/ui/media-image";
-import { JsonLd, breadcrumbs, tvSeries } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, tvSeries, withReviews } from "@/lib/seo/json-ld";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { getCurrentUser } from "@/lib/auth/guards";
+import { getReviewPage, reviewsForSeo } from "@/lib/reviews/service";
 import { PILLAR_LABELS, pillarsLabel, pillarsOf } from "@/lib/pillars";
 
 /**
@@ -172,6 +175,12 @@ export default async function ShowPage({
     )
     .slice(0, 6);
 
+  const viewer = row ? await getCurrentUser() : null;
+  const reviewPage = row
+    ? await getReviewPage({ targetType: "show", targetId: row.id, viewerId: viewer?.id ?? null })
+    : null;
+  const seoReviews = row ? await reviewsForSeo("show", row.id) : null;
+
   const facts: { label: string; value: string }[] = [];
   if (row) {
     // A rating of zero is "nobody has rated it", not "zero out of five".
@@ -204,14 +213,17 @@ export default async function ShowPage({
       */}
       <JsonLd
         data={[
-          tvSeries({
-            name: title,
-            description: synopsis,
-            path: `/show/${slug}`,
-            image: poster,
-            genre: pillars.length > 0 ? pillars.map((p) => PILLAR_LABELS[p]) : undefined,
-            seasons: row?.totalSeasons ?? seasons.length,
-          }),
+          withReviews(
+            tvSeries({
+              name: title,
+              description: synopsis,
+              path: `/show/${slug}`,
+              image: poster,
+              genre: pillars.length > 0 ? pillars.map((p) => PILLAR_LABELS[p]) : undefined,
+              seasons: row?.totalSeasons ?? seasons.length,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Shows", path: "/shows" },
@@ -354,6 +366,10 @@ export default async function ShowPage({
               </div>
             ))}
         </section>
+      ) : null}
+
+      {row && reviewPage ? (
+        <ReviewsSection targetType="show" targetId={row.id} initial={reviewPage} />
       ) : null}
 
       {merch.length > 0 ? (

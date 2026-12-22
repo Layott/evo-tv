@@ -1,5 +1,6 @@
 import { getEventById, getEventBySlug } from "@/lib/api/events";
-import { JsonLd, breadcrumbs, sportsEvent } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, sportsEvent, withReviews } from "@/lib/seo/json-ld";
+import { reviewsForSeo } from "@/lib/reviews/service";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -56,23 +57,27 @@ export default async function EventLayout({
   if (!event) return <>{children}</>;
 
   const path = `/events/${event.slug ?? event.id}`;
+  const seoReviews = await reviewsForSeo("event", event.id);
 
   return (
     <>
       <JsonLd
         data={[
-          sportsEvent({
-            name: event.title,
-            description: event.description,
-            path,
-            image: event.bannerUrl ?? event.thumbnailUrl,
-            startDate: event.startsAt,
-            endDate: event.endsAt,
-            // EVO TV covers events rather than hosting them, so the venue is
-            // somebody else's and the only location we can honestly claim is
-            // the one we broadcast to.
-            online: true,
-          }),
+          withReviews(
+            sportsEvent({
+              name: event.title,
+              description: event.description,
+              path,
+              image: event.bannerUrl ?? event.thumbnailUrl,
+              startDate: event.startsAt,
+              endDate: event.endsAt,
+              // EVO TV covers events rather than hosting them, so the venue is
+              // somebody else's and the only location we can honestly claim is
+              // the one we broadcast to.
+              online: true,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Events", path: "/events" },

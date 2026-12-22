@@ -184,9 +184,11 @@ stays untouched, so nothing about the rendering changes.
   values, and `isoDate` treats the epoch as absent because `toEpisode` fills a
   missing `releasedAt` with `new Date(0)`: publishing that would tell every
   crawler these shows came out in 1970.
-- **No `aggregateRating` or `review`.** There are no ratings here. Emitting them
-  to win a rich result is fabricating evidence, and it is a manual action when
-  Google notices.
+- **`aggregateRating` and `review` only from real stored reviews** (R90, 22
+  December 2026). They come from the Reviews model (`lib/reviews`, through
+  `withReviews` in `lib/seo/json-ld.tsx`) and are absent when a thing has no
+  visible review. Never written by hand: a made-up rating is fabricated
+  evidence, and it is a manual action when Google notices.
 - **Prices match the checkout**, read from the same column, and a product with
   variants emits an `AggregateOffer` range rather than the base price.
 - **Marked-up FAQ answers must be visible on the page.** `/upgrade` reads its
