@@ -110,10 +110,7 @@ const LADDER: Omit<Tier, "name" | "capabilities">[] = [
     ],
     tagline: `Premium on ${PLAN_DEVICES.plus} devices at once`,
     cta: "Get Premium Plus",
-    // Off sale until watch parties and the multi-stream view are built and
-    // merged: the owner chose to sell Premium Plus only once both exist
-    // (22 December 2026, "We go with C"). Those feature PRs turn this on.
-    onSale: false,
+    onSale: true,
     promises: PREMIUM_PROMISES,
   },
 ];

@@ -145,10 +145,6 @@ run("viewer plans", () => {
     process.env.PAYMENT_PROVIDER = "paystack";
     process.env.SECRET_BOX_KEY = "unit-test-secret-box-key-0123456789";
     paystackStandIn();
-    // Premium Plus is off sale until watch parties and multi-stream are built
-    // (lib/api/tiers.ts). These cases test what buying it does, so it is put on
-    // sale for this run only; tiers-on-sale.test.ts holds the refusal.
-    (await import("@/lib/api/tiers")).TIERS.find((t) => t.id === "plus")!.onSale = true;
     dbm = await import("@/lib/db");
     subs = await import("@/lib/api/subscriptions");
     ent = await import("@/lib/api/entitlements");
