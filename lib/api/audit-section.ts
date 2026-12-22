@@ -26,6 +26,7 @@ const SECTION_BY_ACTION: [string, string][] = [
   ["playout.", "broadcast"],
   ["bandwidth.", "broadcast"],
   ["uploads.", "broadcast"],
+  ["viewer_code.", "broadcast"],
   ["order.", "commerce"],
   ["product.", "commerce"],
   ["subscription.", "commerce"],

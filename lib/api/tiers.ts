@@ -91,6 +91,7 @@ const LADDER: Omit<Tier, "name" | "capabilities">[] = [
       "No ads anywhere, including the live channel",
       "720p and 1080p playback (free stops at 480p)",
       "Premium shows, and new episodes before everyone else",
+      `Watch on ${PLAN_DEVICES.premium} screens at once`,
     ],
     tagline: "No ads, HD, premium shows and early episodes",
     cta: "Upgrade with Paystack",

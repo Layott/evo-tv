@@ -449,6 +449,13 @@
       "when": 1787356800019,
       "tag": "0063_subscription_auto_renew",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1787356800023,
+      "tag": "0067_viewer_codes",
+      "breakpoints": true
     }
   ]
 }

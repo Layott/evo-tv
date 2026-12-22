@@ -3,6 +3,8 @@
 import * as React from "react";
 
 import { useWatchHeartbeat } from "@/hooks/use-watch-heartbeat";
+import { useScreenSeat } from "@/hooks/use-screen-seat";
+import { ViewerMark } from "@/components/stream/viewer-mark";
 import { reportRung, forgetRung, rungFromUrl } from "@/lib/video/current-rung";
 import {
   Play,
@@ -101,6 +103,8 @@ interface VideoPlayerProps {
    * at the moment the viewer picked; omitted, a recording starts at 0 and a live feed at its sync point.
    */
   startPosition?: number;
+  /** A premium item: no casting, AirPlay, picture in picture or download. Free items keep them. */
+  premium?: boolean;
 }
 
 /**
@@ -173,6 +177,7 @@ export function VideoPlayer({
   mediaId,
   analytics,
   startPosition,
+  premium,
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -187,6 +192,8 @@ export function VideoPlayer({
 
   // Records watch time and audience retention for on-demand playback.
   useWatchHeartbeat(videoEl, analytics);
+  // One screen per playing device, counted against the plan; also brings the code drawn over the picture.
+  const seat = useScreenSeat(videoEl);
   const [hlsError, setHlsError] = React.useState<string | null>(null);
   /** The attached hls.js instance, so a re-run can tear the old one down. */
   const hlsRef = React.useRef<HlsType | null>(null);
@@ -923,6 +930,14 @@ export function VideoPlayer({
         autoPlay={autoPlay && !isLive}
         playsInline
         muted={muted}
+        {...(premium
+          ? {
+              disablePictureInPicture: true,
+              disableRemotePlayback: true,
+              controlsList: "nodownload noremoteplayback",
+              "x-webkit-airplay": "deny",
+            }
+          : {})}
         className="absolute inset-0 h-full w-full object-contain bg-black"
         onClick={(e) => {
           e.stopPropagation();
@@ -933,6 +948,25 @@ export function VideoPlayer({
           togglePlay();
         }}
       />
+
+      {seat.code && <ViewerMark code={seat.code} />}
+
+      {/* Refused: the account is playing on as many screens as its plan has. */}
+      {seat.refused && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/90 px-6 text-center">
+          <p className="max-w-sm text-sm font-medium text-white">{seat.refused}</p>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={(e) => {
+              e.stopPropagation();
+              void videoRef.current?.play().catch(() => {});
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       {/* A fatal playback failure has to say so. Without this the player is a
           black rectangle and the viewer cannot tell it apart from a stream
@@ -1364,15 +1398,17 @@ export function VideoPlayer({
               </DropdownMenuContent>
             </DropdownMenu>
 
+            {!premium && (
             <Button
-              size="icon-sm"
-              variant="ghost"
-              className="text-white hover:bg-white/10"
-              onClick={togglePip}
-              aria-label="Picture in picture"
-            >
-              <PictureInPicture2 className="size-4" />
-            </Button>
+                size="icon-sm"
+                variant="ghost"
+                className="text-white hover:bg-white/10"
+                onClick={togglePip}
+                aria-label="Picture in picture"
+              >
+                <PictureInPicture2 className="size-4" />
+              </Button>
+            )}
 
             <Button
               size="icon-sm"

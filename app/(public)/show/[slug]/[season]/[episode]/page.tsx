@@ -177,6 +177,8 @@ export default async function EpisodePage({ params }: RouteParams) {
               src={ep.hlsUrl}
               poster={ep.thumbnailUrl || show.heroUrl}
               mediaId={ep.id}
+              // Early access is a paid window, so it is treated as premium until the release date.
+              premium={(ep.isPremium ?? show.isPremium) || Date.parse(ep.releasedAt ?? "") > Date.now()}
             />
           ) : (
             <LockedFrame
