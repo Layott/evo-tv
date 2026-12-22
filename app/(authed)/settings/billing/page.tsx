@@ -106,7 +106,7 @@ export default function BillingPage() {
               {sub ? (
                 <>
                   <p className="mt-1 text-sm text-foreground/80">
-                    {formatNgn(sub.priceNgn)}/mo
+                    {formatNgn(sub.priceNgn)} paid
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Ends {new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is

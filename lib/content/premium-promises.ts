@@ -12,7 +12,7 @@ export const PREMIUM_PROMISES = {
     "Cancel any time: nothing renews on its own, and you keep Premium for the whole 30 days you paid for.",
   refund:
     "Refunds follow Nigerian consumer law. If the service was not delivered as described, tell us and we will put it right.",
-  reminder: "We email you 3 days before Premium ends.",
+  reminder: "Unless you cancel, we email you 3 days before Premium ends.",
 } as const;
 
 export type PremiumPromises = typeof PREMIUM_PROMISES;

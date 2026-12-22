@@ -79,7 +79,7 @@ export default function TermsPage() {
         <List
           items={[
             "Free accounts can watch the free schedule. Premium unlocks premium programming and removes ads.",
-            "One Premium payment covers 30 days and does not renew on its own. We email you 3 days before it ends. Payments are taken by Paystack.",
+            "One Premium payment covers 30 days and does not renew on its own. Unless you have cancelled, we email you 3 days before it ends. Payments are taken by Paystack.",
             "Cancel any time in Settings. You keep access until the end of the period you have already paid for, and you are not charged again.",
             "We can change the price, but not without telling you at least 30 days beforehand by email. If you do not want the new price, cancel before it takes effect.",
             "Refunds follow Nigerian consumer law. If the service was not delivered as described, tell us and we will put it right.",

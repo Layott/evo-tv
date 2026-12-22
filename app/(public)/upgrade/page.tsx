@@ -102,7 +102,7 @@ export default function UpgradePage() {
           {others.map((t) => (
             <div key={t.id} className="rounded-2xl bg-card/40 p-5">
               <p className="text-sm font-semibold text-foreground">
-                {t.name}, {formatNgn(t.priceNgn)} a month
+                {t.name}, {formatNgn(t.priceNgn)} for {t.periodDays} days
               </p>
               <p className="mt-1 text-sm text-muted-foreground">{t.tagline}</p>
               <Link
