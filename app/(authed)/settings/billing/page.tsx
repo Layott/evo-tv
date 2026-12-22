@@ -109,7 +109,8 @@ export default function BillingPage() {
                     {formatNgn(sub.priceNgn)}/mo
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Next charge {new Date(sub.currentPeriodEnd).toLocaleDateString()}
+                    Ends {new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is
+                    charged automatically.
                   </p>
                 </>
               ) : (
@@ -121,7 +122,7 @@ export default function BillingPage() {
                 <Button asChild className="bg-sky-500 text-ink hover:bg-sky-500/90">
                   <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
                 </Button>
-                {sub ? (
+                {sub && sub.status !== "canceled" ? (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="outline" className="border-border">
@@ -149,7 +150,7 @@ export default function BillingPage() {
                                 credentials: "include",
                               });
                               if (!res.ok) throw new Error(await res.text());
-                              setSub(null);
+                              setSub({ ...sub, status: "canceled" });
                               toast.success(
                                 "Subscription cancelled. Premium runs to the end of the period you paid for.",
                               );
@@ -183,7 +184,7 @@ export default function BillingPage() {
 
             The platform does not store card details at all: Paystack charges
             per transaction and we keep the subscription, not the instrument. So
-            the honest answer is what happens at renewal, and that is what this
+            the honest answer is what happens at the next payment, and that is what this
             now says.
           */}
           <div className="mt-4 flex items-center gap-3 rounded-xl bg-background p-4">
@@ -195,7 +196,7 @@ export default function BillingPage() {
                     Charged through <span className="text-[#00C3F7]">Paystack</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    You are asked for your card each renewal. Nothing is stored
+                    You are asked for your card each time you pay. Nothing is stored
                     here.
                   </p>
                 </>

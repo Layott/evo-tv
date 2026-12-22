@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, gt, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { roleRank } from "@/lib/auth/role-catalog";
 import type { Subscription } from "@/lib/types";
@@ -59,7 +59,9 @@ export async function getActiveSubscription(userId: string): Promise<Subscriptio
       .where(
         and(
           eq(schema.subscriptions.userId, userId),
-          eq(schema.subscriptions.status, "active")
+          // Running means paid up: a canceled one still runs to its end date.
+          inArray(schema.subscriptions.status, ["active", "past_due", "canceled"]),
+          gt(schema.subscriptions.currentPeriodEnd, new Date().toISOString())
         )
       )
       .orderBy(desc(schema.subscriptions.createdAt))
@@ -87,8 +89,15 @@ export async function upsertFromPayment(input: {
 }): Promise<Subscription> {
   const existing = await getActiveSubscription(input.userId);
   const nowIso = new Date().toISOString();
+  // The verify callback and the webhook both report one payment.
+  if (existing && existing.providerSubId === input.providerSubId) return existing;
+  // Paying early (the reminder arrives 3 days out) adds to the days left.
+  const from = Math.max(
+    Date.now(),
+    existing ? new Date(existing.currentPeriodEnd).getTime() : 0
+  );
   const periodEnd = new Date(
-    Date.now() + (input.periodDays ?? 30) * 86_400_000
+    from + (input.periodDays ?? 30) * 86_400_000
   ).toISOString();
 
   if (existing) {
@@ -102,6 +111,7 @@ export async function upsertFromPayment(input: {
         priceNgn: input.priceNgn,
       })
       .where(eq(schema.subscriptions.id, existing.id));
+    await setPaidRole(input.userId, true);
     const updated = (
       await db
         .select()
@@ -146,6 +156,10 @@ export async function upsertFromPayment(input: {
   };
 }
 
+/**
+ * The viewer's cancel. Access stays until the paid period ends, which is what
+ * the terms promise; `lapseEndedSubscriptions` takes it away after that.
+ */
 export async function cancelSubscription(userId: string): Promise<void> {
   await db
     .update(schema.subscriptions)
@@ -156,7 +170,42 @@ export async function cancelSubscription(userId: string): Promise<void> {
         eq(schema.subscriptions.status, "active")
       )
     );
-  await setPaidRole(userId, false);
+}
+
+/**
+ * Ends what has run out. A payment sets the `premium` role, and entitlements
+ * honour that role on its own, so without this one payment lasted forever.
+ * Accounts given the role by hand, with no subscription row, are not touched.
+ */
+export async function lapseEndedSubscriptions(now = new Date()): Promise<number> {
+  const nowIso = now.toISOString();
+  const ended = await db
+    .update(schema.subscriptions)
+    .set({ status: "canceled" })
+    .where(
+      and(
+        inArray(schema.subscriptions.status, ["active", "past_due"]),
+        lte(schema.subscriptions.currentPeriodEnd, nowIso)
+      )
+    )
+    .returning({ userId: schema.subscriptions.userId });
+
+  // Canceled earlier by the viewer, run out since: same demotion.
+  const held = await db
+    .selectDistinct({ userId: schema.subscriptions.userId })
+    .from(schema.subscriptions)
+    .innerJoin(schema.user, eq(schema.user.id, schema.subscriptions.userId))
+    .where(
+      and(
+        eq(schema.user.role, "premium"),
+        lte(schema.subscriptions.currentPeriodEnd, nowIso)
+      )
+    );
+
+  for (const userId of new Set([...ended, ...held].map((r) => r.userId))) {
+    if (!(await getActiveSubscription(userId))) await setPaidRole(userId, false);
+  }
+  return ended.length;
 }
 
 /* ------------------------------------------------------------------ */
@@ -272,7 +321,8 @@ export async function cancelSubscriptionById(
 
   await db
     .update(schema.subscriptions)
-    .set({ status: "canceled" })
+    // An admin revoke ends the access now, unlike the viewer's own cancel.
+    .set({ status: "canceled", currentPeriodEnd: new Date().toISOString() })
     .where(eq(schema.subscriptions.id, id));
 
   const stillActive = (

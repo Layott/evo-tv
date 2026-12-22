@@ -1,5 +1,14 @@
 import "server-only";
 
+import {
+  PREMIUM_COMPARISONS,
+  type PriceComparison,
+} from "@/lib/content/premium-comparisons";
+import {
+  PREMIUM_PROMISES,
+  type PremiumPromises,
+} from "@/lib/content/premium-promises";
+
 export type TierId = "free" | "supporter" | "premium" | "pro";
 
 export interface Tier {
@@ -12,6 +21,10 @@ export interface Tier {
   tagline: string;
   /** Button label on the pricing card. */
   cta: string;
+  /** Premium only: sourced prices the page sets it against (R93). */
+  comparisons?: PriceComparison[];
+  /** Premium only: what the buy button promises. */
+  promises?: PremiumPromises;
 }
 
 /**
@@ -51,13 +64,16 @@ export const TIERS: Tier[] = [
     priceNgn: 4_500,
     periodDays: 30,
     features: [
-      "Everything in Supporter",
-      "No pre-roll or mid-roll ads",
-      "1080p VOD downloads",
-      "Premium-only chat rooms",
+      "No ad breaks on the live channel",
+      "720p and 1080p playback (free stops at 480p)",
+      "Premium shows, and new episodes before everyone else",
+      "No slow mode in chat",
+      "A vote in Premium-only polls",
     ],
-    tagline: "Ad-free, early access, premium film room",
+    tagline: "No ads, HD, premium shows and early episodes",
     cta: "Upgrade with Paystack",
+    comparisons: PREMIUM_COMPARISONS,
+    promises: PREMIUM_PROMISES,
   },
   {
     id: "pro",

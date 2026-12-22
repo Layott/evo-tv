@@ -10,7 +10,7 @@
 export const UPGRADE_FAQ = [
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Your benefits continue to the end of the period you have paid for, and nothing renews after that.",
+    a: "Yes. Nothing renews on its own: one payment covers 30 days and you keep them all. We email you 3 days before Premium ends, so you can pay again if you want to.",
   },
   {
     q: "Which payment methods work?",

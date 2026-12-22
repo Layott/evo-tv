@@ -77,7 +77,9 @@ export async function getEntitlements(
       and(
         eq(schema.subscriptions.userId, userId),
         eq(schema.subscriptions.tier, "premium"),
-        inArray(schema.subscriptions.status, ["active", "past_due"]),
+        // `canceled` counts too: cancelling stops the next charge, and the
+        // viewer keeps what they paid for. An admin revoke ends the period.
+        inArray(schema.subscriptions.status, ["active", "past_due", "canceled"]),
         gt(schema.subscriptions.currentPeriodEnd, new Date().toISOString()),
       ),
     )

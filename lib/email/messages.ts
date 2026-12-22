@@ -182,6 +182,26 @@ export function subscriptionCancelledEmail(input: {
   });
 }
 
+export function premiumEndingEmail(input: {
+  endsOn: string;
+  priceNgn: number;
+}): RenderedEmail {
+  return render(`Your EVO TV Premium ends on ${input.endsOn}`, {
+    preheader: "Nothing is charged automatically.",
+    heading: "Premium ends in a few days",
+    blocks: [
+      {
+        text: `Your Premium ends on <strong>${input.endsOn}</strong>. Nothing is charged automatically. To keep it, pay ${formatNgn(input.priceNgn)} for another 30 days. The days you have left are kept.`,
+      },
+      { cta: { label: "Keep Premium", url: "https://evotv.co/upgrade" } },
+      {
+        text: "If you do nothing, your account goes back to Free. Your follows, history and profile stay.",
+      },
+    ],
+    footnote: "You are getting this because your EVO TV Premium is about to end.",
+  });
+}
+
 /* ── Moderation ───────────────────────────────────────────────────────── */
 
 export function reportReceivedEmail(input: {
