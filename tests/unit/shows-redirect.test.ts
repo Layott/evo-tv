@@ -31,3 +31,17 @@ describe("the /shows/<slug> redirect", async () => {
     for (const f of files) expect(matches(f), f).toBe(false);
   });
 });
+
+describe("show artwork addresses", async () => {
+  const { originalShows } = await import("@/lib/epg/artwork");
+  const { existsSync } = await import("node:fs");
+  const files = originalShows().flatMap((a) => [a.poster, a.posterSmall, a.trailer].filter((x): x is string => Boolean(x)));
+
+  it("carry a version, so a redirect a browser stored for the bare address is skipped", () => {
+    for (const f of files) expect(f, f).toMatch(/\?v=\w+$/);
+  });
+
+  it("point at files that exist in public/", () => {
+    for (const f of files) expect(existsSync(path.resolve(__dirname, "../../public" + f.split("?")[0])), f).toBe(true);
+  });
+});

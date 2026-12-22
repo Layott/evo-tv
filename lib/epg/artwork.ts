@@ -54,15 +54,28 @@ export interface ShowArt {
   gridTitles?: string[];
 }
 
+/**
+ * Where a registry file is served, with a version on the end.
+ *
+ * On 22 December 2026 a redirect for /shows/<slug> also caught these files for
+ * about an hour and answered 308, which browsers keep. A new address is the only
+ * way past a redirect a browser has already stored, so every file here carries
+ * this version. Bump it if these addresses ever answer wrongly again.
+ */
+const ART_VERSION = "2";
+function asset(path: string): string {
+  return `${path}?v=${ART_VERSION}`;
+}
+
 export const SHOW_ART: ShowArt[] = [
   {
     slug: "sucres-space",
     title: "Sucre's Space",
     handle: "@sucresspace",
     airs: "Saturdays",
-    poster: "/shows/sucres-space.webp",
-    posterSmall: "/shows/sucres-space@540.webp",
-    trailer: "/shows/sucres-space-trailer.mp4",
+    poster: asset("/shows/sucres-space.webp"),
+    posterSmall: asset("/shows/sucres-space@540.webp"),
+    trailer: asset("/shows/sucres-space-trailer.mp4"),
     blurDataURL:
       "data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAACQBACdASoQABQAPu1iqU2ppaOiMAgBMB2JZQCsAdwA+bqVaV08iLF4WE4QVAAA/vSeAR63A2/Upe/fdWCzBWCh3y6iIS/exoq1N/nU6v+OO9qjfMpibphUhCjBYyHAzLj8MQtYqYflpqmJVBkLWmEHuF002xHTc0xkOHHl5rERYfez73mf1nvlIlydq3iCqMkFu5UAAAA=",
     polarity: "dark",
@@ -77,8 +90,8 @@ export const SHOW_ART: ShowArt[] = [
     brand: "HYP",
     tagline: "Hustle. Yell. Persist.",
     airs: "Fridays",
-    poster: "/shows/hyp-confessionals.webp",
-    posterSmall: "/shows/hyp-confessionals@540.webp",
+    poster: asset("/shows/hyp-confessionals.webp"),
+    posterSmall: asset("/shows/hyp-confessionals@540.webp"),
     blurDataURL:
       "data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADwAwCdASoQABQAPu1iqU2ppaOiMAgBMB2JYwAD48G3fZEWqWKXrXgcAP4HniE5SIV4PJiZ8rcRCKDHD2qtOIgxA6M/Z9keF/1NEgq/dNufjumfPEUiM/Z1WkbOhn/VTzSl5ly8kGjV2/BEpJxIg5ebFGwEkO8+X9toqVDy9KmUF+GN+iK4vis7buDRiQ3Ohx2rw/94D+oj+fjXgAA=",
     polarity: "light",
@@ -92,9 +105,9 @@ export const SHOW_ART: ShowArt[] = [
     title: "Otaku & Chillz",
     tagline: "With Cyan",
     airs: "Friday afternoons",
-    poster: "/shows/otaku-and-chillz.webp",
-    posterSmall: "/shows/otaku-and-chillz@540.webp",
-    trailer: "/shows/otaku-and-chillz-trailer.mp4",
+    poster: asset("/shows/otaku-and-chillz.webp"),
+    posterSmall: asset("/shows/otaku-and-chillz@540.webp"),
+    trailer: asset("/shows/otaku-and-chillz-trailer.mp4"),
     blurDataURL:
       "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAABwBACdASoQABQAPu1iqU2ppaOiMAgBMB2JbACdMoAlxhQjKkB9Ai2zrJ4LdAD+0fEfnrSCn1ClzZnmrPVapHRg7zEizJuVZoXVPXf5QzEmV36Z7w02V156b7WwMp8GHkMdmt6A+3mMBNU8Gr+CqOBLCzgOY/sBHc8wh7ZHvXMYkFKmVyrjwOsyY8ArVv5FsJyCgHaQxvFet8K34JOPAAAA",
     polarity: "dark",
