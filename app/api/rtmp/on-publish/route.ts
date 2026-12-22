@@ -3,10 +3,11 @@ import { db, schema } from "@/lib/db";
 import { and, eq, sql } from "drizzle-orm";
 import { hashStreamKey } from "@/lib/video/stream-key";
 import { emit } from "@/lib/sse/bus";
-import "@/workers/transcode";
 import { baseStreamName, rtmpHlsUrlFor } from "@/lib/video/ingest";
 import { slugForStream } from "@/lib/api/slugs";
 import { isLadderPublishKey } from "@/lib/restream/agent-auth";
+import { broadcastStartSql } from "@/lib/video/broadcast-session";
+import { rtmpCallbackFields, rtmpCallbackSchema } from "@/lib/video/rtmp-callback";
 
 /**
  * Concurrent-stream cap per publisher. Hardcoded MVP tiers - replace with
@@ -45,8 +46,9 @@ function generateStreamId(): string {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.text();
-  const params = new URLSearchParams(body);
+  const parsed = rtmpCallbackSchema.safeParse(rtmpCallbackFields(await req.text()));
+  // A non-2xx answer is "deny" to nginx, which is the right answer to a malformed callback.
+  if (!parsed.success) return new NextResponse("Malformed callback", { status: 400 });
   /*
    * The publish name is public; the key is not.
    *
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
    * old way. That path is deprecated: it works, and it leaks the key into
    * every viewer's network tab, so rotate onto the new form.
    */
-  const publishName = params.get("name") ?? "";
+  const publishName = parsed.data.name;
   /*
    * One broadcast, three publishes.
    *
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
    */
   const baseName = baseStreamName(publishName);
   const hlsUrl = rtmpHlsUrlFor(baseName);
-  const queryKey = params.get("key");
+  const queryKey = parsed.data.key ?? null;
   const streamKey = queryKey || publishName;
   if (!streamKey) return new NextResponse("Missing stream key", { status: 400 });
   const keyIsInName = !queryKey;
@@ -268,10 +270,9 @@ export async function POST(req: NextRequest) {
     .update(schema.streams)
     .set({
       isLive: true,
-      // An encoder that drops and reconnects publishes again within seconds.
-      // Overwriting startedAt each time would reset the broadcast clock and
-      // make "on air 2h" read "on air 4s" after a blip.
-      startedAt: legacy.startedAt ?? nowIso,
+      // A reconnect keeps the broadcast's start; a stream coming back on air
+      // after it ended starts a new broadcast. lib/video/broadcast-session.ts.
+      startedAt: broadcastStartSql(nowIso),
       endedAt: null,
       /*
        * The feed is back, so the reconnect clock stops.

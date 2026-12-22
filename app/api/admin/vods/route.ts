@@ -4,7 +4,8 @@ import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
 import { generateId, requireCapability } from "@/lib/api/admin";
-import { getVodById } from "@/lib/api/vods";
+import { channelExists, getVodById } from "@/lib/api/vods";
+import { writeAudit } from "@/lib/api/audit";
 import { slugForVod } from "@/lib/api/slugs";
 import { pillarColumnsFor, pillarFieldsShape } from "@/lib/pillars";
 
@@ -66,6 +67,8 @@ export async function GET(req: NextRequest) {
   // Rename hlsPath/mp4Path → hlsUrl/mp4Url to match RN's Vod type.
   const vods = rows.map(({ hlsPath, mp4Path, ...rest }) => ({
     ...rest,
+    // Same meaning as the public shape (lib/api/vods.ts toVod): the replay of a broadcast.
+    isReplay: rest.recordingId != null,
     hlsUrl: hlsPath,
     mp4Url: mp4Path,
   }));
@@ -104,11 +107,14 @@ const createSchema = z.object({
   maturityRating: z.enum(["kids", "pg", "teen", "mature"]).default("teen"),
   isPremium: z.boolean().default(false),
   contentTags: z.array(z.string()).default([]),
+  /** The channel it is filed under (owner, 22 December 2026), or null. Picked by name on the form. */
+  streamId: z.string().min(1).max(64).nullable().optional(),
 });
 
 /**
  * POST /api/admin/vods - create a VOD row (uploaded media, not a stream
- * recording: streamId/channelId are null, counters start at zero).
+ * recording: recordingId and channelId are null, counters start at zero).
+ * `streamId` is the channel it is filed under, when one was picked.
  *
  * Admin only. Returns 201 with the created VOD in the public Vod shape
  * (hlsUrl/mp4Url naming, same as getVodById).
@@ -128,12 +134,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
 
+  const streamId = parsed.data.streamId ?? null;
+  if (streamId && !(await channelExists(streamId))) {
+    return NextResponse.json({ error: "That channel does not exist", code: "channel_not_found" }, { status: 422 });
+  }
+
   const id = generateId("vod");
   const nowIso = new Date().toISOString();
 
-  await db.insert(schema.vods).values({
+  const row = {
     id,
-    streamId: null,
+    streamId,
     channelId: null,
     title: parsed.data.title,
     slug: await slugForVod(parsed.data.title),
@@ -152,6 +163,20 @@ export async function POST(req: NextRequest) {
     ...pillarColumnsFor(parsed.data),
     maturityRating: parsed.data.maturityRating,
     contentTags: parsed.data.contentTags,
+  };
+  await db.insert(schema.vods).values(row);
+
+  // Publishing a video was the one Library write that left no trace in the audit log.
+  await writeAudit({
+    actorId: guard.user.id,
+    actorRole: guard.role,
+    capability: "editorial",
+    action: "vod.create",
+    targetType: "vod",
+    targetId: id,
+    before: null,
+    after: row as unknown as Record<string, unknown>,
+    meta: { title: row.title },
   });
 
   return NextResponse.json(await getVodById(id), { status: 201 });

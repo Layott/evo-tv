@@ -4,6 +4,7 @@ import { and, eq, isNotNull, or } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/sse/bus";
+import { broadcastStartSql } from "@/lib/video/broadcast-session";
 import { isInputLive, isConfigured } from "@/lib/video/cloudflare";
 
 /**
@@ -216,7 +217,8 @@ export async function GET(req: NextRequest) {
         isLive: true,
         endedAt: null,
         feedLostAt: null,
-        startedAt: row.startedAt ?? nowIso,
+        // Off air until now, so this is a new broadcast with a new start.
+        startedAt: broadcastStartSql(nowIso),
       })
       .where(eq(schema.streams.id, row.id));
     emit(`stream:${row.id}:status`, { isLive: true, startedAt: nowIso });

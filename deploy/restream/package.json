@@ -1,0 +1,9 @@
+{
+  "name": "evotv-restream",
+  "private": true,
+  "description": "Relay, transcoder and recorder processes. One image; the command picks the job.",
+  "packageManager": "pnpm@10.33.1",
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1105.0"
+  }
+}

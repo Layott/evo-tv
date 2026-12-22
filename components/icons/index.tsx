@@ -145,6 +145,7 @@ import { ShoppingBag as PShoppingBag } from "@phosphor-icons/react/dist/ssr/Shop
 import { ShoppingCart as PShoppingCart } from "@phosphor-icons/react/dist/ssr/ShoppingCart";
 import { Sidebar as PSidebar } from "@phosphor-icons/react/dist/ssr/Sidebar";
 import { SignOut as PSignOut } from "@phosphor-icons/react/dist/ssr/SignOut";
+import { SkipBack as PSkipBack } from "@phosphor-icons/react/dist/ssr/SkipBack";
 import { SkipForward as PSkipForward } from "@phosphor-icons/react/dist/ssr/SkipForward";
 import { SlidersHorizontal as PSlidersHorizontal } from "@phosphor-icons/react/dist/ssr/SlidersHorizontal";
 import { Smiley as PSmiley } from "@phosphor-icons/react/dist/ssr/Smiley";
@@ -309,6 +310,7 @@ export const ShieldBan = make(PShieldSlash, "fill", "ShieldBan");
 export const ShieldCheck = make(PShieldCheck, "fill", "ShieldCheck");
 export const ShoppingBag = make(PShoppingBag, "fill", "ShoppingBag");
 export const ShoppingCart = make(PShoppingCart, "fill", "ShoppingCart");
+export const SkipBack = make(PSkipBack, "fill", "SkipBack");
 export const SkipForward = make(PSkipForward, "fill", "SkipForward");
 export const SlidersHorizontal = make(PSlidersHorizontal, "bold", "SlidersHorizontal");
 export const Smile = make(PSmiley, "fill", "Smile");

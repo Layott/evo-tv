@@ -5,7 +5,7 @@ import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/api/audit";
 import { requireCapability } from "@/lib/api/admin";
-import { getVodById } from "@/lib/api/vods";
+import { channelExists, getVodById } from "@/lib/api/vods";
 import { pillarSchema, pillarUpdateFor, pillarsSchema } from "@/lib/pillars";
 
 /** http(s) URL or an absolute /path. "" clears the field. */
@@ -51,6 +51,8 @@ const patchSchema = z
      * "Publish now" button sends.
      */
     publishAt: z.string().datetime().nullable(),
+    /** The channel it is filed under, or null (owner, 22 December 2026). */
+    streamId: z.string().min(1).max(64).nullable(),
   })
   .partial();
 
@@ -89,6 +91,29 @@ export async function PATCH(
     await db.select().from(schema.vods).where(eq(schema.vods.id, id)).limit(1)
   )[0];
   if (!existing) return new NextResponse("VOD not found", { status: 404 });
+
+  /*
+   * A replay belongs to the channel that broadcast it and plays from its recording. Both are facts about the
+   * broadcast, not choices, so an edit that would change either is refused rather than quietly applied.
+   */
+  if (existing.recordingId) {
+    const d = parsed.data;
+    if (d.streamId !== undefined && d.streamId !== existing.streamId) {
+      return NextResponse.json(
+        { error: "A replay stays on the channel that broadcast it", code: "replay_channel_fixed" },
+        { status: 409 },
+      );
+    }
+    if ((d.hlsUrl !== undefined && d.hlsUrl !== existing.hlsPath) || (d.mp4Url !== undefined && d.mp4Url !== existing.mp4Path)) {
+      return NextResponse.json(
+        { error: "A replay plays from its recording; its video cannot be replaced", code: "replay_source_fixed" },
+        { status: 409 },
+      );
+    }
+  }
+  if (parsed.data.streamId && !(await channelExists(parsed.data.streamId))) {
+    return NextResponse.json({ error: "That channel does not exist", code: "channel_not_found" }, { status: 422 });
+  }
 
   const { hlsUrl, mp4Url, pillar: _legacyPillar, pillars: _pillars, ...columns } = parsed.data;
   const patch = {

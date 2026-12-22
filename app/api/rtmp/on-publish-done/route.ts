@@ -3,9 +3,9 @@ import { db, schema } from "@/lib/db";
 import { and, desc, eq } from "drizzle-orm";
 import { hashStreamKey } from "@/lib/video/stream-key";
 import { emit } from "@/lib/sse/bus";
-import "@/workers/transcode"; // auto-registers transcode worker
 import { HLS_VARIANT_SUFFIXES } from "@/lib/video/ingest";
 import { isLadderPublishKey } from "@/lib/restream/agent-auth";
+import { rtmpCallbackFields, rtmpCallbackSchema } from "@/lib/video/rtmp-callback";
 
 /**
  * nginx-rtmp fires this when publisher disconnects.
@@ -31,9 +31,9 @@ import { isLadderPublishKey } from "@/lib/restream/agent-auth";
 const CONTROLLING_SUFFIX = "_low";
 
 export async function POST(req: NextRequest) {
-  const body = await req.text();
-  const params = new URLSearchParams(body);
-  const publishName = params.get("name") ?? "";
+  const parsed = rtmpCallbackSchema.safeParse(rtmpCallbackFields(await req.text()));
+  if (!parsed.success) return new NextResponse("Malformed callback", { status: 400 });
+  const publishName = parsed.data.name;
   /*
    * Read the key the same way `on-publish` does.
    *
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
    * the name is a public id, not the key, so the hash matched nothing and every
    * broadcast that ended left its row `is_live = true` forever.
    */
-  const queryKey = params.get("key");
+  const queryKey = parsed.data.key ?? null;
   const streamKey = queryKey || publishName;
   if (!streamKey) return new NextResponse("Missing stream key", { status: 400 });
 
@@ -121,7 +121,6 @@ export async function POST(req: NextRequest) {
    * for a broadcast that had ended until the next poll.
    */
   emit("stream:live-now", { type: "ended", streamId: row.id });
-  emit("stream:enqueue-transcode", { streamId: row.id });
 
   return new NextResponse("OK", { status: 200 });
 }

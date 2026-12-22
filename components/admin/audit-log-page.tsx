@@ -143,6 +143,8 @@ function timeLabel(iso: string): string {
  */
 const FIELD_LABELS: Record<string, string> = {
   reconnectWindowSec: "If the feed drops",
+  replaysEnabled: "Save replays",
+  streamId: "Channel",
   maturityRating: "Maturity rating",
   isPremium: "Behind the paywall",
   publishAt: "Goes live",
