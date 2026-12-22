@@ -40,6 +40,20 @@ export function networkKind(network: { asn: number | null; org: string | null } 
   return "residential";
 }
 
+/** Mobile carriers, where many people share one address. */
+const MOBILE_ASNS = new Set([
+  29465, // MTN Nigeria
+  36873, // Airtel Nigeria
+  37148, // Globacom
+  37076, // 9mobile
+]);
+const MOBILE_NAME = /\b(mtn|airtel|globacom|emts|9mobile|etisalat|safaricom|vodacom|vodafone|orange|mobile|cellular)\b/i;
+
+export function isSharedMobileNetwork(network: { asn: number | null; org: string | null }): boolean {
+  if (network.asn === null) return false;
+  return MOBILE_ASNS.has(network.asn) || MOBILE_NAME.test(network.org ?? "");
+}
+
 /** Tools that fetch video to do something with it other than show it to a person. */
 const NON_PLAYER = /(ffmpeg|lavf|libav|streamlink|yt-dlp|youtube-dl|\bobs\b|obs-studio|curl\/|wget\/|python-requests|python-urllib|aiohttp|go-http-client|gstreamer|\bvlc\b|libvlc)/i;
 

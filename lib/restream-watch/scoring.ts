@@ -1,4 +1,4 @@
-import { isNonPlayerClient, networkKind } from "./networks";
+import { isNonPlayerClient, isSharedMobileNetwork, networkKind } from "./networks";
 
 /**
  * How much a source looks like it is feeding a restream, from what the server saw. Pure: every weight and limit is
@@ -17,6 +17,8 @@ export const CURRENT_MS = 10 * 60_000;
 /** About five minutes of two second segments. */
 export const SEGMENTS_WITHOUT_PLAYER = 150;
 export const NETWORKS_AT_ONCE = 3;
+/** Networks count as used at once only when they overlap this long, so moving between them is not sharing. */
+export const OVERLAP_MS = 3 * 60_000;
 
 export interface ActivityRow {
   userId: string | null;
@@ -45,12 +47,27 @@ export interface Scored {
 const minutesOf = (row: ActivityRow) =>
   Math.max(0, Math.round((Date.parse(row.lastSeenAt) - Date.parse(row.runStartedAt)) / 60_000));
 
+/** The most networks that were all in use together. A network the database cannot name is not counted. */
+function networksAtOnce(rows: readonly ActivityRow[]): number {
+  const spans = new Map<number, { from: number; to: number }>();
+  for (const r of rows) {
+    if (r.asn === null) continue;
+    const from = Date.parse(r.runStartedAt);
+    const to = Date.parse(r.lastSeenAt);
+    const span = spans.get(r.asn);
+    spans.set(r.asn, { from: Math.min(from, span?.from ?? from), to: Math.max(to, span?.to ?? to) });
+  }
+  const all = [...spans.values()];
+  return Math.max(0, ...all.map((s) => all.filter((o) => o.from <= s.from && o.to >= s.from + OVERLAP_MS).length));
+}
+
 export const networkLabel = (row: Pick<ActivityRow, "asn" | "asOrg">) =>
   row.asn === null ? "Unknown network" : `${row.asOrg || "Network"} (AS${row.asn})`;
 
 /**
  * Score every source active now. Requests nobody is signed in for (segments, the app's player asking for a master
- * playlist) count towards the account seen on the same address, when there is exactly one.
+ * playlist) count towards the account seen on the same address, when there is exactly one. Never on a mobile
+ * carrier, where the address is shared with strangers.
  */
 export function scoreActivity(rows: readonly ActivityRow[], now: number): Scored[] {
   const current = rows.filter((r) => Date.parse(r.lastSeenAt) >= now - CURRENT_MS);
@@ -65,7 +82,8 @@ export function scoreActivity(rows: readonly ActivityRow[], now: number): Scored
   const subjects = new Map<string, { userId: string | null; rows: ActivityRow[] }>();
   for (const r of current) {
     const onIp = accountsByIp.get(r.ipHash);
-    const userId = r.userId ?? (onIp?.size === 1 ? [...onIp][0]! : null);
+    const shared = isSharedMobileNetwork({ asn: r.asn, org: r.asOrg });
+    const userId = r.userId ?? (onIp?.size === 1 && !shared ? [...onIp][0]! : null);
     const subject = userId ? `user:${userId}` : `ip:${r.ipHash}`;
     const entry = subjects.get(subject) ?? { userId, rows: [] };
     entry.rows.push(r);
@@ -97,8 +115,8 @@ export function scoreActivity(rows: readonly ActivityRow[], now: number): Scored
     if (minutes >= 6 * 60) add(40, "Playing without a break for more than 6 hours");
     else if (minutes >= 3 * 60) add(20, "Playing without a break for more than 3 hours");
 
-    const networks = new Set(mine.map((r) => (r.asn === null ? r.ipHash : String(r.asn))));
-    if (userId && networks.size >= NETWORKS_AT_ONCE) add(50, `One account is playing from ${networks.size} networks at once`);
+    const networks = networksAtOnce(mine);
+    if (userId && networks >= NETWORKS_AT_ONCE) add(50, `One account is playing from ${networks} networks at once`);
 
     return {
       subject,

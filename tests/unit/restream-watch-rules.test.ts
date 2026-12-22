@@ -73,6 +73,24 @@ describe("source alarm scoring", () => {
     expect(score(three)).toBe(50);
   });
 
+  it("does not take moving between networks for sharing, or count networks it cannot name", () => {
+    const moved = [
+      row({ runStartedAt: ago(9), lastSeenAt: ago(7) }),
+      row({ ipHash: "ip2", asn: 37148, runStartedAt: ago(6), lastSeenAt: ago(4) }),
+      row({ ipHash: "ip3", asn: 36873, runStartedAt: ago(3), lastSeenAt: ago(1) }),
+    ];
+    expect(score(moved)).toBe(0);
+    const unnamed = ["a", "b", "c", "d"].map((ipHash) => row({ ipHash, asn: null, asOrg: null }));
+    expect(score(unnamed)).toBe(0);
+  });
+
+  it("never blames an account for a stranger on the same mobile carrier address", () => {
+    const stranger = row({ userId: null, playerBeats: 0, userAgent: "Lavf/61", segmentRequests: 900, runStartedAt: ago(7 * 60) });
+    const found = scoreActivity([row(), stranger], NOW);
+    expect(found.find((s) => s.subject === "user:u1")?.score).toBe(0);
+    expect(found.find((s) => s.subject === "ip:ip1")?.score).toBeLessThan(ALERT_SOURCE_SCORE + 30);
+  });
+
   it("adds up a server pulling with ffmpeg to an alert, tied to the account on that address", () => {
     const server = { ipHash: "vps", asn: 24940, asOrg: "Hetzner Online GmbH" };
     const [found] = scoreActivity(
