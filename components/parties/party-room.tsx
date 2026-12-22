@@ -106,7 +106,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Invite({ data, onJoin }: { data: PartyRoom; onJoin: () => void }) {
   const { media, viewer } = data;
-  const full = data.memberCount >= data.maxMembers;
+  const { full } = data;
   const next = encodeURIComponent(partyPath(data.token));
   return (
     <Shell>
@@ -156,15 +156,31 @@ function Invite({ data, onJoin }: { data: PartyRoom; onJoin: () => void }) {
               <Button asChild variant="ghost" className="mt-2 h-11 w-full">
                 <Link href={`/signup?next=${next}`}>Create an account</Link>
               </Button>
+              <OpenInApp token={data.token} />
             </>
           ) : (
-            <Button onClick={onJoin} disabled={full && !viewer.isHost} className="mt-6 h-12 w-full">
-              {full && !viewer.isHost ? "This party is full" : "Join the party"}
-            </Button>
+            <>
+              <Button onClick={onJoin} disabled={full && !viewer.isHost} className="mt-6 h-12 w-full">
+                {full && !viewer.isHost ? "This party is full" : "Join the party"}
+              </Button>
+              <OpenInApp token={data.token} />
+            </>
           )}
         </>
       )}
     </Shell>
+  );
+}
+
+/** The invite in the Android app, through its own scheme. There is no iPhone app to send anybody to. */
+function OpenInApp({ token }: { token: string }) {
+  const [android, setAndroid] = React.useState(false);
+  React.useEffect(() => setAndroid(/android/i.test(navigator.userAgent)), []);
+  if (!android) return null;
+  return (
+    <Button asChild variant="secondary" className="mt-2 h-12 w-full">
+      <a href={`evotv://${partyPath(token).slice(1)}`}>Open in the app</a>
+    </Button>
   );
 }
 
@@ -237,6 +253,7 @@ function Room({ data, refetch }: { data: PartyRoom; refetch: () => void }) {
     }
     try {
       await (viewer.isHost ? endRoom(token) : leaveRoom(token));
+      refetch();
       router.push(media.href);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "That did not work. Try again.");

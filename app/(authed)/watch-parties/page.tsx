@@ -85,6 +85,20 @@ export default function WatchPartiesPage() {
           <h2 className="mt-10 text-lg font-semibold">Start one</h2>
           {live.isPending || videos.isPending ? (
             <Skeleton className="mt-3 h-20 w-full rounded-xl" />
+          ) : choices.length === 0 && (live.isError || videos.isError) ? (
+            <div className="mt-3 rounded-xl bg-card p-4 text-sm">
+              The list did not load.
+              <Button
+                variant="secondary"
+                className="ml-3 h-11"
+                onClick={() => {
+                  void live.refetch();
+                  void videos.refetch();
+                }}
+              >
+                Try again
+              </Button>
+            </div>
           ) : choices.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
               Nothing is live and there are no videos yet. Episodes have a Watch together button on their own page.
