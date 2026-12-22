@@ -15,6 +15,7 @@
 #   */2  * * * *   /srv/evotv/cron.sh reconcile-live
 #   */15 * * * *   /srv/evotv/cron.sh reminders
 #   */5  * * * *   /srv/evotv/cron.sh restream-watch
+#   7    * * * *   /srv/evotv/cron.sh show-status
 #   */2  * * * *   /srv/evotv/autodeploy.sh
 #   30   1 * * *   /srv/evotv/backup.sh          (its own script: deploy/backup.sh)
 #

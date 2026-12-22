@@ -39,6 +39,7 @@ function toDatedEntry(row: EpgRow): DatedEntry {
     watchUrl: row.watchUrl,
     thumbnailUrl: row.thumbnailUrl,
     isLive: row.state === "live",
+    showSlug: row.showSlug,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { EpgPillar } from "./grid";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Show artwork, as a code-side registry rather than database rows.
@@ -148,4 +149,15 @@ const BY_SLUG = new Map(SHOW_ART.map((art) => [art.slug, art]));
  */
 export function showArtBySlug(slug: string): ShowArt | null {
   return BY_SLUG.get(slug) ?? null;
+}
+
+/**
+ * A show's poster: the one an admin stored, else the registry's, as an absolute
+ * address. The website could fall back to the registry by itself, the app could
+ * not (a path means nothing to it), so the shows API answers this for both.
+ */
+export function showPosterUrl(slug: string, stored: string | null | undefined): string {
+  if (stored) return stored;
+  const art = showArtBySlug(slug);
+  return art ? `${SITE_URL}${art.posterSmall}` : "";
 }

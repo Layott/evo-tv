@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
+import { showPath } from "@/lib/shows/paths";
 
 /**
  * Places on the platform, by name.
@@ -79,7 +80,7 @@ export async function resolvePath(dest: Destination): Promise<string | null> {
           .where(eq(schema.shows.id, dest.id))
           .limit(1)
       )[0];
-      return row?.slug ? `/shows/${row.slug}` : null;
+      return row?.slug ? showPath(row.slug) : null;
     }
     case "stream":
       return `/stream/${dest.id}`;

@@ -252,6 +252,7 @@ describe("dated overrides", () => {
     watchUrl: "/stream/1",
     thumbnailUrl: "",
     isLive: true,
+    showSlug: null,
   };
 
   it("replaces the grid slot it overlaps", () => {

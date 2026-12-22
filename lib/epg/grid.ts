@@ -13,6 +13,7 @@
 
 import type { Pillar } from "@/lib/pillars";
 import { normalizePillars } from "@/lib/pillars";
+import { showPath } from "@/lib/shows/paths";
 
 /** The schedule's name for a pillar. One definition: lib/pillars.ts. */
 export type EpgPillar = Pillar;
@@ -81,6 +82,8 @@ export interface DatedEntry {
   watchUrl: string;
   thumbnailUrl: string;
   isLive: boolean;
+  /** The show this row belongs to, when it belongs to one. */
+  showSlug: string | null;
 }
 
 export interface ScheduleEntry {
@@ -103,6 +106,12 @@ export interface ScheduleEntry {
   watchUrl: string | null;
   thumbnailUrl: string | null;
   isLive: boolean;
+  /**
+   * The show this row belongs to: the slot's show, or the show a published
+   * programme's file is mapped to. The show page lists its airings by this, not
+   * by comparing titles.
+   */
+  showSlug: string | null;
 }
 
 /* ── Timezone primitives ────────────────────────────────────────────────── */
@@ -346,7 +355,8 @@ export function materializeDay(
       startLabel: minuteLabel(slot.startMinute),
       endLabel: minuteLabel(slot.startMinute + slot.durationMin),
       durationMin: slot.durationMin,
-      watchUrl: slot.showSlug ? `/shows/${slot.showSlug}` : null,
+      watchUrl: slot.showSlug ? showPath(slot.showSlug) : null,
+      showSlug: slot.showSlug,
       thumbnailUrl: slot.showPosterUrl || null,
       isLive: startsAt <= now && now < endsAt,
     };
@@ -386,6 +396,7 @@ export function applyOverrides(
       watchUrl: row.watchUrl,
       thumbnailUrl: row.thumbnailUrl || null,
       isLive: row.isLive || (startsAt <= now && now < endsAt),
+      showSlug: row.showSlug,
     };
   });
 
