@@ -287,6 +287,47 @@ run("viewer plans", () => {
     expect(await rowOf(id, "premium")).toMatchObject({ status: "canceled", autoRenew: false });
   });
 
+  it("waits for the payment before judging a subscription reported first", async () => {
+    const id = await member();
+    await buy(id, "premium");
+    await buy(id, "supporter");
+    expect((await checkout(id, { plan: "premium", autoRenew: true })).status).toBe(200);
+    const code = `SUB_again_${id}`;
+    const customer = { customer_code: `CUS_${id}` };
+    remote.subs.set(code, { customer: customer.customer_code, plan: PLANS[1]!, status: "active" });
+    remote.disabled.length = 0;
+    const early = await send("subscription.create", { subscription_code: code, status: "active", plan: PLANS[1], customer });
+    expect(early.status).toBe(503);
+    expect(remote.disabled).toEqual([]);
+    await pending.releaseCheckout(id);
+  });
+
+  it("signs out the extra devices when a cancelled Premium Plus ends", async () => {
+    const id = await member();
+    await buy(id, "plus");
+    await subs.cancelSubscription(id);
+    await dbm.db.insert(dbm.schema.session).values(
+      [1, 2, 3].map((i) => ({
+        id: `${id}_s${i}`,
+        userId: id,
+        token: `${id}_s${i}`,
+        expiresAt: new Date(Date.now() + 600_000),
+        createdAt: new Date(Date.now() - (4 - i) * 1000),
+        updatedAt: new Date(),
+      })),
+    );
+    await dbm.db
+      .update(dbm.schema.subscriptions)
+      .set({ currentPeriodEnd: new Date(Date.now() - 1000).toISOString() })
+      .where(eq(dbm.schema.subscriptions.userId, id));
+    await subs.lapseEndedSubscriptions();
+    const left = await dbm.db
+      .select({ id: dbm.schema.session.id })
+      .from(dbm.schema.session)
+      .where(eq(dbm.schema.session.userId, id));
+    expect(left.map((r) => r.id)).toEqual([`${id}_s3`]);
+  });
+
   it("refuses an older screen that would add a second charge", async () => {
     const id = await member();
     await buy(id, "plus");

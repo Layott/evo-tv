@@ -15,12 +15,14 @@ import { grantFor, parsePlanName } from "@/lib/api/tiers";
 import { trimSessions } from "@/lib/auth/one-device";
 import {
   isTierId,
+  PAID_TIERS,
+  PLAN_DEVICES,
   PLAN_NAMES,
   PLAN_RANK,
   ROLE_TIERS,
   type TierId,
 } from "@/lib/plans/model";
-import { releaseCheckout } from "@/lib/payments/pending";
+import { checkoutPending, releaseCheckout } from "@/lib/payments/pending";
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import type { VerificationResult, WebhookEvent } from "@/lib/payments/provider";
 import { sendEmail } from "@/lib/email";
@@ -34,6 +36,7 @@ const RUNNING = ["active", "past_due", "canceled"] as const;
 type Executor = Pick<typeof db, "update">;
 
 const roleTiers = ROLE_TIERS as Exclude<TierId, "free">[];
+const manyDeviceTiers = PAID_TIERS.filter((t) => PLAN_DEVICES[t] > 1) as Exclude<TierId, "free">[];
 
 /*
  * Only Premium and above carry the `premium` role, because the role alone
@@ -640,6 +643,9 @@ async function subscriptionCreated(
     const moved = (await renewingTiers(row.userId)).some((t) => t !== row.tier) ||
       (await runningRows(row.userId)).some((r) => r.tier !== row.tier && r.status === "active");
     if (moved) {
+      // It may be the new subscription of a payment that has not landed yet,
+      // reported first: switching that off would leave no renewal at all.
+      if (await checkoutPending(row.userId)) return "not_ready";
       await disableDuplicate(providerId, row, extra);
       return "done";
     }
@@ -905,7 +911,18 @@ export async function lapseEndedSubscriptions(
     if (await demoteIfUnpaid(userId)) demoted += 1;
   }
   // Fewer devices once a plan that allowed more has ended.
-  for (const userId of endedUsers) await trimSessions(userId);
+  // A plan that was cancelled or replaced ends without changing status, so the
+  // devices it allowed are found by who is still signed in on more than one.
+  const spare = await db
+    .select({ userId: schema.session.userId })
+    .from(schema.session)
+    .innerJoin(schema.subscriptions, eq(schema.subscriptions.userId, schema.session.userId))
+    .where(and(inArray(schema.subscriptions.tier, manyDeviceTiers), endedBy(nowIso)))
+    .groupBy(schema.session.userId)
+    .having(sql`count(distinct ${schema.session.id}) > 1`);
+  for (const userId of new Set([...endedUsers, ...spare.map((s) => s.userId)])) {
+    await trimSessions(userId);
+  }
   return { ended: ended.length, demoted };
 }
 

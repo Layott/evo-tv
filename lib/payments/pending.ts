@@ -27,6 +27,13 @@ export async function claimCheckout(userId: string, now = Date.now()): Promise<b
   return true;
 }
 
+/** True while a checkout is open whose payment has not landed. */
+export async function checkoutPending(userId: string, now = Date.now()): Promise<boolean> {
+  const hit = await redisClient()?.exists(key(userId)).catch(() => undefined);
+  if (hit !== undefined) return hit === 1;
+  return (local.get(userId) ?? 0) > now;
+}
+
 export async function releaseCheckout(userId: string): Promise<void> {
   local.delete(userId);
   await redisClient()?.del(key(userId)).catch(() => {});
