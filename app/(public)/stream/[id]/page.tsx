@@ -511,7 +511,7 @@ function PaywallOverlay({
     <div className="relative aspect-video w-full">
       <MediaImage src={thumb} alt={title} className="absolute inset-0 size-full object-cover opacity-40" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center">
-        <Badge className="bg-amber-500 text-ink">
+        <Badge className="bg-sky-500 text-ink">
           <Lock className="size-3" />
           Premium content
         </Badge>
@@ -520,7 +520,7 @@ function PaywallOverlay({
           This stream is for Premium members, who also get no ad breaks and 720p
           and 1080p playback.
         </p>
-        <Button onClick={onUpgrade} className="bg-amber-500 text-ink hover:bg-amber-400">
+        <Button onClick={onUpgrade} className="h-12 bg-sky-500 px-6 text-ink hover:bg-sky-400">
           <Unlock className="size-4" />
           Upgrade with Paystack
         </Button>
@@ -543,7 +543,7 @@ function PrerollAd({
   return (
     <div className="relative aspect-video w-full bg-black">
       <MediaImage src={ad.mediaUrl} alt={ad.advertiser} className="absolute inset-0 size-full object-cover" />
-      <div className="absolute top-3 left-3 rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">
+      <div className="absolute top-3 left-3 rounded bg-black px-2 py-1 text-xs font-semibold text-white">
         Ad · {ad.advertiser}
       </div>
       <div className="absolute bottom-3 right-3">
@@ -553,12 +553,12 @@ function PrerollAd({
             Skip ad
           </Button>
         ) : (
-          <div className="rounded bg-black/70 px-3 py-1.5 text-xs text-white">
+          <div className="rounded bg-black px-3 py-1.5 text-xs text-white">
             Skip in {Math.max(0, 3 - (5 - timeLeft))}s
           </div>
         )}
       </div>
-      <div className="absolute bottom-3 left-3 rounded bg-black/70 px-2 py-1 text-xs text-white">
+      <div className="absolute bottom-3 left-3 rounded bg-black px-2 py-1 text-xs text-white">
         Resumes in {timeLeft}s
       </div>
     </div>

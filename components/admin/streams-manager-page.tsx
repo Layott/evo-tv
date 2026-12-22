@@ -289,7 +289,7 @@ export function StreamsManagerPage() {
       accessor: (r) => (r.isPremium ? 1 : 0),
       cell: (row) =>
         row.isPremium ? (
-          <StatusBadge tone="amber">Premium</StatusBadge>
+          <StatusBadge tone="neutral">Premium</StatusBadge>
         ) : (
           <span className="text-xs text-muted-foreground">Free</span>
         ),
@@ -327,7 +327,7 @@ export function StreamsManagerPage() {
               e.stopPropagation();
               setConfirmDelete(row);
             }}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-600 hover:text-white"
             aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
@@ -647,7 +647,7 @@ export function StreamsManagerPage() {
                   </Info>
                   <Info label="Tier">
                     {selected.isPremium ? (
-                      <StatusBadge tone="amber">Premium</StatusBadge>
+                      <StatusBadge tone="neutral">Premium</StatusBadge>
                     ) : (
                       <StatusBadge tone="neutral">Free</StatusBadge>
                     )}
@@ -853,7 +853,7 @@ export function StreamsManagerPage() {
                           <span className="text-xs font-medium text-foreground">
                             {rung.label}
                             {rung.premiumOnly ? (
-                              <span className="ml-2 rounded bg-sky-400/20 px-1.5 py-0.5 text-[10px] text-sky-200">
+                              <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] text-foreground">
                                 Premium only
                               </span>
                             ) : null}
@@ -883,7 +883,7 @@ export function StreamsManagerPage() {
                       size="sm"
                       className={
                         selected.isMainChannel
-                          ? "bg-blue-500/25 text-blue-100 hover:bg-blue-500/30"
+                          ? "bg-sky-500 text-ink hover:bg-sky-400"
                           : "bg-card text-foreground hover:bg-accent"
                       }
                       onClick={() =>
@@ -1065,7 +1065,7 @@ export function StreamsManagerPage() {
               colour outright, which is how a hairline was still being drawn
               around the one box on this screen that most needs reading. */}
           {!ingestReveal?.keyRetrievable && ingestReveal?.streamKey ? (
-            <div className="rounded-lg bg-amber-500/25 p-3 text-xs text-amber-100">
+            <div className="rounded-lg bg-amber-400 p-3 text-xs text-ink">
               Copy the key now. Only a hash is stored, so it cannot be shown
               again. Anyone holding it can broadcast as this stream, so treat it
               like a password and never commit it.

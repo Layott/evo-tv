@@ -35,16 +35,16 @@ export function DashboardShell({ children, title, description, actions }: Dashbo
   if (!allowed) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12">
-        <div className="rounded-3xl bg-amber-500/15 p-10 text-center">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-500/20">
-            <Lock className="size-6 text-amber-300" />
+        <div className="rounded-3xl bg-card p-10 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-muted">
+            <Lock className="size-6 text-foreground" />
           </div>
           <h1 className="mt-4 text-xl font-bold text-foreground">Creator dashboard locked</h1>
           <p className="mt-2 text-sm text-foreground/80">
             The creator dashboard is available to verified creators (or anyone simulating premium/admin via the role switcher).
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Button asChild className="bg-amber-500 text-amber-950 hover:bg-amber-400">
+            <Button asChild className="bg-sky-500 text-ink hover:bg-sky-400">
               <Link href="/creator-program">
                 <Mic2 className="size-4" />
                 Join the creator program
@@ -77,7 +77,7 @@ export function DashboardShell({ children, title, description, actions }: Dashbo
             <h1 className="text-xl font-bold text-foreground sm:text-2xl">
               {title}
             </h1>
-            <Badge variant="outline" className="bg-emerald-500/25 text-emerald-100">
+            <Badge variant="outline" className="bg-sky-500 text-ink">
               Creator
             </Badge>
           </div>

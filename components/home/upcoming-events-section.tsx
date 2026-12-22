@@ -1,5 +1,6 @@
 "use client";
 
+import { CHIP_TONES } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { Calendar, Trophy } from "@/components/icons";
 import type { EsportsEvent, Game } from "@/lib/types";
@@ -20,16 +21,7 @@ function formatNgn(n: number): string {
 }
 
 function tierColor(t: string): string {
-  switch (t) {
-    case "s":
-      return "bg-amber-500/25 text-amber-100";
-    case "a":
-      return "bg-sky-500/25 text-sky-100";
-    case "b":
-      return "bg-sky-500/25 text-sky-100";
-    default:
-      return "bg-muted text-foreground/80";
-  }
+  return t === "s" ? CHIP_TONES.positive : CHIP_TONES.neutral;
 }
 
 function SkeletonCard() {

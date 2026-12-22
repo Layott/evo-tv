@@ -1,5 +1,6 @@
 "use client";
 
+import { CHIP_TONES } from "@/components/ui/status-chip";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -20,16 +21,7 @@ function formatNgn(n: number): string {
 }
 
 function tierColor(t: string): string {
-  switch (t) {
-    case "s":
-      return "bg-amber-500/25 text-amber-100";
-    case "a":
-      return "bg-sky-500/25 text-sky-100";
-    case "b":
-      return "bg-sky-500/25 text-sky-100";
-    default:
-      return "bg-muted text-foreground/80";
-  }
+  return t === "s" ? CHIP_TONES.positive : CHIP_TONES.neutral;
 }
 
 function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string }) {
@@ -123,7 +115,7 @@ export default function EventsPage() {
             onClick={() => setGameFilter(null)}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               gameFilter === null
-                ? "bg-sky-500/25 text-sky-100"
+                ? "bg-sky-500 text-ink"
                 : "bg-card/70 text-muted-foreground hover:bg-card"
             }`}
           >
@@ -136,7 +128,7 @@ export default function EventsPage() {
               onClick={() => setGameFilter(g.id)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 gameFilter === g.id
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "bg-card/70 text-muted-foreground hover:bg-card"
               }`}
             >

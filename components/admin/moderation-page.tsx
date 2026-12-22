@@ -65,14 +65,14 @@ const CATEGORY_LABEL: Record<Report["category"], string> = {
   other: "Something else",
 };
 
-/** Red for the ones that cannot wait, amber for the rest. */
-const CATEGORY_TONE: Record<Report["category"], "red" | "amber" | "blue"> = {
+/** Red for the ones that cannot wait, a neutral fill for the rest. */
+const CATEGORY_TONE: Record<Report["category"], "red" | "neutral" | "blue"> = {
   csam: "red",
   illegal: "red",
   abuse: "red",
-  copyright: "amber",
-  impersonation: "amber",
-  spam: "amber",
+  copyright: "neutral",
+  impersonation: "neutral",
+  spam: "neutral",
   other: "blue",
 };
 
@@ -188,7 +188,7 @@ export function ModerationPage() {
         <TabsList className="bg-card">
           <TabsTrigger value="reports">
             Reports
-            <span className="ml-2 rounded-full bg-red-500/20 px-1.5 py-0.5 text-[10px] text-red-300">
+            <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
               {openReports.length}
             </span>
           </TabsTrigger>
@@ -197,7 +197,7 @@ export function ModerationPage() {
           <TabsTrigger value="rules">Chat rules</TabsTrigger>
           <TabsTrigger value="appeals">
             Appeals
-            <span className="ml-2 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+            <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-foreground">
               {appeals.length}
             </span>
           </TabsTrigger>
@@ -258,7 +258,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="bg-sky-500/25 text-sky-100 hover:bg-sky-500/25"
+                        className="h-11 bg-sky-500 text-ink hover:bg-sky-400 hover:text-ink"
                         onClick={() => reportAction(r.id, "approve")}
                       >
                         <Check className="h-3.5 w-3.5" /> Approve
@@ -266,7 +266,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="bg-red-500/25 text-red-100 hover:bg-red-500/25"
+                        className="h-11 bg-red-600 text-white hover:bg-red-700 hover:text-white"
                         onClick={() => reportAction(r.id, "remove")}
                       >
                         {r.targetType === "review" ? "Hide review" : "Delete message"}
@@ -274,7 +274,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="bg-red-500/25 text-red-100 hover:bg-red-500/25"
+                        className="h-11 bg-red-600 text-white hover:bg-red-700 hover:text-white"
                         onClick={() => reportAction(r.id, "ban")}
                       >
                         <ShieldBan className="h-3.5 w-3.5" /> Ban user
@@ -282,7 +282,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="bg-amber-500/25 text-amber-100 hover:bg-amber-500/25"
+                        className="h-11 bg-muted text-foreground hover:bg-accent"
                         onClick={() => reportAction(r.id, "escalate")}
                       >
                         <AlertTriangle className="h-3.5 w-3.5" /> Escalate
@@ -322,7 +322,7 @@ export function ModerationPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="bg-sky-500/25 text-sky-100 hover:bg-sky-500/25"
+                  className="h-11 bg-sky-500 text-ink hover:bg-sky-400 hover:text-ink"
                   onClick={() => unban(b.id)}
                 >
                   <Undo2 className="h-3.5 w-3.5" /> Unban
@@ -369,7 +369,7 @@ export function ModerationPage() {
                 <div className="mt-3 flex gap-2">
                   <Button
                     size="sm"
-                    className="bg-sky-600 text-white hover:bg-sky-500"
+                    className="h-11 bg-sky-600 text-white hover:bg-sky-500"
                     onClick={() => resolveAppeal(a.id, "accept")}
                   >
                     Accept
@@ -377,7 +377,7 @@ export function ModerationPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="bg-red-500/25 text-red-100 hover:bg-red-500/25"
+                    className="h-11 bg-red-600 text-white hover:bg-red-700 hover:text-white"
                     onClick={() => resolveAppeal(a.id, "reject")}
                   >
                     Reject

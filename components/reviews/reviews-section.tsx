@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -58,7 +59,7 @@ export function ReviewsSection({
   /** Set where the server page prints the rating too, so a change re-renders it. */
   refreshPage?: boolean;
 }) {
-  const { user, ready } = useAuth();
+  const { user, ready, includedTier } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -295,7 +296,7 @@ export function ReviewsSection({
           ) : viewer?.reason === "REVIEW_NOT_ELIGIBLE" ? (
             <p className="text-sm text-muted-foreground">
               {notEligibleSentence(targetType)}{" "}
-              {targetType === "plan" ? (
+              {targetType === "plan" && !accountIncludes(includedTier, "premium") ? (
                 <Link href="/upgrade" className="font-medium text-sky-400 hover:text-sky-300">
                   See Premium
                 </Link>
@@ -326,7 +327,7 @@ function Summary({ summary }: { summary: ReviewSummary }) {
             <span className="w-3 tabular-nums">{star}</span>
             <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
               <span
-                className="block h-full rounded-full bg-amber-400"
+                className="block h-full rounded-full bg-rating"
                 style={{ width: `${(summary.distribution[star] / summary.count) * 100}%` }}
               />
             </span>

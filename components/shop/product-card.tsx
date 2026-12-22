@@ -27,7 +27,7 @@ export function ProductCard({ product }: { product: Product }) {
           {product.category}
         </Badge>
         {product.featured ? (
-          <Badge className="absolute right-2 top-2 bg-amber-500/25 text-amber-300">
+          <Badge className="absolute right-2 top-2 bg-muted text-foreground">
             Featured
           </Badge>
         ) : null}

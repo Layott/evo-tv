@@ -584,7 +584,7 @@ function EventsTable({
       sortable: true,
       accessor: (r) => r.tier,
       cell: (row) => {
-        const tone = row.tier === "s" ? "amber" : row.tier === "a" ? "emerald" : row.tier === "b" ? "blue" : "neutral";
+        const tone = row.tier === "s" ? "neutral" : row.tier === "a" ? "emerald" : row.tier === "b" ? "blue" : "neutral";
         return <StatusBadge tone={tone}>Tier {row.tier.toUpperCase()}</StatusBadge>;
       },
     },
@@ -595,7 +595,7 @@ function EventsTable({
       accessor: (r) => r.status,
       cell: (row) => {
         const tone: "emerald" | "amber" | "red" | "neutral" =
-          row.status === "live" ? "red" : row.status === "scheduled" ? "amber" : row.status === "completed" ? "emerald" : "neutral";
+          row.status === "live" ? "red" : row.status === "scheduled" ? "neutral" : row.status === "completed" ? "emerald" : "neutral";
         if (row.status === "live") return <LiveBadge />;
         return <StatusBadge tone={tone}>{row.status}</StatusBadge>;
       },
@@ -631,7 +631,7 @@ function deleteColumn<T extends { id: string }>(onDelete: (r: T) => void): DataC
           e.stopPropagation();
           onDelete(row);
         }}
-        className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+        className="rounded-md p-1.5 text-muted-foreground hover:bg-red-600 hover:text-white"
         aria-label="Delete"
       >
         <Trash2 className="h-4 w-4" />
@@ -1290,7 +1290,7 @@ function EventForm({
                 onClick={() => toggleTeam(t.id)}
                 className={`rounded-md border px-2 py-1 text-xs transition ${
                   selected
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500 text-ink"
                     : "border-border bg-card text-muted-foreground hover:text-foreground"
                 }`}
               >

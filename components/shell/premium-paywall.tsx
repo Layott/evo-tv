@@ -87,7 +87,7 @@ export function PremiumPaywallModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-3 top-3 rounded-full bg-card/70 p-1.5 text-muted-foreground transition-colors hover:bg-card hover:text-sky-300"
+            className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-card hover:text-sky-300"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -96,7 +96,7 @@ export function PremiumPaywallModal({
         <div className="relative p-6 pb-4">
           {/* The blurred sky-blue orb that used to sit behind the lock is gone.
               The icon tile carries the accent as a fill instead. */}
-          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/25 text-sky-100">
+          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-sky-400">
             <Lock className="h-5 w-5" />
           </div>
           <div className="text-center">

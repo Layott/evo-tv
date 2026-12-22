@@ -489,7 +489,7 @@ export function LibraryManagerPage({
             {row.isReplay || row.streamId ? (
               <p className="truncate text-xs text-muted-foreground">
                 {row.isReplay ? (
-                  <span className="mr-1.5 rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-300">
+                  <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
                     Replay
                   </span>
                 ) : null}

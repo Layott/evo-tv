@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Link from "next/link";
 import { Loader2, CreditCard, ArrowLeft, BadgeCheck } from "@/components/icons";
@@ -33,7 +34,7 @@ import { formatNgn } from "@/components/profile/ngn";
 import { Badge } from "@/components/ui/badge";
 
 export default function BillingPage() {
-  const { user } = useAuth();
+  const { user, includedTier } = useAuth();
   const [sub, setSub] = React.useState<Subscription | null>(null);
   const [state, setState] = React.useState<Awaited<ReturnType<typeof getPlanState>>>(null);
   const [loading, setLoading] = React.useState(true);
@@ -94,14 +95,14 @@ export default function BillingPage() {
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card/40 p-5">
           <div className="flex items-start gap-3">
-            <BadgeCheck className={sub ? "size-6 text-amber-400" : "size-6 text-muted-foreground"} />
+            <BadgeCheck className={sub ? "size-6 text-sky-400" : "size-6 text-muted-foreground"} />
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-foreground">
                   {sub ? sub.planName : "Free plan"}
                 </h2>
                 {sub ? (
-                  <Badge className="bg-sky-500/25 text-sky-100">
+                  <Badge className="bg-sky-500 text-ink">
                     {sub.status === "past_due" ? "Card declined" : "Active"}
                   </Badge>
                 ) : null}
@@ -133,9 +134,13 @@ export default function BillingPage() {
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
-                  <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
-                </Button>
+                {!sub && accountIncludes(includedTier, "premium") ? (
+                  <p className="text-sm text-muted-foreground">Premium comes with your account.</p>
+                ) : accountIncludes(includedTier, "plus") ? null : (
+                  <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-400">
+                    <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
+                  </Button>
+                )}
                 {sub && sub.status !== "canceled" && (sub.autoRenew || sub.status === "active") ? (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
@@ -262,7 +267,7 @@ export default function BillingPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">{h.ref}</TableCell>
                   <TableCell>{formatNgn(h.amount)}</TableCell>
                   <TableCell className="text-right">
-                    <Badge className="bg-sky-500/25 text-sky-100">
+                    <Badge className="bg-sky-500 text-ink">
                       Paid
                     </Badge>
                   </TableCell>

@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -60,17 +61,16 @@ function VideoGrid({ vods }: { vods: Vod[] }) {
         <Link key={v.id} href={vodHref(v)} className="group min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
           <div className="relative aspect-video overflow-hidden rounded-lg bg-card">
             <MediaImage src={v.thumbnailUrl} alt="" seed={v.id} className="absolute inset-0 size-full object-cover" />
-            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-white">
+            <span className="absolute bottom-1.5 right-1.5 rounded bg-black px-1.5 py-0.5 font-mono text-[11px] text-white">
               {duration(v.durationSec)}
             </span>
-            {v.isPremium ? (
-              <span className="absolute left-1.5 top-1.5 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-ink">
-                PREMIUM
-              </span>
-            ) : null}
           </div>
           <h3 className="mt-2 line-clamp-2 text-sm font-medium text-foreground group-hover:text-sky-300">{v.title}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{aired(v.publishedAt)}</p>
+          <div className="mt-0.5 flex items-center gap-2">
+            <p className="text-xs text-muted-foreground">{aired(v.publishedAt)}</p>
+            {/* Off the picture and solid, never a tinted chip over the video (owner, 22 Dec 2026). */}
+            {v.isPremium ? <StatusChip>Premium</StatusChip> : null}
+          </div>
         </Link>
       ))}
     </div>

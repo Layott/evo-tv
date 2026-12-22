@@ -70,7 +70,7 @@ export function LiveNow({ streams, games, loading }: LiveNowProps) {
                     className="h-full w-full object-cover"
                   />
                   {typeof s.viewerCount === "number" ? (
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
+                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black px-1.5 py-0.5 text-[11px] text-paper">
                       <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
                     </div>
                   ) : null}

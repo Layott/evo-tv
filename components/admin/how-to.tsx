@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/status-chip";
 import * as React from "react";
 
 import { ChevronDown, Info } from "@/components/icons";
@@ -119,9 +120,9 @@ export function HowTo({ page }: { page: HowToKey }) {
           ) : null}
 
           {content.watchOut ? (
-            <p className="max-w-[70ch] rounded-lg bg-amber-500/15 p-3 text-xs text-amber-100">
+            <Notice tone="warning" className="max-w-[70ch] rounded-lg p-3 text-xs">
               {content.watchOut}
-            </p>
+            </Notice>
           ) : null}
         </div>
       ) : null}

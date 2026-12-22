@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { accountIncludes, PAID_TIERS } from "@/lib/plans/model";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
 
@@ -25,6 +26,8 @@ export async function GET() {
   return NextResponse.json(
     {
       ...entitlements,
+      /** Plans not to offer this account, so a client keeps no ladder of its own. */
+      includedPlans: PAID_TIERS.filter((t) => accountIncludes(entitlements.includedByAccount, t)),
       signedIn: Boolean(user),
       /**
        * The tallest rung this viewer may pull.

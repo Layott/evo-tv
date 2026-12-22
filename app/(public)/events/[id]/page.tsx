@@ -164,7 +164,7 @@ export default function EventDetailPage() {
               disabled={event.status === "completed"}
               className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 reminded
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "border-border bg-card/60 text-foreground hover:bg-card"
               }`}
             >

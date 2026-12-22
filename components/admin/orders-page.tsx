@@ -46,7 +46,8 @@ function handleForUser(id: string): string {
 }
 
 function orderTone(status: OrderStatus): "emerald" | "amber" | "red" | "blue" | "neutral" {
-  if (status === "paid" || status === "pending") return "amber";
+  if (status === "pending") return "neutral";
+  if (status === "paid") return "emerald";
   if (status === "processing") return "blue";
   if (status === "shipped" || status === "delivered") return "emerald";
   if (status === "cancelled" || status === "refunded") return "red";

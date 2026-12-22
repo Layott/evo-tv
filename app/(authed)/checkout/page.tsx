@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export default function CheckoutPage() {
   // has loaded. Deciding on `planTier` alone would flash the shop checkout,
   // shipping form and all, on every subscription visit.
   const isSubscription = Boolean(plan);
-  const { user } = useAuth();
+  const { user, includedTier } = useAuth();
 
   const [lines, setLines] = React.useState<CartLine[]>([]);
   const [products, setProducts] = React.useState<Record<string, Product>>({});
@@ -252,12 +253,26 @@ export default function CheckoutPage() {
     );
   }
 
+  // Staff and comped accounts are never asked to pay for what they have.
+  if (isSubscription && planTier && accountIncludes(includedTier, planTier.id)) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <h1 className="text-xl font-bold text-foreground">
+          Your account already includes {planTier.name}
+        </h1>
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-400">
+          <Link href="/home">Back to home</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (!isSubscription && !loading && resolved.length === 0) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 text-center">
         <h1 className="text-xl font-bold text-foreground">Your cart is empty</h1>
         <p className="mt-1 text-sm text-muted-foreground">Add items before checking out.</p>
-        <Button asChild className="mt-5 bg-sky-500 text-ink hover:bg-sky-500/90">
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-400">
           <Link href="/shop">Go to shop</Link>
         </Button>
       </div>
@@ -444,7 +459,7 @@ export default function CheckoutPage() {
           <div className="mt-3 divide-y divide-border">
             {isSubscription ? (
               <div className="flex items-center gap-3 py-3">
-                <div className="relative size-14 overflow-hidden rounded-lg bg-amber-500/20">
+                <div className="relative size-14 overflow-hidden rounded-lg bg-muted">
                   <Image src="/premium-sub.jpg" alt="" fill className="object-cover" />
                 </div>
                 <div className="flex-1">

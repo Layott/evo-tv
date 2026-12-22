@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { forgetResetEmail, readResetEmail } from "@/lib/auth/reset-email";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,7 +19,7 @@ import { signInErrorMessage } from "@/lib/auth/sign-in-errors";
 
 const schema = z
   .object({
-    // The address the code was sent to. Prefilled from the query string when
+    // The address the code was sent to. Prefilled from this tab when
     // arriving from /forgot-password, editable in case someone lands here
     // directly with the code from their inbox.
     email: z.string().email("Enter a valid email"),
@@ -36,28 +37,18 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export default function ResetPasswordPage() {
-  // useSearchParams needs a Suspense boundary above it or `next build` fails
-  // prerendering the static shell for this route.
-  return (
-    <React.Suspense fallback={null}>
-      <ResetPasswordForm />
-    </React.Suspense>
-  );
-}
-
-function ResetPasswordForm() {
   const router = useRouter();
-  const params = useSearchParams();
 
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      email: params.get("email") ?? "",
+      email: "",
       otp: "",
       password: "",
       confirmPassword: "",
@@ -65,6 +56,11 @@ function ResetPasswordForm() {
   });
 
   const password = watch("password");
+
+  React.useEffect(() => {
+    const email = readResetEmail();
+    if (email) setValue("email", email);
+  }, [setValue]);
 
   /**
    * Actually reset the password.
@@ -90,6 +86,7 @@ function ResetPasswordForm() {
       return;
     }
 
+    forgetResetEmail();
     toast.success("Password updated", {
       description: "Sign in with your new password.",
     });
@@ -99,7 +96,7 @@ function ResetPasswordForm() {
   return (
     <div className="space-y-6">
       <div className="space-y-3 text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-sky-500/25 text-sky-100">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-sky-400">
           <ShieldCheck className="size-6 text-sky-400" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Set a new password</h1>

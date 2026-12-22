@@ -146,7 +146,7 @@ export default function DiscoverPage() {
             onClick={() => setGameFilter(null)}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               gameFilter === null
-                ? "bg-sky-500/25 text-sky-100"
+                ? "bg-sky-500 text-ink"
                 : "bg-card/70 text-muted-foreground hover:bg-card"
             }`}
           >
@@ -159,7 +159,7 @@ export default function DiscoverPage() {
               onClick={() => setGameFilter(g.id)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 gameFilter === g.id
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "bg-card/70 text-muted-foreground hover:bg-card"
               }`}
             >
@@ -174,7 +174,7 @@ export default function DiscoverPage() {
               onClick={() => setContentFilter(c)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${
                 contentFilter === c
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "bg-card/70 text-muted-foreground hover:bg-card"
               }`}
             >
@@ -221,7 +221,7 @@ export default function DiscoverPage() {
                           className="h-full w-full object-cover"
                         />
                         {typeof s.viewerCount === "number" ? (
-                          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
+                          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black px-1.5 py-0.5 text-[11px] text-paper">
                             <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
                           </div>
                         ) : null}
@@ -259,7 +259,7 @@ export default function DiscoverPage() {
                           seed={v.id}
                           className="h-full w-full object-cover"
                         />
-                        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black px-1.5 py-0.5 text-[11px] text-paper">
                           <Clock className="h-3 w-3" /> {formatDuration(v.durationSec)}
                         </div>
                       </div>

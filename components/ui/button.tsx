@@ -11,7 +11,7 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         destructive:
-          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60',
+          'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-destructive',
         // "Outline" in name only: it is a quieter filled button now. An
         // outlined button is one of the hairline shapes banned product-wide.
         outline:
