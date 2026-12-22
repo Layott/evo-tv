@@ -45,7 +45,6 @@ describe("what can be bought", () => {
   it.each([
     ["supporter", 1500],
     ["premium", 4500],
-    ["plus", 10000],
   ])("charges %s at the server's price", async (plan, price) => {
     const res = await init(plan as string);
     expect(res.status).toBe(200);
@@ -54,12 +53,21 @@ describe("what can be bought", () => {
     expect(paidTier({ plan: plan as string, amountNgn: (price as number) - 1 })).toBeNull();
   });
 
-  it("sells three plans and no Pro", () => {
+  // Premium Plus is listed but not sold until watch parties and multi-stream
+  // exist (owner, 22 December 2026: "We go with C").
+  it("refuses Premium Plus while it is off sale, and never charges for it", async () => {
+    const res = await init("plus");
+    expect(res.status).toBe(409);
+    expect(initCheckout).not.toHaveBeenCalled();
+    expect(paidTier({ plan: "plus", amountNgn: 10000 })).toBeNull();
+  });
+
+  it("lists three paid plans, sells two, and no Pro", () => {
     expect(listTiers().map((t) => [t.id, t.name, t.priceNgn, t.onSale])).toEqual([
       ["free", "Free", 0, true],
       ["supporter", "Supporter", 1500, true],
       ["premium", "Premium", 4500, true],
-      ["plus", "Premium Plus", 10000, true],
+      ["plus", "Premium Plus", 10000, false],
     ]);
   });
 });
