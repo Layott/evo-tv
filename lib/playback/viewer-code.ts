@@ -10,14 +10,21 @@ import { db, schema } from "@/lib/db";
  * Made from the account and the sign-in session with a server key, so it names nothing by itself: no email, no user
  * id. Each code is written down when it is first shown, because sessions end and the code must still resolve later.
  */
-const SECRET = process.env.AUTH_SECRET ?? "dev_stream_key_secret";
-const KEY = crypto.createHmac("sha256", SECRET).update("evotv-viewer-code").digest();
+function codeKey(): Buffer {
+  let secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    // The repository is public, so a fallback value would let anybody compute codes.
+    if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET is not set: no viewer code");
+    secret = "dev_stream_key_secret";
+  }
+  return crypto.createHmac("sha256", secret).update("evotv-viewer-code").digest();
+}
 
 /** Crockford's alphabet: no I, L, O or U, so a code read off a blurry recording is not ambiguous. */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 export function viewerCode(userId: string, sessionId: string): string {
-  const bytes = crypto.createHmac("sha256", KEY).update(`${userId}\n${sessionId}`).digest();
+  const bytes = crypto.createHmac("sha256", codeKey()).update(`${userId}\n${sessionId}`).digest();
   let bits = bytes.readUIntBE(0, 5);
   let out = "";
   for (let i = 0; i < 8; i++) {
