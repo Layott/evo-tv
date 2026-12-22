@@ -173,3 +173,15 @@ The owner lifted two parts of the design law on 22 December 2026 ("remove the no
 ## 22 December 2026: translucent badges over the video read as AI generated
 
 The step 3 pulse work kept the card badges as they were: a translucent red "LIVE" chip with a red dot and light pink text, and a translucent yellow "Teen" chip, both stamped in the thumbnail corner. The owner: "these colors are what i dont like the red transparent box and the red circle and the glowing text, even the yellow teen, make it fill and put it somewhere not above the video, it look AI generated". A tinted chip with light text reads as glow even with no shadow, so the bans on glow cover it. Rule from now: badges are solid fills (LIVE opaque red with white text and no dot, maturity an opaque neutral surface), and they sit in the text row under the image, never over a video, thumbnail or player.
+
+## 22 December 2026: rotating the sign-in secret left everyone unable to sign in
+
+After AUTH_SECRET was rotated (owner approved), every browser still held its old session cookie. proxy.ts treated the presence of that cookie as being signed in and redirected /login to /home, while /home resolved the real session, found none, and asked the visitor to sign in: a loop the owner hit within the hour. A cookie existing is not a valid session. Rule: the proxy never redirects away from a sign-in page on a cookie alone; before any secret or cookie change, list every place that reads the cookie without validating it and test a stale cookie against /login.
+
+## 2026-12-22: a settings-only pnpm-workspace.yaml broke the EAS Android build
+
+An app branch put `patchedDependencies` in a new `pnpm-workspace.yaml`. Local pnpm 10 accepts that; EAS installs with
+pnpm 9, which stops with "packages field missing or empty" and would not have read the patch from that file anyway.
+The release build died at install after the merge. Rule: in the Expo app, pnpm settings live in `package.json`
+under `pnpm`, never in `pnpm-workspace.yaml`, and any change to install config gets an EAS build (or a pnpm 9
+install) before it merges.
