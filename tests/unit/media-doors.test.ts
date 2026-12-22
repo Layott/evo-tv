@@ -26,6 +26,9 @@ vi.mock("@/lib/db", async () => {
       return [
         { id: "clip_free", episodeId: null, vod: false, vodPublishAt: null, episode: null, show: null, stream: null },
         { id: "clip_paid", episodeId: null, vod: true, vodPublishAt: null, episode: null, show: null, stream: null },
+        { id: "clip_unreleased", episodeId: null, vod: false, vodPublishAt: "2999-01-01T00:00:00Z" },
+        { id: "clip_unaired", episodeId: "e1", episode: false, show: false, premiereAt: "2999-01-01T00:00:00Z" },
+        { id: "clip_early", episodeId: "e2", episode: false, show: false, releasedAt: "2999-01-01T00:00:00Z" },
       ];
     }
     if (table === schema.vods) return [{ isPremium: state.vodPremium, publishAt: null }];
@@ -71,7 +74,7 @@ vi.mock("@/lib/api/shows", () => ({
 }));
 
 const clip = (id: string) => ({ id, mp4Url: url, viewCount: 1 });
-vi.mock("@/lib/api/trending", () => ({ listTrendingClips: async () => [clip("clip_free"), clip("clip_paid")] }));
+vi.mock("@/lib/api/trending", () => ({ listTrendingClips: async () => ["clip_free", "clip_paid", "clip_unreleased", "clip_unaired", "clip_early"].map(clip) }));
 
 const REC = "rec_0123456789abcdef0123";
 vi.mock("@/lib/recordings/service", () => ({
@@ -136,6 +139,9 @@ describe("trending clips", () => {
     const rows = by<{ id: string; mp4Url: string }>((await (await clips(req("/api/trending/clips"))).json()).clips);
     expect(rows.clip_free!.mp4Url).toBe(url);
     expect(rows.clip_paid!.mp4Url !== "").toBe(paid);
+    // Not out yet is nobody's; aired and early is the paying viewer's.
+    expect([rows.clip_unreleased!.mp4Url, rows.clip_unaired!.mp4Url]).toEqual(["", ""]);
+    expect(rows.clip_early!.mp4Url !== "").toBe(paid);
   });
 });
 
