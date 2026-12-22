@@ -128,10 +128,13 @@ fi
 # safe mid-broadcast: nginx keeps 300 s of segments and the recorder resumes from what the
 # app says it already has. The restream relay shares the image but is NOT recreated here,
 # because that would cut every restream destination for a few seconds.
-if [ -n "$(docker compose --profile record ps -q recorder 2>/dev/null)" ]; then
+# Both profiles are named: the recorder depends on nginx-rtmp, which is in `rtmp`, and compose
+# refuses `--profile record` alone ("depends on undefined service"). With the error hidden
+# by 2>/dev/null that refusal looked like "no recorder running" and the block skipped itself.
+if [ -n "$(docker compose --profile rtmp --profile record ps -q recorder 2>/dev/null)" ]; then
 	echo "==> rebuilding the recorder"
-	docker compose --profile record build recorder
-	docker compose --profile record up -d --no-deps recorder
+	docker compose --profile rtmp --profile record build recorder
+	docker compose --profile rtmp --profile record up -d --no-deps recorder
 fi
 
 # A changed compose file can add or move a mount, which a reload cannot pick up:
