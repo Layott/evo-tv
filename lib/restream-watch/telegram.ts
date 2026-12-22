@@ -2,6 +2,8 @@ import "server-only";
 import { db, schema } from "@/lib/db";
 import { recentFrames } from "./frames";
 import { alertNewSuspects, recordSuspect } from "./suspects";
+import { allowedChannels } from "./watcher";
+import { OWN_NEEDLES } from "./own";
 import { readState, writeState } from "./state";
 
 /** What the Telegram worker (deploy/restream-watch/telegram) is told to look for, and what it brings back. */
@@ -14,7 +16,7 @@ export async function telegramPlan(now: number = Date.now()) {
     channels: (await readState<string[]>("telegram-channels")) ?? [],
     searches: terms,
     // A post is brought back when it carries one of these.
-    needles: ["evotv.co", "evotv.africa", "evo tv", ...terms],
+    needles: [...OWN_NEEDLES, ...terms],
   };
 }
 
@@ -29,7 +31,9 @@ export interface TelegramHit {
 
 export async function reportTelegram(hits: TelegramHit[], now: number = Date.now()): Promise<number> {
   const frames = await recentFrames(now);
+  const allowed = await allowedChannels();
   for (const hit of hits) {
+    if (allowed.has(hit.chat.toLowerCase())) continue;
     await recordSuspect(
       {
         platform: "telegram",

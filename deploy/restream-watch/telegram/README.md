@@ -18,9 +18,10 @@ session string in a few lines, and keeps the dependency out of the app and its l
 
    Type the two values, the phone number and the code Telegram sends. It prints `TELEGRAM_SESSION=...`.
 4. Put `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` and `TELEGRAM_SESSION` in the server's `.env`. Never commit them.
-5. On the server: `docker compose --profile telegram-watch up -d --build telegram-watch`, and restart the API
-   containers so the admin page shows it as on.
-6. In the admin, Restream watch: add the channels to read and the words to search for.
+5. `RESTREAM_SECRET` must be in the same `.env` (16 characters or more, the one the other workers use).
+6. On the server, in `/srv/evotv`: `docker compose up -d --no-deps api-1 api-2` (recreates them so they read the new
+   settings; a restart does not), then `docker compose --profile telegram-watch up -d --build telegram-watch`.
+7. In the admin, Restream watch: add the channels to read and the words to search for.
 
 The session line signs in as that account. If it leaks, end it in Telegram (Settings, Devices) and make a new one.
 

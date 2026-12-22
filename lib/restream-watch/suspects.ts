@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { generateId } from "@/lib/api/ids";
@@ -9,6 +9,7 @@ import { ALERT_SCORE, REVIEW_SCORE, bestFrame, prepare } from "./phash";
 import { recentFrames, type OurFrame } from "./frames";
 import { alertAdmins } from "./alerts";
 import { takedownKit } from "./takedown";
+import { OWN_NEEDLES } from "./own";
 
 /** Streams and posts elsewhere that may be ours. The only writer of `restream_suspects`. */
 
@@ -76,7 +77,7 @@ export async function alertNewSuspects(now: number = Date.now()): Promise<number
   const due = await db
     .select({ id: t.id, url: t.url, score: t.score })
     .from(t)
-    .where(and(eq(t.status, "open"), isNull(t.alertedAt), or(gte(t.score, ALERT_SCORE), eq(t.platform, "telegram"))));
+    .where(and(eq(t.status, "open"), isNull(t.alertedAt), or(gte(t.score, ALERT_SCORE), and(eq(t.platform, "telegram"), inArray(t.foundBy, OWN_NEEDLES)))));
   if (due.length === 0) return 0;
   const first = due[0]!;
   const match = first.score === null ? "" : ` Picture match ${Math.round(first.score * 100)}%.`;

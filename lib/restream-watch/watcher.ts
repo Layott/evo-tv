@@ -17,6 +17,11 @@ import { readState, writeState } from "./state";
 const MAX_CANDIDATES = 40;
 const TWITCH_TERMS = 10;
 
+export async function allowedChannels(): Promise<Set<string>> {
+  const list = (await readState<string[]>("allowed-channels")) ?? [];
+  return new Set(list.map((s) => s.replace(/^@/, "").toLowerCase()));
+}
+
 export async function activeWatches(now: number = Date.now()) {
   const watches = await db.select().from(schema.restreamWatches).where(eq(schema.restreamWatches.enabled, true));
   if (watches.length === 0) return { watches: [], liveStreamIds: [] as string[] };
@@ -95,9 +100,10 @@ export async function runPictureWatcher(
       .where(inArray(schema.restreamKeywords.id, [...searchedIds]));
   }
 
-  const allowedChannels = new Set(((await readState<string[]>("allowed-channels")) ?? []).map((s) => s.toLowerCase()));
+  const allowed = await allowedChannels();
+  // By what the platform keeps unique: a YouTube title can be copied by anybody, so only the id counts there.
   const candidates = [...found.values()]
-    .filter((c) => !allowedChannels.has(c.channelName.toLowerCase()) && !allowedChannels.has(c.channelId.toLowerCase()))
+    .filter((c) => !allowed.has(c.channelId.toLowerCase()) && !(c.platform === "twitch" && allowed.has(c.externalId.toLowerCase())))
     .slice(0, MAX_CANDIDATES);
   const frames = await recentFrames(now);
   let compared = 0;

@@ -17,6 +17,7 @@ import urllib.request
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
 from telethon.sessions import StringSession
+from telethon.tl.types import Channel
 
 PATH = "/api/internal/restream-watch/telegram"
 # Only recent posts: an old one is not a live restream.
@@ -49,7 +50,8 @@ def needle_in(text, needles):
 async def hit_from(client, message, needles, fallback=None):
     """A post as the app wants it, or None when it is old, private or does not mention us."""
     chat = await message.get_chat()
-    username = getattr(chat, "username", None)
+    # Channels and groups only: a global search also returns the account's own private chats.
+    username = chat.username if isinstance(chat, Channel) else None
     if not username or datetime.datetime.now(datetime.timezone.utc) - message.date > MAX_AGE:
         return None
     text = message.raw_text or ""
