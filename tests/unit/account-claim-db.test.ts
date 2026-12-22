@@ -19,12 +19,18 @@ if (URL_) {
   delete process.env.REDIS_URL;
 }
 
-vi.mock("@/lib/email/send", () => ({ sendEmail: async () => undefined }));
+/** Every mail the run would have sent. Nothing leaves the process. */
+const mails = vi.hoisted(() => [] as { to: string; text?: string; html?: string }[]);
+vi.mock("@/lib/email/send", () => ({
+  sendEmail: async (mail: { to: string; text?: string; html?: string }) => {
+    mails.push(mail);
+  },
+}));
 
 const BASE = "http://localhost:3070";
 const RUN = `${process.pid}-${Date.now()}`;
 
-run("social sign-in and unverified password accounts (database)", () => {
+run("an inbox proof and unverified password accounts (database)", () => {
   let auth: typeof import("@/lib/auth").auth;
   let db: typeof import("@/lib/db").db;
   let schema: typeof import("@/lib/db").schema;
@@ -140,7 +146,7 @@ run("social sign-in and unverified password accounts (database)", () => {
         .where(eq(schema.expoPushTokens.userId, who.userId));
       expect(tokens).toHaveLength(0);
       const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.targetId, who.userId));
-      expect(audit.map((a) => a.action)).toContain("auth.unverified_password_removed");
+      expect(audit.map((a) => a.action)).toContain("auth.unverified_account_claimed");
     });
   }
 
@@ -165,6 +171,143 @@ run("social sign-in and unverified password accounts (database)", () => {
     const accounts = await db.select().from(schema.account).where(eq(schema.account.userId, who.userId));
     expect(accounts.map((a) => a.providerId).sort()).toEqual(["credential", "google"]);
     expect(await passwordSignIn(who.email)).toBe(200);
+  });
+
+  /** The newest six digit code mailed to this address. */
+  const codeFor = (email: string) =>
+    [...mails].reverse().find((m) => m.to === email)!.text!.match(/\b\d{6}\b/)![0];
+
+  async function codeSignIn(email: string) {
+    expect((await post("/email-otp/send-verification-otp", { email, type: "sign-in" })).status).toBe(200);
+    return post("/sign-in/email-otp", { email, otp: codeFor(email) });
+  }
+
+  const addPushToken = (userId: string, label: string) =>
+    db.insert(schema.expoPushTokens).values({
+      token: `ExponentPushToken[${label}-${RUN}]`,
+      userId,
+      platform: "android",
+      createdAt: new Date().toISOString(),
+      lastSeenAt: new Date().toISOString(),
+    });
+
+  const pushTokensOf = (userId: string) =>
+    db.select().from(schema.expoPushTokens).where(eq(schema.expoPushTokens.userId, userId));
+
+  const auditOf = async (userId: string) =>
+    (await db.select().from(schema.auditLog).where(eq(schema.auditLog.targetId, userId))).filter(
+      (a) => a.action === "auth.unverified_account_claimed",
+    );
+
+  const whoIs = async (cookie: string) => {
+    const res = await auth.handler(new Request(`${BASE}/api/auth/get-session`, { headers: { cookie } }));
+    return ((await res.json()) as { user?: { id: string } } | null)?.user?.id ?? null;
+  };
+
+  it("emailed code: the earlier password and sessions die when the code proves the inbox", async () => {
+    const who = await register("squat-code");
+    const before = await sessionsOf(who.userId);
+    await addPushToken(who.userId, "code");
+
+    expect((await codeSignIn(who.email)).status).toBe(200);
+
+    expect(await passwordSignIn(who.email)).toBe(401);
+    const after = await sessionsOf(who.userId);
+    expect(after).toHaveLength(1);
+    expect(before.map((s) => s.id)).not.toContain(after[0]!.id);
+    expect((await userRow(who.userId)).emailVerified).toBe(true);
+    expect(await pushTokensOf(who.userId)).toHaveLength(0);
+    const [audit] = await auditOf(who.userId);
+    expect(audit!.before).toMatchObject({ emailVerified: false, emailLogin: true });
+    expect(audit!.after).toMatchObject({ emailVerified: true, emailLogin: false });
+  });
+
+  it("emailed code: a wrong code changes nothing, and a verified account keeps its password", async () => {
+    const who = await register("code-wrong");
+    await post("/email-otp/send-verification-otp", { email: who.email, type: "sign-in" });
+    const wrong = codeFor(who.email) === "000000" ? "111111" : "000000";
+    expect((await post("/sign-in/email-otp", { email: who.email, otp: wrong })).status).toBe(400);
+    expect(await passwordSignIn(who.email)).toBe(200);
+
+    await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, who.userId));
+    expect((await codeSignIn(who.email)).status).toBe(200);
+    expect(await passwordSignIn(who.email)).toBe(200);
+  });
+
+  it("verifying your own address by code after signing up keeps your password", async () => {
+    const who = await register("own-code");
+    await post("/email-otp/send-verification-otp", { email: who.email, type: "email-verification" });
+    const res = await post("/email-otp/verify-email", { email: who.email, otp: codeFor(who.email) }, who.cookie);
+    expect(res.status).toBe(200);
+    expect((await userRow(who.userId)).emailVerified).toBe(true);
+    expect(await whoIs(who.cookie)).toBe(who.userId);
+    expect(await passwordSignIn(who.email)).toBe(200);
+  });
+
+  it("the earlier cached session cookie stops working at once, not after the cache runs out", async () => {
+    const who = await register("cached");
+    expect(who.cookie).toContain("evotv.session_data");
+    expect(await whoIs(who.cookie)).toBe(who.userId);
+    expect((await googleRedirect()).status).toBeLessThan(400);
+    expect(await whoIs(who.cookie)).toBeNull();
+  });
+
+  /** The link an unverified account is mailed when it asks to move to another address. */
+  async function askToMove(cookie: string, to: string) {
+    expect((await post("/change-email", { newEmail: to }, cookie)).status).toBe(200);
+    const mail = [...mails].reverse().find((m) => m.to === to)!;
+    const link = /https?:\/\/[^\s"<]+verify-email\?token=[^\s"<&]+/;
+    const url = `${mail.text} ${mail.html}`.match(link)![0];
+    return new URL(url).searchParams.get("token")!;
+  }
+
+  const follow = (token: string, cookie?: string) =>
+    auth.handler(
+      new Request(`${BASE}/api/auth/verify-email?token=${token}`, cookie ? { headers: { cookie } } : {}),
+    );
+
+  for (const [how, claim] of [
+    ["Google", () => googleRedirect()],
+    ["an emailed code", (email: string) => codeSignIn(email)],
+  ] as const) {
+    it(`a change-of-address link asked for before the claim by ${how} cannot take the account`, async () => {
+      const who = await register(`mover-${how.length}`);
+      const theirs = `attacker-${how.length}-${RUN}@example.test`;
+      const token = await askToMove(who.cookie, theirs);
+      expect((await claim(who.email)).status).toBeLessThan(400);
+
+      const res = await follow(token);
+
+      expect(res.status).toBe(401);
+      expect((await userRow(who.userId)).email).toBe(who.email);
+      expect(await sessionsOf(who.userId)).toHaveLength(1);
+    });
+  }
+
+  it("a change-of-address link still works for an account nobody has claimed", async () => {
+    const who = await register("typo");
+    const to = `typo-fixed-${RUN}@example.test`;
+    expect((await follow(await askToMove(who.cookie, to))).status).toBeLessThan(400);
+    expect((await userRow(who.userId)).email).toBe(to);
+  });
+
+  it("password reset by code: whoever registered first is signed out", async () => {
+    const who = await register("reset");
+    await addPushToken(who.userId, "reset");
+    await post("/email-otp/request-password-reset", { email: who.email });
+
+    const res = await post("/email-otp/reset-password", {
+      email: who.email,
+      otp: codeFor(who.email),
+      password: "owners-password-2",
+    });
+
+    expect(res.status).toBe(200);
+    expect(await sessionsOf(who.userId)).toHaveLength(0);
+    expect(await pushTokensOf(who.userId)).toHaveLength(0);
+    expect(await whoIs(who.cookie)).toBeNull();
+    expect(await passwordSignIn(who.email)).toBe(401);
+    expect((await post("/sign-in/email", { email: who.email, password: "owners-password-2" })).status).toBe(200);
   });
 
   it("a first-time Google user is left as Better Auth made them", async () => {
