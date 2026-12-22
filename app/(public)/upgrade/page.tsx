@@ -1,10 +1,8 @@
-import Link from "next/link";
-
 import { listTiers, type Tier } from "@/lib/api/tiers";
+import { BuyButton, PlanLink } from "@/components/upgrade/plan-link";
 import { UPGRADE_FAQ } from "@/lib/content/upgrade-faq";
 import { BackButton } from "@/components/shell/back-button";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
-import { Button } from "@/components/ui/button";
 import {
   Accordion,
   AccordionContent,
@@ -125,12 +123,7 @@ export default function UpgradePage() {
                     </p>
                   ))}
                 </div>
-                <Link
-                  href={`/checkout?plan=${t.id}`}
-                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 hover:text-sky-200"
-                >
-                  {t.cta}
-                </Link>
+                <PlanLink tier={t.id} label={t.cta} />
               </div>
             ))}
           </div>
@@ -142,14 +135,5 @@ export default function UpgradePage() {
 
 /** The one main button. Every copy goes to the same checkout. */
 function Buy({ tier }: { tier: Tier }) {
-  return (
-    <Button
-      asChild
-      className="mt-5 h-12 w-full bg-sky-500 text-base font-semibold text-ink hover:bg-sky-400 sm:w-auto sm:px-8"
-    >
-      <Link href={`/checkout?plan=${tier.id}`}>
-        Get {tier.name} for {formatNgn(tier.priceNgn)}
-      </Link>
-    </Button>
-  );
+  return <BuyButton tier={tier.id} label={`Get ${tier.name} for ${formatNgn(tier.priceNgn)}`} />;
 }

@@ -68,7 +68,7 @@ export function AdminGuard({
               {sectionLabel} access required
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              This page is part of {sectionLabel.toLowerCase()}, which the
+              This page is part of {sectionLabel.toLowerCase()}, which the{" "}
               {roleLabel(role)} role does not cover.
             </p>
             <Button asChild className="mt-4 bg-sky-600 hover:bg-sky-500">

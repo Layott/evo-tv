@@ -87,7 +87,7 @@ export function PremiumPaywallModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-3 top-3 rounded-full bg-card/70 p-1.5 text-muted-foreground transition-colors hover:bg-card hover:text-sky-300"
+            className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-card hover:text-sky-300"
           >
             <X className="h-3.5 w-3.5" />
           </button>

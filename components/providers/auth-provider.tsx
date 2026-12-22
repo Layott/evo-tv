@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import type { TierId } from "@/lib/plans/model";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Profile, Role } from "@/lib/types";
@@ -40,6 +42,8 @@ interface AuthContextValue {
   isPremium: boolean;
   /** No ads anywhere, the live channel included. */
   adFree: boolean;
+  /** The plan the account carries without paying. See `lib/api/entitlements`. */
+  includedTier: TierId;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
   signIn: (
@@ -131,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isPremium = entitlementsQuery.data?.premiumContent ?? false;
   const adFree = entitlementsQuery.data?.adFree ?? false;
+  const includedTier = entitlementsQuery.data?.includedByAccount ?? "free";
 
   const followKeys = React.useMemo(
     () => new Set(follows.map((f) => `${f.targetType}:${f.targetId}`)),
@@ -146,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     role,
     isPremium,
     adFree,
+    includedTier,
     // Ready as soon as the session resolves. The profile is extra detail for
     // the UI; it must not hold up an access decision.
     ready: !sessionPending,
@@ -214,9 +220,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
 
     toggleFollow(targetType, targetId) {
-      void apiToggleFollow("", targetId, targetType).then(() =>
-        queryClient.invalidateQueries({ queryKey: ["auth", "follows"] }),
+      // The button changes at once; a refusal puts it back.
+      const key = ["auth", "follows", session?.user?.id ?? null];
+      void queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<Awaited<ReturnType<typeof listFollows>>>(key);
+      const rest = (before ?? []).filter(
+        (f) => !(f.targetType === targetType && f.targetId === targetId),
       );
+      queryClient.setQueryData(
+        key,
+        rest.length === (before ?? []).length ? [...rest, { targetType, targetId }] : rest,
+      );
+      void apiToggleFollow("", targetId, targetType)
+        .catch(() => {
+          queryClient.setQueryData(key, before);
+          toast.error("Could not update your follow. Try again.");
+        })
+        .finally(() => queryClient.invalidateQueries({ queryKey: key }));
     },
 
     updateProfile(patch) {

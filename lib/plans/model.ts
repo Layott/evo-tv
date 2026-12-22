@@ -52,6 +52,10 @@ export const PAID_TIERS: TierId[] = ["supporter", "premium", "plus"];
 /** Plans that carry the `premium` account role, which unlocks all of Premium by itself. */
 export const ROLE_TIERS: TierId[] = PAID_TIERS.filter((t) => PLAN_RANK[t] >= PLAN_RANK.premium);
 
+/** Whether a plan held at `included` already contains everything `tier` sells. */
+export const accountIncludes = (included: TierId, tier: TierId): boolean =>
+  PLAN_RANK[included] >= PLAN_RANK[tier];
+
 export const isTierId = (value: unknown): value is TierId =>
   typeof value === "string" && Object.hasOwn(PLAN_RANK, value);
 

@@ -520,7 +520,7 @@ function PaywallOverlay({
           This stream is for Premium members, who also get no ad breaks and 720p
           and 1080p playback.
         </p>
-        <Button onClick={onUpgrade} className="bg-sky-500 text-ink hover:bg-sky-400">
+        <Button onClick={onUpgrade} className="h-12 bg-sky-500 px-6 text-ink hover:bg-sky-400">
           <Unlock className="size-4" />
           Upgrade with Paystack
         </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { Unlock, BadgeCheck } from "@/components/icons";
 import type { Subscription } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { formatNgn } from "./ngn";
+import { useAuth } from "@/components/providers";
 
 interface Props {
   subscription: Subscription | null;
@@ -18,8 +20,17 @@ export function SubscriptionPanel({ subscription }: Props) {
     queryKey: ["tiers"],
     queryFn: () => listTiers(),
   });
+  const { includedTier } = useAuth();
   const premium = tiers.find((t) => t.id === "premium");
 
+  if (!subscription && accountIncludes(includedTier, "premium")) {
+    return (
+      <div className="rounded-2xl bg-card p-6">
+        <h3 className="text-lg font-semibold text-foreground">Premium comes with your account</h3>
+        <p className="mt-1 text-sm text-muted-foreground">There is nothing to pay.</p>
+      </div>
+    );
+  }
   if (!subscription) {
     return (
       <div className="rounded-2xl bg-card p-6">

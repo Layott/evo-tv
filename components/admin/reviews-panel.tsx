@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@/lib/client/_fetch";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +12,18 @@ import { Stars } from "@/components/reviews/stars";
 import { adminListReviews, adminModerateReview, type AdminReviewRow } from "@/lib/client";
 import { StatusBadge } from "./status-badge";
 import { timeAgo } from "./utils";
+
+const REFUSALS: Record<number, string> = {
+  401: "Sign in again, then try once more.",
+  403: "Your role cannot moderate reviews.",
+  404: "That review is no longer there.",
+  422: "Say why it is hidden.",
+};
+
+function refusal(err: unknown): string {
+  const known = err instanceof ApiError ? REFUSALS[err.status] : undefined;
+  return known ?? "Could not change the review. Try again.";
+}
 
 /**
  * Every review on the site, newest first. A moderator hides one with a reason
@@ -28,15 +41,29 @@ export function ReviewsPanel() {
   });
   const rows: AdminReviewRow[] = query.data ?? [];
 
+  /**
+   * The row changes at once and the server is asked after (R91). A refusal puts
+   * the old rows back and says why in plain words.
+   */
   async function moderate(id: string, status: "visible" | "hidden", why?: string) {
+    const queryKey = ["admin", "reviews"];
+    await queryClient.cancelQueries({ queryKey });
+    const before = queryClient.getQueriesData<AdminReviewRow[]>({ queryKey });
+    queryClient.setQueriesData<AdminReviewRow[]>({ queryKey }, (old) =>
+      old?.map((r) =>
+        r.id === id ? { ...r, status, hiddenReason: status === "hidden" ? (why ?? null) : null } : r,
+      ),
+    );
+    setHiding(null);
+    setReason("");
     try {
       await adminModerateReview(id, status, why);
       toast.success(status === "hidden" ? "Review hidden" : "Review is showing again");
-      setHiding(null);
-      setReason("");
-      void queryClient.invalidateQueries({ queryKey: ["admin", "reviews"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not change the review");
+      for (const [key, rows] of before) queryClient.setQueryData(key, rows);
+      toast.error(refusal(err));
+    } finally {
+      void queryClient.invalidateQueries({ queryKey });
     }
   }
 
@@ -97,7 +124,7 @@ export function ReviewsPanel() {
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {r.status === "hidden" ? (
-                <Button size="sm" variant="secondary" onClick={() => moderate(r.id, "visible")}>
+                <Button size="sm" className="h-11" variant="secondary" onClick={() => moderate(r.id, "visible")}>
                   Show again
                 </Button>
               ) : hiding === r.id ? (
@@ -117,16 +144,17 @@ export function ReviewsPanel() {
                     className="min-w-0 flex-1 border-0 bg-muted"
                     autoFocus
                   />
-                  <Button type="submit" size="sm" variant="destructive" disabled={!reason.trim()}>
+                  <Button type="submit" size="sm" className="h-11" variant="destructive" disabled={!reason.trim()}>
                     Hide it
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setHiding(null)}>
+                  <Button type="button" size="sm" className="h-11" variant="ghost" onClick={() => setHiding(null)}>
                     Cancel
                   </Button>
                 </form>
               ) : (
                 <Button
                   size="sm"
+                  className="h-11"
                   variant="secondary"
                   onClick={() => {
                     setHiding(r.id);

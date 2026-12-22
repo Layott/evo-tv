@@ -6,6 +6,7 @@ import { roleRank, RANK } from "@/lib/auth/role-catalog";
 import { isStaff } from "@/lib/auth/entitlements";
 import { endsAfter } from "@/lib/subscriptions/period";
 import {
+  accountIncludes,
   highestTier,
   PAID_TIERS,
   PLAN_CAPABILITIES,
@@ -29,6 +30,11 @@ export type Entitlements = Record<Capability, boolean> & {
   /** The plan they are on: the highest one running. */
   tier: TierId;
   devices: number;
+  /**
+   * The plan the account itself carries without paying (staff, comped), "free"
+   * for everybody else. Buy buttons for it and anything below are not shown.
+   */
+  includedByAccount: TierId;
 };
 
 /** The entitlements of a plan, or of staff (every capability, on one device). */
@@ -39,6 +45,7 @@ function forPlan(tier: TierId, everything = false): Entitlements {
     ...(Object.fromEntries(all.map((c) => [c, has.has(c)])) as Record<Capability, boolean>),
     tier,
     devices: PLAN_DEVICES[tier],
+    includedByAccount: "free",
   };
 }
 
@@ -73,7 +80,13 @@ export async function getEntitlements(
   role?: string | null,
 ): Promise<Entitlements> {
   const paid = userId ? ((await runningTiers([userId])).get(userId) ?? "free") : "free";
-  if (isStaff(role)) return forPlan(paid, true);
+  if (isStaff(role)) return { ...forPlan(paid, true), includedByAccount: "plus" };
   const comped: TierId = roleRank(role) >= RANK.premium ? "premium" : "free";
-  return forPlan(highestTier([paid, comped]));
+  // Paying also sets the premium role, so a role only counts as a gift when
+  // nothing paid for reaches it: a one-off buyer must still be able to renew.
+  const gifted = comped === "premium" && !accountIncludes(paid, "premium");
+  return {
+    ...forPlan(highestTier([paid, comped])),
+    includedByAccount: gifted ? "premium" : "free",
+  };
 }

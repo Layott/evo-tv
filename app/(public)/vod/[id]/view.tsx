@@ -460,7 +460,7 @@ function PaywallOverlay({
         </p>
         <Button
           onClick={onUpgrade}
-          className="bg-sky-500 text-ink hover:bg-sky-400"
+          className="h-12 bg-sky-500 px-6 text-ink hover:bg-sky-400"
         >
           <Unlock className="size-4" />
           Upgrade with Paystack

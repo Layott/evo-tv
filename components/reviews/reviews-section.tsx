@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -55,7 +56,7 @@ export function ReviewsSection({
   /** The first page, when a server component already has it, so it is in the HTML. */
   initial?: ReviewPage;
 }) {
-  const { user, ready } = useAuth();
+  const { user, ready, includedTier } = useAuth();
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const key = React.useMemo(() => ["reviews", targetType, targetId] as const, [targetType, targetId]);
@@ -290,7 +291,7 @@ export function ReviewsSection({
           ) : viewer?.reason === "REVIEW_NOT_ELIGIBLE" ? (
             <p className="text-sm text-muted-foreground">
               {notEligibleSentence(targetType)}{" "}
-              {targetType === "plan" ? (
+              {targetType === "plan" && !accountIncludes(includedTier, "premium") ? (
                 <Link href="/upgrade" className="font-medium text-sky-400 hover:text-sky-300">
                   See Premium
                 </Link>
