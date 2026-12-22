@@ -43,11 +43,13 @@ export function LiveRewindPlayer({
   liveSrc,
   poster,
   mediaId,
+  premium,
 }: {
   streamId: string;
   liveSrc: string;
   poster?: string;
   mediaId?: string;
+  premium?: boolean;
 }) {
   const [mode, setMode] = React.useState<Mode>({ kind: "live" });
   const [opening, setOpening] = React.useState(false);
@@ -96,7 +98,7 @@ export function LiveRewindPlayer({
   return (
     <>
       {mode.kind === "live" ? (
-        <VideoPlayer key="live" src={liveSrc} poster={poster} autoPlay isLive mediaId={mediaId} />
+        <VideoPlayer key="live" src={liveSrc} poster={poster} autoPlay isLive mediaId={mediaId} premium={premium} />
       ) : (
         <VideoPlayer
           key={`rewound-${mode.url}-${mode.start}`}
@@ -106,6 +108,7 @@ export function LiveRewindPlayer({
           isLive={false}
           startPosition={mode.start}
           mediaId={mediaId}
+          premium={premium}
           onTimeUpdate={setPositionSec}
         />
       )}

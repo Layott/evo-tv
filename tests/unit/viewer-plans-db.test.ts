@@ -8,6 +8,8 @@ import crypto from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import { NextRequest } from "next/server";
 
+import { PLAN_DEVICES } from "@/lib/plans/model";
+
 vi.mock("@/lib/email", () => ({ sendEmail: async () => {} }));
 const me = vi.hoisted(() => ({ user: null as null | { id: string; email: string; role: string } }));
 vi.mock("@/lib/auth/guards", () => ({ getCurrentUser: async () => me.user }));
@@ -189,7 +191,7 @@ run("viewer plans", () => {
     expect(
       Object.entries(got).filter(([, v]) => v === true).map(([k]) => k).sort(),
     ).toEqual([...EXPECTED[plan]]);
-    expect(got.devices).toBe(plan === "plus" ? 3 : 1);
+    expect(got.devices).toBe(PLAN_DEVICES[plan]);
     // The premium role unlocks all of Premium by itself: Supporter never gets it.
     expect(await roleOf(id)).toBe(plan === "supporter" ? "user" : "premium");
 
@@ -203,8 +205,8 @@ run("viewer plans", () => {
     expect((await party.json()).code).toBe(plan === "plus" ? "VALIDATION_FAILED" : "PLAN_REQUIRED");
   });
 
-  it("keeps the newest 1 session on Premium and the newest 3 on Premium Plus", async () => {
-    for (const [plan, keep] of [["premium", 1], ["plus", 3]] as const) {
+  it("keeps the newest session on Supporter, two on Premium and three on Premium Plus", async () => {
+    for (const [plan, keep] of [["supporter", 1], ["premium", 2], ["plus", 3]] as const) {
       const id = await member();
       await buy(id, plan);
       const ids = [1, 2, 3, 4, 5].map((i) => `${id}_session_${i}`);

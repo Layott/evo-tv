@@ -289,6 +289,7 @@ export default function StreamPage() {
                     autoPlay
                     isLive
                     mediaId={stream.id}
+                    premium={stream.isPremium}
                   />
                 </ChannelBreaks>
               ) : stream.isLive ? (
@@ -298,6 +299,7 @@ export default function StreamPage() {
                   liveSrc={stream.hlsUrl}
                   poster={stream.thumbnailUrl}
                   mediaId={stream.id}
+                  premium={stream.isPremium}
                 />
               ) : (
                 <VideoPlayer
@@ -306,6 +308,7 @@ export default function StreamPage() {
                   autoPlay={stream.isLive}
                   isLive={stream.isLive}
                   mediaId={stream.id}
+                  premium={stream.isPremium}
                 />
               )
             ) : requiresAuth ? (

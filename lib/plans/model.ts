@@ -44,8 +44,8 @@ export const PLAN_CAPABILITIES: Record<TierId, Capability[]> = {
   plus: PLUS,
 };
 
-/** How many devices may stay signed in at once. */
-export const PLAN_DEVICES: Record<TierId, number> = { free: 1, supporter: 1, premium: 1, plus: 3 };
+/** How many screens an account has: devices that may stay signed in, and that may play at the same time. */
+export const PLAN_DEVICES: Record<TierId, number> = { free: 1, supporter: 1, premium: 2, plus: 3 };
 
 export const PAID_TIERS: TierId[] = ["supporter", "premium", "plus"];
 

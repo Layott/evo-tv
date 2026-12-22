@@ -54,6 +54,7 @@ interface MainChannel {
   hlsUrl: string;
   startedAt: string | null;
   requiresAuth?: boolean;
+  isPremium?: boolean;
 }
 
 const TZ = "Africa/Lagos";
@@ -222,6 +223,7 @@ export function MainChannelHero() {
               autoPlay
               isLive
               mediaId={channel.id}
+              premium={channel.isPremium}
             />
           </ChannelBreaks>
         ) : (

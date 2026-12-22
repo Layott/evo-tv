@@ -284,12 +284,12 @@ export const HOW_TO = {
   forensic: {
     title: "How this page works",
     intro:
-      "Every sign-in, with the connection and device it came from. The question this answers is not who leaked a stream; it is whether somebody you banned is back under a new name.",
+      "Every sign-in, with the connection and device it came from. It answers whether somebody you banned is back under a new name, and which account a code on a recording belongs to.",
     points: [
       { term: "Connection", detail: "The IP, hashed. Enough to group by and useless for anything else, which is the point: the job is spotting the same connection twice." },
       { term: "Everyone here", detail: "Pivots the list to every account that has signed in from that connection. Two is a household. Nine is somebody working around a ban." },
       { term: "Device", detail: "The same question for one device, which survives a change of network." },
-      { term: "Watermarking", detail: "Not built. Tracing a leaked recording back to the account that played it needs the video re-encoded per session." },
+      { term: "Code on the player", detail: "Every signed-in viewer sees a short moving code over the picture. Type it into the lookup box to see which account was shown it. Each lookup is written to the audit log." },
     ],
   },
 

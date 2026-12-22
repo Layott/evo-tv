@@ -29,7 +29,7 @@ export const UPGRADE_FAQ = [
   },
   {
     q: "What is the difference between the plans?",
-    a: `Supporter adds a chat badge, no slow mode and a vote in member polls. Premium adds no ads, HD, premium shows and early episodes. Premium Plus adds staying signed in on ${PLAN_DEVICES.plus} devices at once.`,
+    a: `Supporter adds a chat badge, no slow mode and a vote in member polls. Premium adds no ads, HD, premium shows, early episodes and ${PLAN_DEVICES.premium} screens at once. Premium Plus adds staying signed in on ${PLAN_DEVICES.plus} devices at once.`,
   },
   {
     q: "Can I change plans?",
