@@ -48,6 +48,13 @@ interface AuthContextValue {
   signUp: (
     input: { email: string; password: string; name: string; country?: string },
   ) => Promise<{ error?: string; code?: string; status?: number }>;
+  /** Finishes sign-up: the right code signs the person in. */
+  verifyEmailCode: (
+    email: string,
+    otp: string,
+    country?: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
+  resendEmailCode: (email: string) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -164,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return {};
     },
 
-    async signUp({ email, password, name, country }) {
+    async signUp({ email, password, name }) {
       let botCheck: string;
       try {
         botCheck = await solveBotCheck();
@@ -187,6 +194,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           status: res.error.status,
         };
       }
+      // No session yet: the account is used once its code is entered.
+      return {};
+    },
+
+    async verifyEmailCode(email, otp, country) {
+      const res = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Verification failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       // Country lives on the profile. The account exists either way, so a
       // failure here leaves the default rather than failing the sign-up.
       if (country) {
@@ -198,6 +218,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => null);
       }
       await invalidate();
+      return {};
+    },
+
+    async resendEmailCode(email) {
+      const res = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Could not send the code",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       return {};
     },
 
