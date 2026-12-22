@@ -45,17 +45,14 @@ function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string
         >
           {event.tier.toUpperCase()}
         </span>
-        {event.status === "live" && (
-          <div className="absolute left-2 top-9">
-            <LiveBadge />
-          </div>
-        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-sm font-semibold text-foreground sm:text-base">
           {event.title}
         </h3>
-        <p className="text-xs text-sky-400">{gameName}</p>
+        <p className="flex items-center gap-2 text-xs text-sky-400">
+          {event.status === "live" && <LiveBadge />} {gameName}
+        </p>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="h-3 w-3" />

@@ -68,7 +68,6 @@ export function HeroCarousel({ streams }: HeroCarouselProps) {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 sm:p-6">
                   <div className="flex items-center gap-2">
-                    <LiveBadge />
                     {typeof s.viewerCount === "number" ? (
                       <span className="flex items-center gap-1 text-xs text-paper/80">
                         <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
@@ -78,8 +77,8 @@ export function HeroCarousel({ streams }: HeroCarouselProps) {
                   <h2 className="text-lg font-bold leading-tight text-white sm:text-2xl">
                     {s.title}
                   </h2>
-                  <p className="max-w-2xl text-xs text-paper/80 sm:text-sm">
-                    {s.streamerName}
+                  <p className="flex max-w-2xl items-center gap-2 text-xs text-paper/80 sm:text-sm">
+                    <LiveBadge /> {s.streamerName}
                   </p>
                   <div className="mt-1 inline-flex w-fit items-center gap-2 rounded-md bg-sky-500 px-3 py-1.5 text-xs font-semibold text-ink">
                     <Play className="h-3.5 w-3.5 fill-ink" /> Watch now

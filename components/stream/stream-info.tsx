@@ -5,6 +5,7 @@ import type { Stream, Game } from "@/lib/types";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/ui/live-dot";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -240,6 +241,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {stream.isLive && <LiveBadge />}
         {game && (
           <Badge variant="secondary" className="bg-muted text-foreground">
             {game.shortName}

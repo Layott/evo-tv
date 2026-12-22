@@ -14,12 +14,19 @@ export function LiveDot({ className }: { className?: string }) {
   );
 }
 
-/** The small "Live" chip used on cards and heroes. */
-export function LiveBadge() {
+/**
+ * The one "LIVE" label: a solid red fill with white text and no dot. It sits in
+ * the text row beside a name, never on top of a thumbnail or the player.
+ */
+export function LiveBadge({ className }: { className?: string }) {
   return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <LiveDot />
-      Live
+    <span
+      className={cn(
+        "inline-flex w-fit shrink-0 items-center rounded-md bg-live px-2 py-0.5 text-[10px] font-medium text-white",
+        className,
+      )}
+    >
+      LIVE
     </span>
   );
 }

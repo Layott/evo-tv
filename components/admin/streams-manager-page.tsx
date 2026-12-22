@@ -63,6 +63,7 @@ import { pillarsOf, type Pillar } from "@/lib/pillars";
 import { PageHeader } from "./page-header";
 import { PillarPicker } from "./pillar-picker";
 import { HowTo } from "./how-to";
+import { LiveBadge } from "@/components/ui/live-dot";
 import { StatusBadge } from "./status-badge";
 import { formatCompact, timeAgo } from "./utils";
 import {
@@ -276,9 +277,7 @@ export function StreamsManagerPage() {
       accessor: (r) => (r.isLive ? 1 : 0),
       cell: (row) =>
         row.isLive ? (
-          <StatusBadge tone="red" dot>
-            LIVE
-          </StatusBadge>
+          <LiveBadge />
         ) : (
           <StatusBadge tone="neutral">Offline</StatusBadge>
         ),
@@ -637,9 +636,7 @@ export function StreamsManagerPage() {
                   <Info label="Status">
                     <span className="flex flex-wrap items-center gap-1.5">
                       {selected.isLive ? (
-                        <StatusBadge tone="red" dot>
-                          LIVE
-                        </StatusBadge>
+                        <LiveBadge />
                       ) : (
                         <StatusBadge tone="neutral">Offline</StatusBadge>
                       )}
