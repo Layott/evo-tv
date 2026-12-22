@@ -7,8 +7,8 @@ import { db, schema } from "@/lib/db";
 import { ownedKeyFromUrl, storage, usingSpaces } from "@/lib/storage";
 import { makePrivate, makePublic } from "@/lib/storage/spaces";
 import { apiOrigin } from "@/lib/video/playback-url";
-import { recordingIdFromPath, setRecordingPrivate } from "@/lib/recordings/service";
-import { decide, itemKey, type Target } from "./rules";
+import { recordingIdFromPath, setRecordingPrivate, setRecordingPublic } from "@/lib/recordings/service";
+import { decide, EMPTY_BOOK, itemKey, type Target } from "./rules";
 import { itemsOnSale, loadPaidBook, targetFor, type ItemRef } from "./service";
 import { mintMediaToken, type MediaClaims } from "./token";
 
@@ -221,10 +221,33 @@ export async function protectItemMedia(item: ItemRef): Promise<void> {
   }
 }
 
-/** Reopen an uploaded file when nothing about it is sold any more. Recordings stay private: the gate plays them. */
+/**
+ * Recordings stored closed that nothing sells any more go back to public: a free replay is opened by the plain
+ * address, which the gate for closed recordings would refuse from a player that sends no session.
+ */
+export async function reopenUnsoldRecordings(): Promise<void> {
+  const r = schema.streamRecordings;
+  const closed = await db
+    .select({ id: r.id, vodId: r.vodId, streamId: r.streamId })
+    .from(r)
+    .where(eq(r.privateSegments, true));
+  if (closed.length === 0) return;
+  const onSale = await itemsOnSale();
+  for (const rec of closed) {
+    const target = rec.vodId
+      ? await targetFor({ type: "vod", id: rec.vodId })
+      : ({ type: "stream", id: rec.streamId } as const);
+    if (target && decide({ ...EMPTY_BOOK, onSale }, target).paid) continue;
+    // A removed video keeps its files closed: deleting it must not publish them.
+    if (target) await setRecordingPublic(rec.id);
+  }
+}
+
+/** Reopen what nothing sells any more. */
 export async function releaseItemMedia(item: ItemRef): Promise<void> {
   if ((await itemsOnSale()).has(itemKey(item.type, item.id))) return;
   await syncGateMarkers();
+  await reopenUnsoldRecordings();
   if (!usingSpaces) return;
   for (const url of (await itemMedia(item)).urls) {
     const key = gateableKey(url);
@@ -236,6 +259,7 @@ export async function protectEverythingOnSale(): Promise<{ items: number; failed
   const keys = [...(await itemsOnSale()).keys()];
   let failed = 0;
   await syncGateMarkers();
+  await reopenUnsoldRecordings().catch((err) => console.error("could not reopen recordings", (err as Error).message));
   for (const key of keys) {
     const at = key.indexOf(":");
     await protectItemMedia({ type: key.slice(0, at) as ItemRef["type"], id: key.slice(at + 1) }).catch((err) => {

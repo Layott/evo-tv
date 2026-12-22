@@ -283,6 +283,11 @@ export async function makePublic(relativePath: string): Promise<{
   }
 }
 
+/** Put an object closed by `makePrivate` back, for thousands of segments at a time (no read-back). */
+export async function reopen(relativePath: string): Promise<void> {
+  await s3().send(new PutObjectAclCommand({ Bucket: BUCKET, Key: normalize(relativePath), ACL: "public-read" }));
+}
+
 /** Take an object off the public internet: a paid video is only reachable through a short signed link. */
 export async function makePrivate(relativePath: string): Promise<void> {
   await s3().send(new PutObjectAclCommand({ Bucket: BUCKET, Key: normalize(relativePath), ACL: "private" }));

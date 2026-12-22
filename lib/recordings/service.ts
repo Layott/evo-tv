@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { storage, usingSpaces } from "@/lib/storage";
-import { makePrivate } from "@/lib/storage/spaces";
+import { makePrivate, reopen } from "@/lib/storage/spaces";
 import { slugForVod } from "@/lib/api/slugs";
 import { itemKey } from "@/lib/access/rules";
 import { itemsOnSale } from "@/lib/access/service";
@@ -327,6 +327,26 @@ export async function setRecordingPrivate(recordingId: string): Promise<void> {
   for (let i = 0; i < rows.length; i += 8) {
     await Promise.all(rows.slice(i, i + 8).map((r) => makePrivate(r.key)));
   }
+}
+
+/**
+ * Store a recording publicly again, once nothing about it is sold. The files are reopened before the flag is
+ * cleared, so a playlist never names a file that still refuses the public.
+ */
+export async function setRecordingPublic(recordingId: string): Promise<void> {
+  if (usingSpaces) {
+    const rows = await db
+      .select({ key: schema.streamRecordingSegments.storageKey })
+      .from(schema.streamRecordingSegments)
+      .where(eq(schema.streamRecordingSegments.recordingId, recordingId));
+    for (let i = 0; i < rows.length; i += 8) {
+      await Promise.all(rows.slice(i, i + 8).map((r) => reopen(r.key)));
+    }
+  }
+  await db
+    .update(schema.streamRecordings)
+    .set({ privateSegments: false })
+    .where(eq(schema.streamRecordings.id, recordingId));
 }
 
 /** The longest rung's length: what the viewer experiences as the recording's duration. */

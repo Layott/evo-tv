@@ -395,5 +395,11 @@ run("pay per view", () => {
     expect(fs.existsSync(path.join(tmp, "gated", stream))).toBe(false);
     const out = await liveFor(await person());
     expect(out.hlsUrl).toContain("?k=");
+    // Its replay is free again too: it plays from the address alone, as the app's player asks for it.
+    const viewer = await person();
+    const replayUrl = (await vodFor(viewer, replayVod)).hlsUrl;
+    as(null);
+    const res = await replayMaster.GET(new NextRequest(replayUrl), { params: Promise.resolve({ id: rec }) });
+    expect(res.status).toBe(200);
   });
 });
