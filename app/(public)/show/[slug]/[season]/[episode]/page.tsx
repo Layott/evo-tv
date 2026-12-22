@@ -17,6 +17,7 @@ import { getEntitlements } from "@/lib/api/entitlements";
 import { episodeAccess } from "@/lib/api/episode-access";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { LocalTime } from "@/components/ui/local-time";
+import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { BackButton } from "@/components/shell/back-button";
 
 /**
@@ -209,6 +210,11 @@ export default async function EpisodePage({ params }: RouteParams) {
             <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
               {ep.synopsis}
             </p>
+          ) : null}
+          {access.canWatch && ep.hlsUrl ? (
+            <div className="mt-4">
+              <WatchTogetherButton targetType="episode" targetId={ep.id} />
+            </div>
           ) : null}
         </header>
 

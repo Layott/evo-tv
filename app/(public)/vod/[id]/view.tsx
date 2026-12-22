@@ -10,6 +10,7 @@ import { useAuth } from "@/components/providers";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 import { VodPlayer } from "@/components/vod/vod-player";
+import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { VodChapters } from "@/components/vod/vod-chapters";
 import { VodRelated } from "@/components/vod/vod-related";
 import { VodComments } from "@/components/vod/vod-comments";
@@ -303,6 +304,9 @@ export default function VodPage() {
               <BookmarkPlus className="size-4" />
               {saved ? "Saved" : "Save"}
             </Button>
+            {comingSoon || paywalled || requiresAuth ? null : (
+              <WatchTogetherButton targetType="vod" targetId={vod.id} />
+            )}
           </div>
 
           {/* Description */}

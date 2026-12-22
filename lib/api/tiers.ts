@@ -50,9 +50,9 @@ export interface RenewalCopy {
 }
 
 /**
- * The ladder. A feature is listed only when it works today: watch party hosting
- * and the multi-stream view are Premium Plus capabilities but are not built yet,
- * so nothing here sells them.
+ * The ladder. A feature is listed only when it works today: the multi-stream
+ * view is a Premium Plus capability but is not built yet, so nothing here sells
+ * it.
  */
 const LADDER: Omit<Tier, "name" | "capabilities">[] = [
   {
@@ -102,7 +102,7 @@ const LADDER: Omit<Tier, "name" | "capabilities">[] = [
     id: "plus",
     priceNgn: 10_000,
     periodDays: 30,
-    features: ["Everything in Premium", `Stay signed in on ${PLAN_DEVICES.plus} devices at once`],
+    features: ["Everything in Premium", "Host watch parties for up to 20 people", `Stay signed in on ${PLAN_DEVICES.plus} devices at once`],
     tagline: `Premium on ${PLAN_DEVICES.plus} devices at once`,
     cta: "Get Premium Plus",
     onSale: true,

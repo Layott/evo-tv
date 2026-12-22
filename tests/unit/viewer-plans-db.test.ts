@@ -195,7 +195,8 @@ run("viewer plans", () => {
     const party = await parties.POST(
       new NextRequest("http://test/api/parties", { method: "POST", body: JSON.stringify({ name: "Watch" }) }),
     );
-    expect(party.status).toBe(plan === "plus" ? 200 : 403);
+    // The body names nothing to watch, so a member who may host gets as far as validation and no further.
+    expect((await party.json()).code).toBe(plan === "plus" ? "VALIDATION_FAILED" : "PLAN_REQUIRED");
   });
 
   it("keeps the newest 1 session on Premium and the newest 3 on Premium Plus", async () => {

@@ -40,6 +40,8 @@ interface AuthContextValue {
   isPremium: boolean;
   /** No ads anywhere, the live channel included. */
   adFree: boolean;
+  /** May start a watch party (Premium Plus). */
+  canHostParty: boolean;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
@@ -128,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isPremium = entitlementsQuery.data?.premiumContent ?? false;
   const adFree = entitlementsQuery.data?.adFree ?? false;
+  const canHostParty = entitlementsQuery.data?.hostWatchParty ?? false;
 
   const followKeys = React.useMemo(
     () => new Set(follows.map((f) => `${f.targetType}:${f.targetId}`)),
@@ -143,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     role,
     isPremium,
     adFree,
+    canHostParty,
     // Ready as soon as the session resolves. The profile is extra detail for
     // the UI; it must not hold up an access decision.
     ready: !sessionPending,
