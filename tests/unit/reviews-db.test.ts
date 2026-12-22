@@ -16,11 +16,21 @@ vi.mock("@/lib/auth/guards", () => ({
   requireMinRole: async () => ({ ok: true, user: { id: "rvt_admin" }, role: "moderator" }),
 }));
 
+// The proof of work has its own tests; here it either passed or it did not.
+const bot = vi.hoisted(() => ({ ok: true }));
+vi.mock("@/lib/bot-check", () => ({
+  BOT_CHECK_HEADER: "x-bot-check",
+  BOT_CHECK_MESSAGES: { BOT_CHECK_REQUIRED: "Required.", BOT_CHECK_FAILED: "Failed." },
+  verifyBotCheck: async () => (bot.ok ? { ok: true } : { ok: false, code: "BOT_CHECK_REQUIRED" }),
+}));
+
 const STAMP = Date.now().toString(36);
 const u = (n: string) => `rvt_${n}_${STAMP}`;
 const A = u("a");
 const B = u("b");
 const BUYER = u("buyer");
+// Its own account, so its writes are not already spent against the rate limit.
+const C = u("c");
 const SHOW = u("show");
 const PRODUCT = u("product");
 
@@ -61,7 +71,7 @@ run("reviews (database)", () => {
     admin = await import("@/app/api/admin/reviews/[id]/route");
     ({ reviewsForSeo: seo } = await import("@/lib/reviews/service"));
     const t = new Date();
-    for (const id of [A, B, BUYER, "rvt_admin"]) {
+    for (const id of [A, B, C, BUYER, "rvt_admin"]) {
       await db
         .insert(schema.user)
         .values({ id, name: id, email: `${id}@example.invalid`, createdAt: t, updatedAt: t })
@@ -88,13 +98,21 @@ run("reviews (database)", () => {
     await db.delete(schema.products).where(eq(schema.products.id, PRODUCT));
     await db.delete(schema.shows).where(eq(schema.shows.id, SHOW));
     await db.delete(schema.auditLog).where(eq(schema.auditLog.actorId, "rvt_admin"));
-    await db.delete(schema.user).where(inArray(schema.user.id, [A, B, BUYER, "rvt_admin"]));
+    await db.delete(schema.user).where(inArray(schema.user.id, [A, B, C, BUYER, "rvt_admin"]));
   });
 
   it("refuses a signed-out writer", async () => {
     const res = await post(null, { targetType: "show", targetId: SHOW, rating: 5 });
     expect(res.status).toBe(401);
     expect(res.json.code).toBe("AUTH_REQUIRED");
+  });
+
+  it("refuses a post without the bot check", async () => {
+    bot.ok = false;
+    const res = await post(A, { targetType: "show", targetId: SHOW, rating: 5 });
+    bot.ok = true;
+    expect(res.status).toBe(403);
+    expect(res.json.code).toBe("BOT_CHECK_REQUIRED");
   });
 
   it("refuses a rating out of range", async () => {
@@ -149,7 +167,7 @@ run("reviews (database)", () => {
   });
 
   it("lets only a buyer review a product, and marks it verified", async () => {
-    const refused = await post(A, { targetType: "product", targetId: PRODUCT, rating: 1 });
+    const refused = await post(C, { targetType: "product", targetId: PRODUCT, rating: 1 });
     expect(refused.status).toBe(403);
     expect(refused.json.code).toBe("REVIEW_NOT_ELIGIBLE");
     const bought = await post(BUYER, { targetType: "product", targetId: PRODUCT, rating: 5 });

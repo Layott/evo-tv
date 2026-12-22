@@ -2,6 +2,7 @@
  * The browser side of the Reviews model. Every refusal arrives as a code, and
  * the sentence a person reads is picked here from that code (R35, R44).
  */
+import { BOT_CHECK_HEADER, solveBotCheck } from "@/lib/bot-check/client";
 import { MESSAGE_FOR_CODE } from "./errors";
 import type { ReviewCode, ReviewItem, ReviewPage, TargetType } from "./types";
 
@@ -48,13 +49,19 @@ export function fetchReviews(
   return call<ReviewPage>(`/api/reviews?${query}`);
 }
 
-export function postReview(input: {
+export async function postReview(input: {
   targetType: TargetType;
   targetId: string;
   rating: number;
   body: string;
 }): Promise<ReviewItem> {
-  return call<ReviewItem>("/api/reviews", jsonInit("POST", input));
+  let proof: string;
+  try {
+    proof = await solveBotCheck();
+  } catch {
+    throw new ReviewRequestError("BOT_CHECK_FAILED", MESSAGE_FOR_CODE.BOT_CHECK_FAILED);
+  }
+  return call<ReviewItem>("/api/reviews", jsonInit("POST", input, { [BOT_CHECK_HEADER]: proof }));
 }
 
 export function editReview(id: string, patch: { rating: number; body: string }): Promise<ReviewItem> {
