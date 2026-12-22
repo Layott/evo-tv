@@ -125,6 +125,15 @@ export async function getShowById(id: string): Promise<Show | null> {
   return row ? (await toShows([row]))[0] : null;
 }
 
+/**
+ * A show as the public JSON routes send it. Installed app builds call
+ * `rating.toFixed` with no check, so a show nobody has reviewed goes out as 0
+ * beside `ratingCount: 0`. Screens decide on `ratingCount`, never on the number.
+ */
+export function forApi(show: Show): Show & { rating: number } {
+  return { ...show, rating: show.rating ?? 0 };
+}
+
 export async function listSeasonsForShow(showId: string): Promise<Season[]> {
   const rows = await db
     .select()

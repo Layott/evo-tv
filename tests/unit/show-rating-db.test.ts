@@ -57,6 +57,10 @@ run("show rating (database)", () => {
     expect(await shows.getShowById(UNRATED)).toMatchObject({ rating: null, ratingCount: 0 });
   });
 
+  it("goes over the API as 0 with no count, which installed app builds can format", async () => {
+    expect(shows.forApi((await shows.getShowById(UNRATED))!)).toMatchObject({ rating: 0, ratingCount: 0 });
+  });
+
   it("averages the visible reviews and leaves the hidden one out", async () => {
     expect(await shows.getShowBySlug(RATED)).toMatchObject({ rating: 4.5, ratingCount: 2 });
   });
