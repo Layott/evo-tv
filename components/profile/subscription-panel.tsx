@@ -45,7 +45,7 @@ export function SubscriptionPanel({ subscription }: Props) {
             </p>
             <Button
               asChild
-              className="mt-4 bg-sky-500 text-ink hover:bg-sky-600"
+              className="mt-4 h-11 bg-sky-500 text-ink hover:bg-sky-400"
             >
               <Link href="/upgrade">
                 Upgrade{premium ? ` for ${formatNgn(premium.priceNgn)}` : ""}
