@@ -185,13 +185,14 @@ run("sign-up code (database)", () => {
     expect(codesFor(email)).toHaveLength(1);
   });
 
-  it("does not verify an unverified password account by email-code sign-in", async () => {
+  it("email-code sign-in proves the inbox and the unproven password dies", async () => {
     const email = address("squat");
     await signUp(email);
     await post("/email-otp/send-verification-otp", { email, type: "sign-in" });
     const res = await post("/sign-in/email-otp", { email, otp: lastCode(email) });
-    expect((await res.json()).code).toBe("EMAIL_NOT_VERIFIED");
-    expect((await userOf(email))!.emailVerified).toBe(false);
+    expect(res.status).toBe(200);
+    expect((await userOf(email))!.emailVerified).toBe(true);
+    expect((await signIn(email)).status).toBe(401);
   });
 
   it("still cannot create an account by email-code sign-in", async () => {
@@ -256,10 +257,10 @@ run("sign-up code (database)", () => {
   async function google(email: string) {
     const ctx = await auth.$context;
     const provider = ctx.socialProviders.find((p) => p.id === "google")!;
-    Object.assign(provider, { verifyIdToken: async () => true });
+    Object.assign(provider, { idToken: { verify: async () => true } });
     vi.spyOn(provider, "getUserInfo").mockImplementation((async () => ({
       user: { id: `g-${email}`, email, name: "G", emailVerified: true },
-      data: {},
+      data: { sub: `g-${email}` },
     })) as never);
     return post("/sign-in/social", { provider: "google", idToken: { token: "t" } });
   }
@@ -284,10 +285,10 @@ run("sign-up code (database)", () => {
     const email = address("google");
     const ctx = await auth.$context;
     const provider = ctx.socialProviders.find((p) => p.id === "google")!;
-    Object.assign(provider, { verifyIdToken: async () => true });
+    Object.assign(provider, { idToken: { verify: async () => true } });
     vi.spyOn(provider, "getUserInfo").mockImplementation((async () => ({
       user: { id: `g-${RUN}`, email, name: "G", emailVerified: true },
-      data: {},
+      data: { sub: `g-${RUN}` },
     })) as never);
     const res = await post("/sign-in/social", { provider: "google", idToken: { token: "t" } });
     expect(res.status).toBe(200);

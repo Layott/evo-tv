@@ -24,7 +24,7 @@ interface HookContext {
   context: {
     returned?: unknown;
     internalAdapter: {
-      findUserByEmail(email: string): Promise<{ user: { emailVerified: boolean } } | null>;
+      findUserByEmail(email: string): Promise<object | null>;
       findVerificationValue(identifier: string): Promise<StoredCode | null>;
     };
   };
@@ -46,7 +46,7 @@ export async function codeBefore(ctx: HookContext): Promise<void> {
   const sending =
     ctx.path === "/email-otp/send-verification-otp" &&
     (ctx.body as { type?: unknown } | undefined)?.type === "email-verification";
-  if (!sending && ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email-otp") return;
+  if (!sending && ctx.path !== "/sign-up/email") return;
   const email = emailOf(ctx.body);
   if (!email) return;
 
@@ -64,25 +64,13 @@ export async function codeBefore(ctx: HookContext): Promise<void> {
     }
     return;
   }
-  const found = await ctx.context.internalAdapter.findUserByEmail(email);
-  if (!found) return;
-
-  if (ctx.path === "/sign-up/email") {
+  if (await ctx.context.internalAdapter.findUserByEmail(email)) {
     // With verification required, Better Auth answers a taken address with a
     // made-up success and would mail it a code. The sign-in screen already asks
     // whether an account exists, so say so and send nothing.
     throw new APIError("UNPROCESSABLE_ENTITY", {
       code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
       message: "That email already has an account.",
-    });
-  }
-  // Signing in by code would verify the account and leave whatever password it
-  // was registered with in place, set by who knows whom. Such an account
-  // verifies with its password, or sets a new one through forgot password.
-  if (!found.user.emailVerified) {
-    throw new APIError("FORBIDDEN", {
-      code: "EMAIL_NOT_VERIFIED",
-      message: "Email not verified",
     });
   }
 }
@@ -114,38 +102,6 @@ export function isFresh(code: StoredCode, now = Date.now()): boolean {
     code.expiresAt.getTime() > now &&
     now - code.createdAt.getTime() < CODE_COOLDOWN_SEC * 1000
   );
-}
-
-interface LinkContext {
-  context: {
-    internalAdapter: {
-      findUserById(id: string): Promise<{ emailVerified: boolean } | null>;
-      findAccounts(userId: string): Promise<{ id: string; providerId: string }[]>;
-      deleteAccount(id: string): Promise<unknown>;
-      deleteSessions(userId: string): Promise<unknown>;
-    };
-  };
-}
-
-/**
- * Google (or Apple) is about to be attached to an account nobody has proved the
- * address of. Whoever set its password may not own the address, and Better Auth
- * is about to mark it verified, which would let that password in. So the
- * password and any sessions go first. The owner signs in with Google, and can
- * set a password again through forgot password.
- */
-export async function dropUnprovenPassword(
-  account: { userId: string; providerId: string },
-  ctx: LinkContext | null,
-): Promise<void> {
-  if (account.providerId === "credential" || !ctx) return;
-  const adapter = ctx.context.internalAdapter;
-  const user = await adapter.findUserById(account.userId);
-  if (!user || user.emailVerified) return;
-  for (const existing of await adapter.findAccounts(account.userId)) {
-    if (existing.providerId === "credential") await adapter.deleteAccount(existing.id);
-  }
-  await adapter.deleteSessions(account.userId);
 }
 
 /**

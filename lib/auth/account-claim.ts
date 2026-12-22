@@ -40,7 +40,10 @@ async function claimUnverifiedAccount(userId: string, via: Proof): Promise<void>
 
   const password = and(eq(schema.account.userId, userId), eq(schema.account.providerId, "credential"));
   const [credential] = await db.select({ id: schema.account.id }).from(schema.account).where(password);
-  if (!credential) return;
+  // On a code sign-in Better Auth (1.7) has already removed the password and
+  // the sessions by now. Push destinations, mailed links and the record of it
+  // are still ours to do, so a missing password is no reason to stop there.
+  if (!credential && via !== "email-code") return;
 
   // A reset has just written the owner's own password over the old one.
   const keepPassword = via === "password-reset";

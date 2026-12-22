@@ -27,6 +27,12 @@ vi.mock("@/lib/email/send", () => ({
   },
 }));
 
+vi.mock("@/lib/bot-check", () => ({
+  BOT_CHECK_HEADER: "x-bot-check",
+  BOT_CHECK_MESSAGES: {},
+  verifyBotCheck: async () => ({ ok: true }),
+}));
+
 const BASE = "http://localhost:3070";
 const RUN = `${process.pid}-${Date.now()}`;
 
@@ -46,11 +52,11 @@ run("an inbox proof and unverified password accounts (database)", () => {
     ({ eq } = await import("drizzle-orm"));
     const ctx = await auth.$context;
     const provider = ctx.socialProviders.find((p) => p.id === "google")!;
-    Object.assign(provider, { verifyIdToken: async () => true });
+    Object.assign(provider, { idToken: { verify: async () => true } });
     vi.spyOn(provider, "validateAuthorizationCode").mockImplementation(async () => ({ accessToken: "at" }));
     vi.spyOn(provider, "getUserInfo").mockImplementation((async () => ({
       user: { id: google.id, email: google.email, name: "Real Owner", emailVerified: true },
-      data: {},
+      data: { sub: google.id },
     })) as never);
   });
 
@@ -79,15 +85,35 @@ run("an inbox proof and unverified password accounts (database)", () => {
       .map((c) => c.split(";")[0])
       .join("; ");
 
+  /**
+   * An unverified password account that holds a session: what sign-up made
+   * before it asked for a code, and what production still has. Today's sign-up
+   * gives no session, so it is signed in while marked verified and then marked
+   * unverified again.
+   */
   async function register(label: string) {
     const email = `${label}-${RUN}@example.test`;
     const res = await post("/sign-up/email", { email, password: "first-password-1", name: label });
     expect(res.status).toBe(200);
     const [user] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    await setVerified(user!.id, true);
+    const signedIn = await post("/sign-in/email", { email, password: "first-password-1" });
+    expect(signedIn.status).toBe(200);
+    await setVerified(user!.id, false);
+    const token = cookiesOf(signedIn)
+      .split("; ")
+      .find((c) => c.startsWith("evotv.session_token="))!;
+    const fresh = await auth.handler(
+      new Request(`${BASE}/api/auth/get-session`, { headers: { cookie: token } }),
+    );
     google = { id: `g-${label}-${RUN}`, email };
-    return { email, userId: user!.id, cookie: cookiesOf(res) };
+    return { email, userId: user!.id, cookie: `${token}; ${cookiesOf(fresh)}` };
   }
 
+  const setVerified = (userId: string, emailVerified: boolean) =>
+    db.update(schema.user).set({ emailVerified }).where(eq(schema.user.id, userId));
+
+  /** 200 signed in, 403 right password on an unverified account, 401 refused. */
   const passwordSignIn = async (email: string) =>
     (await post("/sign-in/email", { email, password: "first-password-1" })).status;
 
@@ -170,7 +196,7 @@ run("an inbox proof and unverified password accounts (database)", () => {
     expect(res.status).toBe(302);
     const accounts = await db.select().from(schema.account).where(eq(schema.account.userId, who.userId));
     expect(accounts.map((a) => a.providerId).sort()).toEqual(["credential", "google"]);
-    expect(await passwordSignIn(who.email)).toBe(200);
+    expect(await passwordSignIn(who.email)).toBe(403);
   });
 
   /** The newest six digit code mailed to this address. */
@@ -227,7 +253,7 @@ run("an inbox proof and unverified password accounts (database)", () => {
     await post("/email-otp/send-verification-otp", { email: who.email, type: "sign-in" });
     const wrong = codeFor(who.email) === "000000" ? "111111" : "000000";
     expect((await post("/sign-in/email-otp", { email: who.email, otp: wrong })).status).toBe(400);
-    expect(await passwordSignIn(who.email)).toBe(200);
+    expect(await passwordSignIn(who.email)).toBe(403);
 
     await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, who.userId));
     expect((await codeSignIn(who.email)).status).toBe(200);
@@ -236,11 +262,11 @@ run("an inbox proof and unverified password accounts (database)", () => {
 
   it("verifying your own address by code after signing up keeps your password", async () => {
     const who = await register("own-code");
-    await post("/email-otp/send-verification-otp", { email: who.email, type: "email-verification" });
     const res = await post("/email-otp/verify-email", { email: who.email, otp: codeFor(who.email) }, who.cookie);
     expect(res.status).toBe(200);
     expect((await userRow(who.userId)).emailVerified).toBe(true);
-    expect(await whoIs(who.cookie)).toBe(who.userId);
+    // Entering the code signs in afresh, and one account holds one device.
+    expect(await whoIs(cookiesOf(res))).toBe(who.userId);
     expect(await passwordSignIn(who.email)).toBe(200);
   });
 
