@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { NeedsAccount } from "@/components/auth/needs-account";
 import { ArrowLeft, Bell, BellOff, Trophy, Users, Calendar, MapPin } from "@/components/icons";
 import { toast } from "sonner";
 import {
@@ -132,6 +133,7 @@ export default function TeamDetailPage() {
                 <span className="flex items-center gap-1 text-sky-100">{gameQ.data?.name}</span>
               </div>
             </div>
+            <NeedsAccount action="follow">
             <button
               type="button"
               onClick={onFollow}
@@ -144,6 +146,7 @@ export default function TeamDetailPage() {
               {following ? <Bell className="h-4 w-4 fill-sky-300" /> : <BellOff className="h-4 w-4" />}
               {following ? "Following" : "Follow"}
             </button>
+            </NeedsAccount>
           </div>
         </div>
       </div>

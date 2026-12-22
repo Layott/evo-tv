@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Share2, Flag, Loader2, Languages, Headphones, BadgeCheck } from "@/components/icons";
 import { toast } from "sonner";
+import { NeedsAccount } from "@/components/auth/needs-account";
 import { FollowButton } from "./follow-button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -228,6 +229,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
             <Share2 className="size-3.5" />
             Share
           </Button>
+          <NeedsAccount>
           <Button
             variant="outline"
             size="sm"
@@ -237,6 +239,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
             {reporting ? <Loader2 className="size-3.5 animate-spin" /> : <Flag className="size-3.5" />}
             Report
           </Button>
+          </NeedsAccount>
         </div>
       </div>
 
