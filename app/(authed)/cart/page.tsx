@@ -201,9 +201,12 @@ export default function CartPage() {
               </div>
             </dl>
             {cart.error ? (
-              <p role="alert" className="mt-2 text-sm text-red-400">
-                {cart.error}
-              </p>
+              <div role="alert" className="mt-2 flex items-center justify-between gap-3 text-sm text-red-400">
+                <p>{cart.error}</p>
+                <Button variant="ghost" className="min-h-11" onClick={() => cart.apply(cart.code)}>
+                  Retry
+                </Button>
+              </div>
             ) : null}
             <DiscountField cart={cart} />
             <PaystackButton

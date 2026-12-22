@@ -233,6 +233,8 @@ export default function CheckoutPage() {
       const message =
         err instanceof Error ? err.message : "Checkout could not be started";
       toast.error(message);
+      // The code may have run out or ended since the total was quoted: ask again.
+      if (cart.code) cart.apply(cart.code);
       setProcessing(false);
     }
   }
@@ -514,9 +516,12 @@ export default function CheckoutPage() {
           {!isSubscription ? (
             <>
               {cart.error ? (
-                <p role="alert" className="mt-2 text-sm text-red-400">
-                  {cart.error}
-                </p>
+                <div role="alert" className="mt-2 flex items-center justify-between gap-3 text-sm text-red-400">
+                  <p>{cart.error}</p>
+                  <Button variant="ghost" className="min-h-11" onClick={() => cart.apply(cart.code)}>
+                    Retry
+                  </Button>
+                </div>
               ) : null}
               <DiscountField cart={cart} />
             </>
