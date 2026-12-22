@@ -182,6 +182,40 @@ run("pay per view", () => {
   let forever: { id: string };
   let month: { id: string };
 
+  it("holds the screens limit at the token gate, and opens again the moment a screen is freed", async () => {
+    const seats = await import("@/lib/playback/seats");
+    const p = await person();
+    const first = p.session;
+    const second = await signIn(p.id);
+    const other = { userId: p.id, sessionId: second };
+    const master = async (tok?: string) => {
+      as(p);
+      const url = `http://test/api/hls/${freeStream}/master.m3u8${tok ? `?t=${tok}` : ""}`;
+      return liveMaster.GET(new NextRequest(url), { params: Promise.resolve({ id: freeStream }) });
+    };
+    const tok = token.mintMediaToken({ kind: "stream", id: freeStream, userId: p.id, sessionId: first, hd: false });
+    expect(await atEdge(tok, `${freeStream}_low-1.ts`)).toBe(200);
+
+    expect(await seats.claimSeat(other, "other-device")).toEqual({ ok: true });
+    checks.forgetGateChecks();
+    const refused = await master();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "SCREEN_LIMIT", message: expect.stringContaining("1 screen") });
+    // The address it already holds is refused too, and so is a new one.
+    expect((await master(tok)).status).toBe(409);
+    expect(await atEdge(tok, `${freeStream}_low-1.ts`)).toBe(403);
+    const again = await renew.GET(new NextRequest(`http://test/api/playback/renew?t=${tok}`));
+    expect(again.status).toBe(409);
+    expect((await again.json()).code).toBe("SCREEN_LIMIT");
+
+    await seats.releaseSeat(other, "other-device");
+    // Without forgetting the gate's memory: a screens refusal is never remembered.
+    const res = await edge.GET(
+      new NextRequest("http://test/api/edge/media-auth", { headers: { "x-forwarded-uri": `/hls/t/${tok}/${freeStream}_low-1.ts` } }),
+    );
+    expect(res.status).toBe(200);
+  });
+
   it("puts a stream on sale, audited with both sides", async () => {
     forever = await addPrice("stream", stream, { includesReplay: true });
     month = await addPrice("stream", stream, { label: "Month", priceNgn: 500, accessDays: 30, sortOrder: 1 });

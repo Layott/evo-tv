@@ -2,12 +2,17 @@
 
 import * as React from "react";
 
+import { SCREEN_LIMIT } from "@/lib/playback/model";
 import { sameVideo, tokenOf, withToken } from "@/lib/video/playback-src";
 
 const RENEW_GAP_MS = 30_000;
 
-/** The address to play, and a way to renew it when the server refuses it (a long pause). */
-export function usePlaybackSrc(incoming: string): [string, () => Promise<boolean>] {
+/**
+ * The address to play, a way to renew it when the server refuses it (a long pause), and the sentence to show when
+ * the refusal is the plan's screens limit.
+ */
+export function usePlaybackSrc(incoming: string): [string, () => Promise<boolean>, string | null] {
+  const [full, setFull] = React.useState<string | null>(null);
   const [held, setHeld] = React.useState(incoming);
   const src = sameVideo(held, incoming) ? held : incoming;
   if (src !== held) setHeld(src);
@@ -22,7 +27,12 @@ export function usePlaybackSrc(incoming: string): [string, () => Promise<boolean
         credentials: "include",
         cache: "no-store",
       });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        const refusal = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+        setFull(refusal.code === SCREEN_LIMIT ? (refusal.message ?? null) : null);
+        return false;
+      }
+      setFull(null);
       const next = ((await res.json()) as { data?: { token?: string } }).data?.token;
       if (!next || next === token) return false;
       setHeld(withToken(src, next));
@@ -32,5 +42,5 @@ export function usePlaybackSrc(incoming: string): [string, () => Promise<boolean
     }
   }, [src]);
 
-  return [src, renew];
+  return [src, renew, full];
 }

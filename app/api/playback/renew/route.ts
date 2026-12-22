@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const headers = { "cache-control": "private, no-store" };
-  const refuse = (status: number, code: string) =>
-    NextResponse.json({ status: "error", code, message: "Sign in to keep watching." }, { status, headers });
+  const refuse = (status: number, code: string, message = "Sign in to keep watching.") =>
+    NextResponse.json({ status: "error", code, message }, { status, headers });
   const session = await getSession();
   if (!session?.user) return refuse(401, "AUTH_REQUIRED");
   const renewed = await renewMediaToken(req.nextUrl.searchParams.get("t") ?? "", {
@@ -22,6 +22,6 @@ export async function GET(req: NextRequest) {
     sessionId: session.session.id,
     role: (session.user as { role?: string }).role,
   });
-  if (!("token" in renewed)) return refuse(renewed.status, renewed.code);
+  if (!("token" in renewed)) return refuse(renewed.status, renewed.code, renewed.message);
   return NextResponse.json({ status: "ok", data: { token: renewed.token } }, { headers });
 }

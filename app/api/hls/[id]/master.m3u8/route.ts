@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { getSession } from "@/lib/auth/guards";
-import { accessFor, mayStillPlay, type AccessAnswer } from "@/lib/access/check";
+import { accessFor, mayStillPlay, screenRefusal, type AccessAnswer } from "@/lib/access/check";
 import { gatedHlsPath, internalHlsPath } from "@/lib/access/gate";
 import { decodeMediaToken, mintMediaToken, readMediaToken } from "@/lib/access/token";
 import { viewerFor } from "@/lib/api/playback";
@@ -111,6 +111,8 @@ async function liveProof(
   const user = session.user as { id: string; role?: string };
   const access = await accessFor({ kind: "stream", id: streamId }, await viewerFor(user, session.session.id));
   if (!access.ok) return access;
+  const full = await screenRefusal({ userId: user.id, role: user.role, sessionId: session.session.id });
+  if (full) return full;
   const who = { userId: user.id, sessionId: session.session.id, hd: access.hd };
   return { ok: true, token: mintMediaToken({ kind: "stream", id: streamId, ...who }), hd: access.hd };
 }
@@ -136,7 +138,7 @@ export async function GET(
   const proof = await liveProof(id, req.nextUrl.searchParams.get("t"));
   if (!proof.ok) {
     return NextResponse.json(
-      { status: "error", code: proof.code, message: "You cannot watch this stream." },
+      { status: "error", code: proof.code, message: proof.message ?? "You cannot watch this stream." },
       { status: proof.status, headers: { "access-control-allow-origin": "*", "cache-control": "no-store" } },
     );
   }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getSession } from "@/lib/auth/guards";
-import { accessFor, mayStillPlay, type AccessAnswer } from "@/lib/access/check";
+import { accessFor, mayStillPlay, screenRefusal, type AccessAnswer } from "@/lib/access/check";
 import { mintMediaToken, readMediaToken } from "@/lib/access/token";
 import { viewerFor } from "@/lib/api/playback";
 
@@ -25,6 +25,8 @@ export async function replayAccess(rec: { id: string }, rawToken: string | null)
   const viewer = await viewerFor(user, session.session.id);
   const access = await accessFor({ kind: "replay", id: rec.id }, viewer);
   if (!access.ok) return access;
+  const full = await screenRefusal({ userId: user.id, role: user.role, sessionId: session.session.id });
+  if (full) return full;
   const token = mintMediaToken({
     kind: "replay",
     id: rec.id,

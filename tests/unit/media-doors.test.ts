@@ -16,8 +16,8 @@ vi.mock("@/lib/auth/guards", () => ({
     state.viewer === "out" ? null : { user: { id: state.viewer, role: "user" }, session: { id: `s_${state.viewer}` } },
 }));
 vi.mock("@/lib/api/entitlements", () => {
-  const none = { adFree: false, earlyAccess: false, chatPerks: false, premiumContent: false, hdPlayback: false };
-  const all = { adFree: true, earlyAccess: true, chatPerks: true, premiumContent: true, hdPlayback: true };
+  const none = { adFree: false, earlyAccess: false, chatPerks: false, premiumContent: false, hdPlayback: false, devices: 1 };
+  const all = { adFree: true, earlyAccess: true, chatPerks: true, premiumContent: true, hdPlayback: true, devices: 2 };
   return { NO_ENTITLEMENTS: none, getEntitlements: async (id: string) => (id === "premium" ? all : none) };
 });
 

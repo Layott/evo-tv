@@ -40,6 +40,12 @@ describe("screens per account", () => {
     expect(PLAN_DEVICES).toEqual({ free: 1, supporter: 1, premium: 2, plus: 3 });
   });
 
+  it("counts every tile and party player on one device as one screen", async () => {
+    // Multi-stream tiles and a party guest's player use the same device id and sign-in.
+    for (const now of [1000, 1100, 1200, 1300]) expect(await claim("s1", "laptop", now)).toEqual({ ok: true });
+    expect(await claim("s2", "phone", 1400)).toEqual({ ok: false, limit: 1 });
+  });
+
   it("refuses the screen over the limit and lets the holder keep refreshing", async () => {
     state.limit = 2;
     expect(await claim("s1", "phone", 1000)).toEqual({ ok: true });

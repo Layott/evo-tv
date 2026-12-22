@@ -183,7 +183,7 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
-  const [src, renew] = usePlaybackSrc(incomingSrc);
+  const [src, renew, addressFull] = usePlaybackSrc(incomingSrc);
   /** Where a recording was when its address had to be renewed. */
   const resumeAtRef = React.useRef<number | null>(null);
   /** Ask for a new address. False when there is none to be had. */
@@ -469,7 +469,7 @@ export function VideoPlayer({
         // dead stream, so recover in place before giving up on it.
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
           const code = data.response?.code;
-          if (code === 401 || code === 403) void renewSrcRef.current();
+          if (code === 401 || code === 403 || code === 409) void renewSrcRef.current();
           instance.startLoad();
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           instance.recoverMediaError();
@@ -976,16 +976,18 @@ export function VideoPlayer({
       {seat.code && <ViewerMark code={seat.code} />}
 
       {/* Refused: the account is playing on as many screens as its plan has. */}
-      {seat.refused && (
+      {(seat.refused ?? addressFull) && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/90 px-6 text-center">
-          <p className="max-w-sm text-sm font-medium text-white">{seat.refused}</p>
+          <p className="max-w-sm text-sm font-medium text-white">{seat.refused ?? addressFull}</p>
           <Button
             size="lg"
             variant="secondary"
             className="h-11"
             onClick={(e) => {
               e.stopPropagation();
-              void videoRef.current?.play().catch(() => {});
+              // A refused address never loaded, so only a fresh page can ask for the video again.
+              if (addressFull) window.location.reload();
+              else void videoRef.current?.play().catch(() => {});
             }}
           >
             Try again
