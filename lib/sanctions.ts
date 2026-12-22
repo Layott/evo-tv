@@ -57,6 +57,17 @@ export type IssuedSanction =
   | { ok: true; sanctionId: string; expiresAt: string | null; sessionsRevoked: number }
   | { ok: false; refusal: SanctionRefusal; targetRole?: string };
 
+/** Who nobody may act against: themselves, and an account of their own rank or higher at the top. */
+export function rankRefusal(
+  actor: { id: string; role: string },
+  targetUserId: string,
+  targetRole: string,
+): "self" | "outranked" | null {
+  if (actor.id === targetUserId) return "self";
+  if (targetRole === "head_admin" || (targetRole === "admin" && actor.role !== "head_admin")) return "outranked";
+  return null;
+}
+
 /**
  * Sanction an account: the only way one is issued by a person. A suspension or ban also ends every sign-in. The
  * caller has already checked that the actor's rank allows this kind.
@@ -76,7 +87,7 @@ export async function issueSanction(input: {
 
   // Prevent lower-rank admin from sanctioning equal-or-higher-rank.
   const targetRole = (target as { role?: string }).role ?? "user";
-  if (targetRole === "head_admin" || (targetRole === "admin" && actor.role !== "head_admin")) {
+  if (rankRefusal(actor, targetUserId, targetRole)) {
     return { ok: false, refusal: "outranked", targetRole };
   }
   if ((await activeSanctions(targetUserId)).some((s) => s.kind === kind)) {

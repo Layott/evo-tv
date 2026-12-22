@@ -90,7 +90,16 @@ export function RestreamWatchPage() {
     refetchInterval: 30_000,
   });
   const act = useMutation({
-    mutationFn: (body: Action) => apiSend("POST", "/api/admin/restream-watch", body),
+    mutationFn: async (body: Action) => {
+      try {
+        return await apiSend("POST", "/api/admin/restream-watch", body);
+      } catch (e) {
+        // A staff account: ask once more before doing it.
+        const message = (e as Error).message;
+        if (!message.startsWith("This is a staff account") || !window.confirm(message)) throw e;
+        return apiSend("POST", "/api/admin/restream-watch", { ...body, confirmStaff: true });
+      }
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
     onError: (e: Error) => toast.error(e.message || "That did not save"),
   });
@@ -187,7 +196,9 @@ function Alarm({ flags, admin, busy, run }: { flags: Flag[]; admin: boolean; bus
                 <div className="mt-3 flex flex-wrap gap-3">
                   {f.userId && admin ? (
                     <>
-                      <Button className="h-11" disabled={busy} onClick={() => run({ action: "flag", subject: f.subject, do: "end_sessions" })}>
+                      <Button className="h-11" disabled={busy} onClick={() => {
+                        if (window.confirm("Sign this account out everywhere?")) run({ action: "flag", subject: f.subject, do: "end_sessions" });
+                      }}>
                         End sessions
                       </Button>
                       <Button
@@ -434,7 +445,7 @@ function Setup({ data, run }: { data: Overview; run: (a: Action) => void }) {
 
       <ListBox
         title="Channels allowed to show our picture"
-        help="One per line: the channel name or id, ours included. They are never listed as copies."
+        help="One per line: a YouTube channel id (starts with UC), or a Twitch or Telegram username. Ours included. They are never listed as copies."
         items={data.allowedChannels}
         onSave={(items) => run({ action: "set_list", list: "allowed-channels", items })}
       />

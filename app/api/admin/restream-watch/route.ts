@@ -18,7 +18,7 @@ const error = (status: number, code: string, message: string) =>
 
 const isoOrNull = z.string().datetime().nullable();
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("flag"), subject: z.string().max(100), do: z.enum(["dismiss", "end_sessions", "ban"]) }),
+  z.object({ action: z.literal("flag"), subject: z.string().max(100), do: z.enum(["dismiss", "end_sessions", "ban"]), confirmStaff: z.boolean().optional() }),
   z.object({ action: z.literal("suspect"), id: z.string().max(64), status: z.enum(["match", "not_ours"]) }),
   z.object({ action: z.literal("add_watch"), kind: z.enum(["event", "stream"]), targetId: z.string().min(1).max(64), startsAt: isoOrNull, endsAt: isoOrNull }),
   z.object({ action: z.literal("remove_watch"), id: z.string().max(64) }),
@@ -51,13 +51,14 @@ export async function POST(req: NextRequest) {
         if (!admin.ok) return error(403, "ADMIN_ONLY", "Only an admin can end sign-ins or ban an account.");
         role = admin.role;
       }
-      const result = await actOnFlag({ id: actorId, role }, input.subject, input.do);
+      const result = await actOnFlag({ id: actorId, role }, input.subject, input.do, input.confirmStaff);
       if (result.ok) return NextResponse.json({ status: "ok", data: { sessionsEnded: result.sessionsEnded } });
       const [status, message] = {
         not_found: [404, "That entry is gone."],
         no_account: [409, "No account is tied to this source. Block its network instead."],
-        self: [400, "You cannot ban yourself."],
-        outranked: [403, "You cannot ban an account of that rank."],
+        staff: [409, "This is a staff account. Confirm that you mean it."],
+        self: [400, "You cannot do this to your own account."],
+        outranked: [403, "You cannot do this to an account of that rank."],
         already_active: [409, "That account is already banned."],
       }[result.refusal] as [number, string];
       return error(status, result.refusal.toUpperCase(), message);

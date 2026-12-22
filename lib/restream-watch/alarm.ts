@@ -1,10 +1,11 @@
 import "server-only";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { isFlagEnabled } from "@/lib/api/flags";
 import { writeAudit } from "@/lib/api/audit-write";
-import { issueSanction, type IssuedSanction } from "@/lib/sanctions";
+import { issueSanction, rankRefusal, type IssuedSanction } from "@/lib/sanctions";
+import { hasMinRole } from "@/lib/auth/role-catalog";
 import { releaseAllSeats } from "@/lib/playback/seats";
 import { SOURCE_ALARM_FLAG } from "./activity";
 import { ALERT_SOURCE_SCORE, CURRENT_MS, FLAG_SCORE, scoreActivity } from "./scoring";
@@ -97,6 +98,12 @@ export async function listFlags(now: number = Date.now()) {
     .limit(100);
 }
 
+/** An entry carries a name and an email, so it is not kept once it has been quiet for a month. */
+export async function pruneFlags(now: number = Date.now()): Promise<void> {
+  const cutoff = new Date(now - 30 * 24 * 3600_000).toISOString();
+  await db.delete(schema.restreamFlags).where(lt(schema.restreamFlags.lastSeenAt, cutoff));
+}
+
 async function getFlagRow(subject: string) {
   const [row] = await db.select().from(schema.restreamFlags).where(eq(schema.restreamFlags.subject, subject)).limit(1);
   return row ?? null;
@@ -110,13 +117,15 @@ export type FlagAction = "dismiss" | "end_sessions" | "ban";
 
 export type FlagResult =
   | { ok: true; sessionsEnded: number }
-  | { ok: false; refusal: "not_found" | "no_account" | Extract<IssuedSanction, { ok: false }>["refusal"] };
+  | { ok: false; refusal: "not_found" | "no_account" | "staff" | Extract<IssuedSanction, { ok: false }>["refusal"] };
 
 /** One click from the alarm list. Every outcome that changes something is audited with both sides. */
 export async function actOnFlag(
   actor: { id: string; role: string },
   subject: string,
   action: FlagAction,
+  /** The admin has been told the account is staff and still means it. */
+  confirmStaff = false,
 ): Promise<FlagResult> {
   const flag = await getFlagRow(subject);
   if (!flag) return { ok: false, refusal: "not_found" };
@@ -124,6 +133,15 @@ export async function actOnFlag(
 
   if (action !== "dismiss") {
     if (!flag.userId) return { ok: false, refusal: "no_account" };
+    const [target] = await db
+      .select({ role: schema.user.role })
+      .from(schema.user)
+      .where(eq(schema.user.id, flag.userId))
+      .limit(1);
+    if (!target) return { ok: false, refusal: "not_found" };
+    const refusal = rankRefusal(actor, flag.userId, target.role ?? "user");
+    if (refusal) return { ok: false, refusal };
+    if (!confirmStaff && hasMinRole(target.role, "support_admin")) return { ok: false, refusal: "staff" };
     if (action === "ban") {
       const issued = await issueSanction({
         actor,

@@ -151,6 +151,19 @@ run("restream watch", () => {
     expect(await flagFor(subject)).toMatchObject({ status: "actioned" });
   });
 
+  it("asks twice before acting on staff and never acts above the admin's rank", async () => {
+    const subject = `user:${viewer}`;
+    const actor = { id: admin, role: "admin" };
+    const role = (to: "user" | "moderator" | "head_admin") => dbm.db.update(dbm.schema.user).set({ role: to }).where(eq(dbm.schema.user.id, viewer));
+    await role("moderator");
+    await signIn(viewer);
+    expect(await alarm.actOnFlag(actor, subject, "end_sessions")).toEqual({ ok: false, refusal: "staff" });
+    expect(await alarm.actOnFlag(actor, subject, "end_sessions", true)).toMatchObject({ ok: true });
+    await role("head_admin");
+    expect(await alarm.actOnFlag(actor, subject, "end_sessions", true)).toEqual({ ok: false, refusal: "outranked" });
+    await role("user");
+  });
+
   it("searches inside a watch window, spends the allowance, matches the picture and waits its turn", async () => {
     const now = Date.now();
     await frames.addFrame(stamp, fixture("c"), now - 60_000);
