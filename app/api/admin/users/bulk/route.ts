@@ -3,20 +3,11 @@ import { z } from "zod";
 import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
+import { PLATFORM_ROLES } from "@/lib/auth/role-catalog";
 import { writeAudit } from "@/lib/api/audit";
 import { canGrantRole, type PlatformRole } from "@/lib/auth/roles";
+import { setUserRole } from "@/lib/auth/role-grants";
 import { wouldEmptyAdminRoster } from "@/lib/api/admin-roster";
-
-const PLATFORM_ROLES: [PlatformRole, ...PlatformRole[]] = [
-  "guest",
-  "user",
-  "premium",
-  "support_admin",
-  "moderator",
-  "finance_admin",
-  "admin",
-  "head_admin",
-];
 
 const bulkSchema = z.object({
   userIds: z.array(z.string()).min(1).max(100),
@@ -76,10 +67,11 @@ export async function POST(req: NextRequest) {
       skipped.push({ id: row.id, reason: "last_admin" });
       continue;
     }
-    await db
-      .update(schema.user)
-      .set({ role: targetRole })
-      .where(eq(schema.user.id, row.id));
+    await setUserRole({
+      userId: row.id,
+      role: targetRole,
+      actor: { id: guard.user.id, role: guard.role },
+    });
     await writeAudit({
       actorId: guard.user.id,
       actorRole: guard.role,

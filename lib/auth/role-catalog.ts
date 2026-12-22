@@ -55,6 +55,9 @@ export const RANK: Record<PlatformRole, number> = {
 
 const VALID_ROLES = Object.keys(RANK) as PlatformRole[];
 
+/** Every role, for schemas. A route that typed its own list left two roles out. */
+export const PLATFORM_ROLES = VALID_ROLES as [PlatformRole, ...PlatformRole[]];
+
 export function isPlatformRole(value: unknown): value is PlatformRole {
   return (
     typeof value === "string" && (VALID_ROLES as readonly string[]).includes(value)

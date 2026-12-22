@@ -5,22 +5,12 @@ import { db, schema } from "@/lib/db";
 import { toProfile } from "@/lib/api/users";
 import { requireCapability } from "@/lib/api/admin";
 import { requireMinRole } from "@/lib/auth/guards";
+import { PLATFORM_ROLES } from "@/lib/auth/role-catalog";
 import { canGrantRole, roleRank, type PlatformRole } from "@/lib/auth/roles";
+import { setUserRole } from "@/lib/auth/role-grants";
 import { writeAudit } from "@/lib/api/audit";
 import { newestIso } from "@/lib/auth/presence-rules";
 import { LAST_ADMIN_MESSAGE, wouldEmptyAdminRoster } from "@/lib/api/admin-roster";
-
-const PLATFORM_ROLES: [PlatformRole, ...PlatformRole[]] = [
-  "guest",
-  "user",
-  "premium",
-  "creator",
-  "support_admin",
-  "moderator",
-  "finance_admin",
-  "admin",
-  "head_admin",
-];
 
 const querySchema = z.object({
   role: z.enum(PLATFORM_ROLES).optional(),
@@ -253,13 +243,13 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 409 });
   }
 
-  const result = await db
-    .update(schema.user)
-    .set({ role: targetRole })
-    .where(eq(schema.user.id, userId))
-    .returning({ id: schema.user.id, role: schema.user.role });
+  const result = await setUserRole({
+    userId,
+    role: targetRole,
+    actor: { id: guard.user.id, role: guard.role },
+  });
 
-  if (result.length === 0) {
+  if (!result) {
     return new NextResponse("User not found", { status: 404 });
   }
 
@@ -276,5 +266,5 @@ export async function PATCH(req: NextRequest) {
     after: { role: targetRole },
   });
 
-  return NextResponse.json({ ok: true, ...result[0] });
+  return NextResponse.json({ ok: true, id: result.id, role: result.role });
 }
