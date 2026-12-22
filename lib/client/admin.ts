@@ -542,8 +542,8 @@ export async function adminOverview(): Promise<Record<string, unknown> | null> {
 export async function adminSetUserRole(
   userId: string,
   role: PlatformRole,
-): Promise<void> {
-  await apiSend("PATCH", "/api/admin/users", { userId, role });
+): Promise<{ outcome?: "invited"; emailed?: boolean }> {
+  return apiSend("PATCH", "/api/admin/users", { userId, role });
 }
 
 /**

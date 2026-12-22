@@ -20,7 +20,8 @@ import { idTokenEmail, mayApply, type Proof } from "./invite-proof";
  *
  * An admin granting a role to an address with no account leaves an invitation.
  * It is applied only to somebody who has proved the address is theirs, and
- * `mayApply` is the single place that decides what counts as proof.
+ * `mayApply` is the single place that decides what counts as proof. An account
+ * that has not confirmed its address is treated the same way (`needsProof`).
  */
 
 export const INVITE_DAYS = 14;
@@ -49,6 +50,18 @@ const sameHash = (a: string, b: string) =>
 const nowIso = () => new Date().toISOString();
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const open = () => and(isNull(table.acceptedAt), isNull(table.revokedAt));
+
+/**
+ * A raise for an account that never confirmed its address waits as an
+ * invitation: anybody can register somebody else's address. Taking power away
+ * never waits.
+ */
+export function needsProof(
+  account: { emailVerified: boolean; role: string | null },
+  target: PlatformRole,
+) {
+  return !account.emailVerified && roleRank(target) > roleRank(account.role ?? "user");
+}
 
 /** Invitation and role emails one admin may trigger (R59). */
 export function hitRoleMail(adminId: string) {
@@ -103,14 +116,24 @@ async function revokeOpenFor(email: string, actor: Actor) {
   }
 }
 
-/** Replace whatever is waiting for this address with a fresh invitation. */
+export type InvitationMade =
+  | { ok: true; invitation: Invitation; emailed: boolean }
+  | { ok: false; code: "ROLE_NOT_GRANTABLE" | "INVITE_CONFLICT" };
+
+/**
+ * Replace whatever is waiting for this address with a fresh invitation.
+ *
+ * Two admins (or one double click) can arrive together. Only one open row per
+ * address can exist, so the loser of the insert answers with the winner's row
+ * when it is for the same role, and otherwise replaces it. The winner sends the
+ * one email.
+ */
 export async function createInvitation(input: {
   email: string;
   role: PlatformRole;
   actor: Actor;
-}): Promise<{ invitation: Invitation; emailed: boolean }> {
+}): Promise<InvitationMade> {
   const email = normalise(input.email);
-  await revokeOpenFor(email, input.actor);
   const token = randomBytes(32).toString("base64url");
   const row = {
     id: generateId("invite"),
@@ -120,7 +143,21 @@ export async function createInvitation(input: {
     tokenHash: hashToken(token),
     expiresAt: inDays(INVITE_DAYS),
   };
-  await db.insert(table).values(row);
+  let made = false;
+  for (let attempt = 0; attempt < 3 && !made; attempt++) {
+    await revokeOpenFor(email, input.actor);
+    made = (await db.insert(table).values(row).onConflictDoNothing().returning({ id: table.id })).length > 0;
+    if (made) break;
+    const [other] = await db.select().from(table).where(and(eq(table.email, email), open())).limit(1);
+    if (!other) continue;
+    const role = other.role as PlatformRole;
+    if (!canGrantRole(input.actor.role, role)) return { ok: false, code: "ROLE_NOT_GRANTABLE" };
+    if (role === input.role) {
+      const expiresAt = new Date(other.expiresAt).toISOString();
+      return { ok: true, invitation: { id: other.id, email, role, expiresAt }, emailed: true };
+    }
+  }
+  if (!made) return { ok: false, code: "INVITE_CONFLICT" };
   await writeAudit({
     actorId: input.actor.id,
     actorRole: input.actor.role,
@@ -132,7 +169,7 @@ export async function createInvitation(input: {
     after: { email, role: row.role, expiresAt: row.expiresAt },
   });
   const emailed = await mailInvitation(email, input.role, token, input.actor);
-  return { invitation: { id: row.id, email, role: input.role, expiresAt: row.expiresAt }, emailed };
+  return { ok: true, invitation: { id: row.id, email, role: input.role, expiresAt: row.expiresAt }, emailed };
 }
 
 export type InvitationChange =
@@ -340,7 +377,7 @@ async function mail(to: string, message: { subject: string; text: string; html: 
 
 const describe = (role: PlatformRole, actor: Actor) => ({
   roleLabel: roleLabel(role),
-  summary: roleInfo(role)?.summary ?? "",
+  summary: roleInfo(role)?.recipient ?? "",
   grantedBy: actor.name?.trim() || "An EVO TV admin",
 });
 

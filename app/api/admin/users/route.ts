@@ -7,7 +7,8 @@ import { requireCapability } from "@/lib/api/admin";
 import { requireMinRole } from "@/lib/auth/guards";
 import { PLATFORM_ROLES } from "@/lib/auth/role-catalog";
 import { canGrantRole, roleRank, type PlatformRole } from "@/lib/auth/roles";
-import { setUserRole } from "@/lib/auth/role-grants";
+import { createInvitation, hitRoleMail, needsProof, setUserRole } from "@/lib/auth/role-grants";
+import { invitationError } from "@/lib/api/role-invitation-errors";
 import { writeAudit } from "@/lib/api/audit";
 import { newestIso } from "@/lib/auth/presence-rules";
 import { LAST_ADMIN_MESSAGE, wouldEmptyAdminRoster } from "@/lib/api/admin-roster";
@@ -216,7 +217,11 @@ export async function PATCH(req: NextRequest) {
   // head_admin from someone else; only another head_admin can).
   const target = (
     await db
-      .select({ role: schema.user.role })
+      .select({
+        role: schema.user.role,
+        email: schema.user.email,
+        emailVerified: schema.user.emailVerified,
+      })
       .from(schema.user)
       .where(eq(schema.user.id, userId))
       .limit(1)
@@ -241,6 +246,24 @@ export async function PATCH(req: NextRequest) {
   // deleted. Counted rather than reasoned about.
   if (await wouldEmptyAdminRoster(userId, currentRole, targetRole)) {
     return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 409 });
+  }
+
+  if (needsProof(target, targetRole)) {
+    if (!hitRoleMail(guard.user.id).ok) return invitationError("RATE_LIMITED");
+    const made = await createInvitation({
+      email: target.email,
+      role: targetRole,
+      actor: { id: guard.user.id, role: guard.role, name: guard.user.name },
+    });
+    if (!made.ok) return invitationError(made.code);
+    return NextResponse.json({
+      ok: true,
+      id: userId,
+      role: currentRole,
+      outcome: "invited",
+      emailed: made.emailed,
+      needsConfirmation: true,
+    });
   }
 
   const result = await setUserRole({

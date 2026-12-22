@@ -37,6 +37,7 @@ vi.mock("@/lib/auth/guards", () => ({
 
 const STAMP = Date.now().toString(36);
 const ADMIN = `rit_admin_${STAMP}`;
+const SECOND = `rit_second_${STAMP}`;
 const at = (n: string) => `rit_${n}_${STAMP}@example.invalid`;
 const PASSWORD = "correct-horse-battery";
 
@@ -48,6 +49,8 @@ run("role invitations (database)", () => {
   let one: typeof import("@/app/api/admin/role-invitations/[id]/route");
   let resend: typeof import("@/app/api/admin/role-invitations/[id]/resend/route");
   let open: typeof import("@/app/api/account/invitation/route");
+  let roster: typeof import("@/app/api/admin/users/route");
+  let bulk: typeof import("@/app/api/admin/users/bulk/route");
   let eq: typeof import("drizzle-orm").eq;
   let ip = 0;
 
@@ -106,6 +109,8 @@ run("role invitations (database)", () => {
     return authCall("/sign-in/social", { provider: "google", idToken: { token } }, cookie);
   };
 
+  const confirm = (email: string) =>
+    db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.email, email));
   const account = async (email: string) =>
     (await db.select().from(schema.user).where(eq(schema.user.email, email)))[0];
   const roleOf = async (email: string) => (await account(email))?.role;
@@ -129,16 +134,20 @@ run("role invitations (database)", () => {
     one = await import("@/app/api/admin/role-invitations/[id]/route");
     resend = await import("@/app/api/admin/role-invitations/[id]/resend/route");
     open = await import("@/app/api/account/invitation/route");
+    roster = await import("@/app/api/admin/users/route");
+    bulk = await import("@/app/api/admin/users/bulk/route");
     who.id = ADMIN;
     const t = new Date();
     await db.insert(schema.user).values({ id: ADMIN, name: ADMIN, email: at("boss"), role: "admin", createdAt: t, updatedAt: t });
-  });
+    await db.insert(schema.user).values({ id: SECOND, name: SECOND, email: at("second"), role: "admin", createdAt: t, updatedAt: t });
+    // The first import of the app is slow when the whole suite runs at once.
+  }, 60_000);
 
   afterAll(async () => {
     globalThis.fetch = realFetch;
     const { like, or } = await import("drizzle-orm");
     const mark = `%${STAMP}%`;
-    await db.delete(schema.auditLog).where(or(eq(schema.auditLog.actorId, ADMIN), like(schema.auditLog.targetId, mark)));
+    await db.delete(schema.auditLog).where(or(eq(schema.auditLog.actorId, ADMIN), eq(schema.auditLog.actorId, SECOND), like(schema.auditLog.targetId, mark)));
     await db.delete(schema.roleInvitations).where(like(schema.roleInvitations.email, mark));
     await db.delete(schema.user).where(like(schema.user.email, mark));
   });
@@ -287,10 +296,11 @@ run("role invitations (database)", () => {
     expect((await invitations(victim))[0]!.acceptedAt).toBeNull();
   });
 
-  it("grants an existing account at once, emails it, and replaces a waiting invitation", async () => {
+  it("grants a confirmed account at once, emails it, and replaces a waiting invitation", async () => {
     const email = at("exists");
     await grant(email, "admin");
     await signUp(email);
+    await confirm(email);
     const { json } = await grant(email, "moderator");
     expect(json).toMatchObject({ outcome: "granted", role: "moderator", emailed: true });
     expect(mail.sent.at(-1)).toMatchObject({ to: email, subject: "Your EVO TV role is now Moderator" });
@@ -305,6 +315,110 @@ run("role invitations (database)", () => {
     expect((await grant(email, "moderator")).status).toBe(403);
     const [row] = await invitations(email);
     expect(row).toMatchObject({ role: "head_admin", revokedAt: null });
+  });
+
+  describe("an account that has not confirmed its address", () => {
+    // Its own admin, so these do not eat into the first one's mail limit.
+    beforeAll(() => { who.id = SECOND; });
+    afterAll(() => { who.id = ADMIN; });
+
+    const openFor = async (email: string) =>
+      (await invitations(email)).filter((r) => !r.acceptedAt && !r.revokedAt);
+
+    it("is invited instead of granted, and gets the role only with proof", async () => {
+      const email = at("unconfirmed");
+      await signUp(email);
+      const before = mail.sent.length;
+      const { status, json } = await grant(email, "moderator");
+      expect(status).toBe(200);
+      expect(json).toMatchObject({ outcome: "invited", needsConfirmation: true, emailed: true });
+      expect(await roleOf(email)).toBe("user");
+      expect(mail.sent.length).toBe(before + 1);
+      // Whoever holds the password but not the inbox gets nothing.
+      await signIn(email);
+      expect(await roleOf(email)).toBe("user");
+      await signIn(email, invite(tokenFor(email)));
+      expect(await roleOf(email)).toBe("moderator");
+    });
+
+    it("holds at the roster and bulk doors too, but loses a role at once", async () => {
+      const email = at("doors");
+      await signUp(email);
+      const { id } = (await account(email))!;
+      const patched = await roster.PATCH(send("PATCH", "/api/admin/users", { userId: id, role: "moderator" }));
+      expect(await patched.json()).toMatchObject({ outcome: "invited", role: "user" });
+      const many = await bulk.POST(send("POST", "/api/admin/users/bulk", { userIds: [id], role: "programmer" }));
+      expect(await many.json()).toMatchObject({ updatedCount: 0, invitedCount: 1 });
+      expect(await roleOf(email)).toBe("user");
+      expect(await openFor(email)).toHaveLength(1);
+
+      await db.update(schema.user).set({ role: "moderator" }).where(eq(schema.user.id, id));
+      expect((await grant(email, "user")).json).toMatchObject({ outcome: "granted" });
+      expect(await roleOf(email)).toBe("user");
+    });
+
+    it("tells the person what the role lets them do, in words meant for them", async () => {
+      const { roleInfo } = await import("@/lib/auth/role-catalog");
+      const fresh = at("words");
+      await grant(fresh, "support_admin");
+      const have = at("words2");
+      await signUp(have);
+      await confirm(have);
+      await grant(have, "support_admin");
+      const role = roleInfo("support_admin")!;
+      for (const email of [fresh, have]) {
+        const sent = mail.sent.filter((m) => m.to === email).at(-1)!;
+        expect(sent.text).toContain(role.recipient);
+        expect(sent.text).not.toContain(role.summary);
+      }
+    });
+
+    it("answers two invitations at once without a 500 and leaves one open", async () => {
+      const route = at("twin");
+      const answers = await Promise.all([grant(route, "moderator"), grant(route, "moderator")]);
+      expect(answers.map((a) => [a.status, a.json.outcome])).toEqual([[200, "invited"], [200, "invited"]]);
+      expect(await openFor(route)).toHaveLength(1);
+
+      // Straight at the model, on a warm pool, so both reach the insert together.
+      const { createInvitation } = await import("@/lib/auth/role-grants");
+      const actor = { id: SECOND, role: "admin" as const };
+      await Promise.all(Array.from({ length: 6 }, () => account(route)));
+      for (const [name, roles] of [["same", ["moderator", "moderator"]], ["clash", ["moderator", "programmer"]]] as const) {
+        const email = at(name);
+        const before = mail.sent.length;
+        const made = await Promise.all(roles.map((role) => createInvitation({ email, role, actor })));
+        expect(made.map((m) => m.ok)).toEqual([true, true]);
+        const open = await openFor(email);
+        expect(open).toHaveLength(1);
+        if (name === "same") {
+          const ids = made.map((m) => (m.ok ? m.invitation.id : ""));
+          expect(ids).toEqual([open[0]!.id, open[0]!.id]);
+          expect(mail.sent.length).toBe(before + 1);
+        }
+      }
+    });
+
+    it("applies with the link when sign-in waits for a confirmed address", async () => {
+      const rule = auth.options.emailAndPassword as { requireEmailVerification: boolean };
+      rule.requireEmailVerification = true;
+      try {
+        const fresh = at("coded");
+        await grant(fresh, "moderator");
+        const made = await signUp(fresh, invite(tokenFor(fresh)));
+        expect((await made.json()).token).toBeNull();
+        expect(await roleOf(fresh)).toBe("moderator");
+
+        const older = at("codedold");
+        await signUp(older);
+        await grant(older, "moderator");
+        await signIn(older);
+        expect(await roleOf(older)).toBe("user");
+        expect((await signIn(older, invite(tokenFor(older)))).status).toBe(403);
+        expect(await roleOf(older)).toBe("moderator");
+      } finally {
+        rule.requireEmailVerification = false;
+      }
+    });
   });
 
   it("refuses a role the admin cannot grant and limits how much mail one admin sends", async () => {

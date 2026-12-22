@@ -1,11 +1,35 @@
 import "server-only";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { setCookieCache, setSessionCookie } from "better-auth/cookies";
 import { log } from "@/lib/log";
 import type { Proof } from "./invite-proof";
 
 const PASSWORD_PATHS = ["/sign-in/email", "/sign-up/email"];
 const CODE_PATH = "/email-otp/verify-email";
+
+/**
+ * When sign-in waits for a confirmed address there is no session yet, but the
+ * password has just been set (sign-up) or matched (refused sign-in). With the
+ * emailed link's token that is proof enough, and `mayApply` still decides.
+ */
+async function applyWithoutSession(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]) {
+  const { INVITE_COOKIE, applyInvitation } = await import("./role-grants");
+  const token = ctx.getCookie(INVITE_COOKIE);
+  if (!token) return;
+  const returned = ctx.context.returned;
+  let userId: string | undefined;
+  if (ctx.path === "/sign-up/email" && !(returned instanceof Error)) {
+    userId = (returned as { user?: { id?: string } } | undefined)?.user?.id;
+  } else if (
+    ctx.path === "/sign-in/email" &&
+    returned instanceof APIError &&
+    returned.body?.code === "EMAIL_NOT_VERIFIED"
+  ) {
+    const email = (ctx.body as { email?: string } | undefined)?.email?.toLowerCase();
+    if (email) userId = (await ctx.context.internalAdapter.findUserByEmail(email))?.user.id;
+  }
+  if (userId) await applyInvitation({ userId, token, proof: "password" });
+}
 
 /**
  * After anybody signs up or in: apply a role invitation waiting for them.
@@ -28,7 +52,10 @@ export const invitationHook = createAuthMiddleware(async (ctx) => {
       if (!current || current.user.email !== verified) return;
       if (!fresh) proof = "inbox_code_in_session";
     }
-    if (!current) return;
+    if (!current) {
+      await applyWithoutSession(ctx);
+      return;
+    }
 
     // Loaded here, like the other auth hooks, so importing the auth config stays light.
     const { applyInvitation, INVITE_COOKIE } = await import("./role-grants");

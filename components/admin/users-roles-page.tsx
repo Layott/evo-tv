@@ -55,6 +55,8 @@ import { StatusBadge } from "./status-badge";
 import { formatDate, timeAgo } from "./utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
+const NEEDS_CONFIRMATION = "Invitation sent: they get the role once they confirm their email";
+
 interface AdminProfile extends Profile {
   /** Null when the account has never signed in. Not the same as "long ago". */
   lastActive: string | null;
@@ -195,7 +197,13 @@ export function UsersRolesPage() {
   const roleMut = useMutation({
     mutationFn: ({ id, role }: { id: string; role: PlatformRole }) =>
       adminSetUserRole(id, role),
-    onSuccess: async (_r, v) => {
+    onSuccess: async (result, v) => {
+      if (result.outcome === "invited") {
+        if (result.emailed) toast.success(NEEDS_CONFIRMATION);
+        else toast.error("Invitation saved, but the email did not send. Use Resend.");
+        await queryClient.invalidateQueries({ queryKey: ROLE_INVITATIONS_KEY });
+        return;
+      }
       setSelected((prev) =>
         prev && prev.id === v.id ? { ...prev, role: v.role as Role } : prev,
       );
@@ -224,7 +232,8 @@ export function UsersRolesPage() {
       if (result.unchanged) {
         toast.success(`${result.email} already has the ${label} role`);
       } else if (result.outcome === "invited") {
-        if (result.emailed) toast.success(`Invitation sent to ${result.email} for the ${label} role`);
+        if (result.emailed && result.needsConfirmation) toast.success(NEEDS_CONFIRMATION);
+        else if (result.emailed) toast.success(`Invitation sent to ${result.email} for the ${label} role`);
         else toast.error(`Invitation saved, but the email to ${result.email} did not send. Use Resend.`);
       } else if (result.emailed) {
         toast.success(`${result.email} is now ${label}. We emailed them.`);
@@ -410,9 +419,9 @@ export function UsersRolesPage() {
           <DialogHeader>
             <DialogTitle>Grant a role</DialogTitle>
             <DialogDescription>
-              If they have an EVO TV account, the role is granted now and they
-              get an email. If not, they get an invitation by email and the role
-              is applied when they open the account.
+              If their EVO TV account has a confirmed email, the role is granted
+              now and they get an email. Otherwise they get an invitation by
+              email and the role is applied once they confirm their email.
             </DialogDescription>
           </DialogHeader>
 

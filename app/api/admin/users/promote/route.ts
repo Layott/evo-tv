@@ -8,6 +8,7 @@ import {
   createInvitation,
   hitRoleMail,
   mailRoleGranted,
+  needsProof,
   pendingInvitationRole,
   setUserRole,
 } from "@/lib/auth/role-grants";
@@ -25,9 +26,10 @@ import { LAST_ADMIN_MESSAGE, wouldEmptyAdminRoster } from "@/lib/api/admin-roste
  * address someone was given, and paging through the whole user list to find it
  * is not a workflow.
  *
- * With an account, the role is set and they are told by email. Without one,
- * they are sent an invitation, applied once they open the account and prove the
- * address is theirs (lib/auth/role-grants.ts). No account is created here.
+ * With an account whose address is confirmed, the role is set and they are told
+ * by email. Without one, or when a raise is for an address nobody has confirmed,
+ * they are sent an invitation, applied once they prove the address is theirs
+ * (lib/auth/role-grants.ts). No account is created here.
  */
 
 /** Guest is the signed-out sentinel: granting it locks an account out. */
@@ -76,6 +78,7 @@ export async function POST(req: NextRequest) {
         id: schema.user.id,
         email: schema.user.email,
         role: schema.user.role,
+        emailVerified: schema.user.emailVerified,
         deletedAt: schema.user.deletedAt,
       })
       .from(schema.user)
@@ -83,10 +86,12 @@ export async function POST(req: NextRequest) {
       .limit(1)
   )[0];
 
-  if (!target) {
+  const invite = async (needsConfirmation: boolean) => {
     const limit = hitRoleMail(actor.id);
     if (!limit.ok) return tooMany(limit.retryAfterSec);
-    const { invitation, emailed } = await createInvitation({ email, role: targetRole, actor });
+    const made = await createInvitation({ email, role: targetRole, actor });
+    if (!made.ok) return invitationError(made.code);
+    const { invitation, emailed } = made;
     return NextResponse.json({
       ok: true,
       outcome: "invited",
@@ -94,8 +99,11 @@ export async function POST(req: NextRequest) {
       role: targetRole,
       invitation: { id: invitation.id, expiresAt: invitation.expiresAt },
       emailed,
+      needsConfirmation,
     });
-  }
+  };
+
+  if (!target) return invite(false);
   if (target.deletedAt) {
     return NextResponse.json(
       { error: `The account for ${email} is deleted and cannot hold a role.` },
@@ -132,6 +140,7 @@ export async function POST(req: NextRequest) {
   if (await wouldEmptyAdminRoster(target.id, currentRole, targetRole)) {
     return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 409 });
   }
+  if (needsProof(target, targetRole)) return invite(true);
 
   const limit = hitRoleMail(actor.id);
   if (!limit.ok) return tooMany(limit.retryAfterSec);

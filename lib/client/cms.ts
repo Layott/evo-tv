@@ -644,6 +644,8 @@ export async function adminGrantRoleByEmail(
   email: string;
   role: string;
   unchanged?: boolean;
+  /** The account has not confirmed its address, so the role waits. */
+  needsConfirmation?: boolean;
   emailed: boolean;
 }> {
   return apiSend("POST", "/api/admin/users/promote", { email, role });
