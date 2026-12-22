@@ -1,5 +1,5 @@
 import "server-only";
-import { hkdfSync } from "node:crypto";
+import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { createChallenge, extractParams, verifySolution } from "altcha-lib";
 import { redisClient } from "@/lib/sse/bus";
 import { BOT_CHECK_HEADER } from "./header";
@@ -19,9 +19,11 @@ const LIFETIME_MS = 10 * 60 * 1000;
 
 /**
  * Upper bound of the number to find, so the average is half of it. Sized for a
- * cheap Android phone hashing in JavaScript: about a second, not ten.
+ * mid-range Android phone hashing in JavaScript (an estimate of one to two
+ * seconds on average, not measured on a device). Native code solves it in
+ * milliseconds, so this is a speed bump: the rate limit is what caps a bot.
  */
-const MAX_NUMBER = 50_000;
+const MAX_NUMBER = 30_000;
 
 export type BotCheckResult =
   | { ok: true }
@@ -35,7 +37,14 @@ export const BOT_CHECK_MESSAGES = {
 
 /** Derived from the auth secret, so there is no second secret to set or rotate. */
 function hmacKey(): string {
-  const secret = process.env.AUTH_SECRET ?? "dev_secret";
+  let secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    // A key anyone can read in the repository would let anyone sign challenges.
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("AUTH_SECRET is not set: the bot check cannot sign challenges");
+    }
+    secret = "dev_secret";
+  }
   return Buffer.from(hkdfSync("sha256", secret, "", "evotv-bot-check", 32)).toString("hex");
 }
 
@@ -55,15 +64,24 @@ export async function issueChallenge() {
   };
 }
 
-/** Signatures already spent, when there is no Valkey: signature -> expiry (ms). */
+/**
+ * Signatures already spent: signature -> expiry (ms). The only record without
+ * Valkey, and the fallback when Valkey is away.
+ */
+const MAX_SPENT = 50_000;
 const spent = new Map<string, number>();
 
 function claimLocally(signature: string, expiresAt: number): boolean {
   const now = Date.now();
-  if (spent.size > 5000) {
-    for (const [k, until] of spent) if (until <= now) spent.delete(k);
-  }
   if ((spent.get(signature) ?? 0) > now) return false;
+  if (spent.size >= MAX_SPENT) {
+    // Oldest first: drop what has expired, and the oldest live ones if that is
+    // not enough, so the map never grows past the cap.
+    for (const [k, until] of spent) {
+      if (until > now && spent.size < MAX_SPENT) break;
+      spent.delete(k);
+    }
+  }
   spent.set(signature, expiresAt);
   return true;
 }
@@ -120,6 +138,16 @@ function decode(header: string) {
   }
 }
 
+/**
+ * altcha-lib compares signatures with `===`, so compare in constant time here
+ * first: nothing but a correct signature reaches that comparison.
+ */
+function signedByUs(challenge: string, signature: string, key: string): boolean {
+  const expected = Buffer.from(createHmac("sha256", key).update(challenge).digest("hex"));
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export async function verifyBotCheck(header: string | null | undefined): Promise<BotCheckResult> {
   if (!header) return { ok: false, code: "BOT_CHECK_REQUIRED" };
   const failed = { ok: false, code: "BOT_CHECK_FAILED" } as const;
@@ -127,8 +155,12 @@ export async function verifyBotCheck(header: string | null | undefined): Promise
   const payload = decode(header);
   if (!payload) return failed;
 
+  // Outside the try: a missing secret is our fault and has to be loud.
+  const key = hmacKey();
+  if (!signedByUs(payload.challenge, payload.signature, key)) return failed;
+
   try {
-    if (!(await verifySolution(payload, hmacKey(), true))) return failed;
+    if (!(await verifySolution(payload, key, true))) return failed;
     const expiresAt = Number(extractParams(payload).expires) * 1000;
     if (!Number.isFinite(expiresAt)) return failed;
     if (!(await claim(payload.signature, expiresAt))) return failed;
