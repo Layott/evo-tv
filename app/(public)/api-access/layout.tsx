@@ -13,7 +13,7 @@ import { pageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata = pageMetadata({
   title: "Developer API",
-  description: "Programmatic access to EVO TV schedules, streams and events for members on a Pro plan.",
+  description: "Programmatic access to EVO TV schedules, streams and events for Premium members.",
   path: "/api-access",
 });
 

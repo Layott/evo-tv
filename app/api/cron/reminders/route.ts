@@ -6,6 +6,8 @@ import { sendExpoPushToUser } from "@/lib/api/expo-push";
 import { sendPushToUser } from "@/lib/push";
 import { createNotification } from "@/lib/api/notifications";
 import { writeAudit } from "@/lib/api/audit";
+import { lapseEndedSubscriptions } from "@/lib/api/subscriptions";
+import { sendPremiumEndingReminders } from "@/lib/subscriptions/premium-ending";
 
 /**
  * EPG reminder fan-out.
@@ -173,8 +175,13 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const premiumEnding = await sendPremiumEndingReminders();
+  const lapsed = await lapseEndedSubscriptions();
+
   return NextResponse.json({
     ok: true,
+    premiumEnding,
+    lapsed,
     candidates: candidates.length,
     due: due.length,
     stamped,

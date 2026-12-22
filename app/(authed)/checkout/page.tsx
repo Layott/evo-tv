@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, Loader2, ShieldCheck } from "@/components/icons";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { toast } from "sonner";
 
 import { useQuery } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PaystackButton, PaystackMark } from "@/components/shop/paystack-button";
+import { ComparisonLine, Promises } from "@/components/upgrade/premium-ladder";
 import { CartLine, clearCart, getCart } from "@/components/shop/cart-store";
 import { formatNgn } from "@/components/profile/ngn";
 import { MediaImage } from "@/components/ui/media-image";
@@ -70,12 +71,12 @@ export default function CheckoutPage() {
    * And the price was a copy: changing Premium in the database would have left
    * this page charging the old number, silently, with no error anywhere.
    */
-  const { data: tiers = [] } = useQuery({
+  const { data: tiers = [], isSuccess: tiersLoaded } = useQuery({
     queryKey: ["tiers"],
     queryFn: () => listTiers(),
   });
   const planTier = React.useMemo(
-    () => tiers.find((t) => t.id === plan && t.priceNgn > 0) ?? null,
+    () => tiers.find((t) => t.id === plan && t.priceNgn > 0 && t.onSale) ?? null,
     [tiers, plan],
   );
   // `plan` present means the intent is a subscription, even before the ladder
@@ -219,19 +220,18 @@ export default function CheckoutPage() {
     void finishOrder(values);
   }
 
-  /**
-   * The pay button. Named `startPayment` when it faked a payment; it now starts
-   * a real one, which is why the shipping form has to validate first.
-   */
-  function startPayment() {
-    if (isSubscription) {
-      void finishOrder(null);
-      return;
-    }
-    handleSubmit(
-      (values) => finishOrder(values),
-      () => toast.error("Fill shipping details first")
-    )();
+  // An old link to a plan that is not sold must not offer a pay button.
+  if (isSubscription && tiersLoaded && !planTier) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <h1 className="text-xl font-bold text-foreground">
+          That plan is not available right now
+        </h1>
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
+          <Link href="/upgrade">See Premium</Link>
+        </Button>
+      </div>
+    );
   }
 
   if (!isSubscription && !loading && resolved.length === 0) {
@@ -255,9 +255,14 @@ export default function CheckoutPage() {
         <ArrowLeft className="size-4" />
         {isSubscription ? "Back to upgrade" : "Back to cart"}
       </Link>
-      <h1 className="mb-6 text-xl font-bold text-foreground">
+      <h1 className="text-xl font-bold text-foreground">
         {isSubscription ? `Confirm ${planTier?.name ?? "plan"}` : "Checkout"}
       </h1>
+      <p className="mb-6 mt-1 text-sm text-muted-foreground">
+        {isSubscription
+          ? planTier?.tagline
+          : "Pay once and your order ships to the address below."}
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
@@ -345,6 +350,7 @@ export default function CheckoutPage() {
             </div>
             <div className="mt-4 space-y-2">
               <PaystackButton
+                className="min-h-12 text-base"
                 loading={processing}
                 onClick={
                   isSubscription
@@ -356,16 +362,21 @@ export default function CheckoutPage() {
                   ? "Processing…"
                   : `Pay ${formatNgn(total)} with Paystack`}
               </PaystackButton>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-border"
-                disabled={processing}
-                onClick={startPayment}
-              >
-                {processing ? <Loader2 className="size-4 animate-spin" /> : null}
-                Mock simulate
-              </Button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {isSubscription ? (
+                <>
+                  {planTier?.comparisons?.[0] ? (
+                    <ComparisonLine row={planTier.comparisons[0]} />
+                  ) : null}
+                  {planTier?.promises ? <Promises promises={planTier.promises} /> : null}
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  If an item arrives damaged, faulty or not as described, we will
+                  replace or refund it, as Nigerian consumer law gives you the right to.
+                </p>
+              )}
             </div>
             <p className="mt-3 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
               <ShieldCheck className="size-3 text-sky-400" />
@@ -383,10 +394,12 @@ export default function CheckoutPage() {
                   <Image src="/premium-sub.jpg" alt="" fill className="object-cover" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold">EVO TV Premium</p>
-                  <p className="text-xs text-muted-foreground">Billed monthly</p>
+                  <p className="text-sm font-semibold">EVO TV {planTier?.name ?? "Premium"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    One payment for {planTier?.periodDays ?? 30} days
+                  </p>
                 </div>
-                <div className="text-sm font-semibold">{formatNgn(4500)}</div>
+                <div className="text-sm font-semibold">{formatNgn(subtotal)}</div>
               </div>
             ) : (
               resolved.map((r) => (

@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { roleRank, RANK } from "@/lib/auth/role-catalog";
+import { endsAfter } from "@/lib/subscriptions/period";
 
 /**
  * What a viewer is entitled to, in one place.
@@ -77,8 +78,10 @@ export async function getEntitlements(
       and(
         eq(schema.subscriptions.userId, userId),
         eq(schema.subscriptions.tier, "premium"),
-        inArray(schema.subscriptions.status, ["active", "past_due"]),
-        gt(schema.subscriptions.currentPeriodEnd, new Date().toISOString()),
+        // `canceled` counts too: cancelling stops the next charge, and the
+        // viewer keeps what they paid for. An admin revoke ends the period.
+        inArray(schema.subscriptions.status, ["active", "past_due", "canceled"]),
+        endsAfter(new Date().toISOString()),
       ),
     )
     .limit(5);

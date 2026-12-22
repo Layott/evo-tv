@@ -145,6 +145,15 @@ export interface Tier {
   features: string[];
   tagline: string;
   cta: string;
+  onSale: boolean;
+  comparisons?: Array<{
+    item: string;
+    priceNgn: number;
+    source: string;
+    sourceUrl: string;
+    checkedOn: string;
+  }>;
+  promises?: { cancel: string; refund: string; reminder: string };
 }
 
 /**
