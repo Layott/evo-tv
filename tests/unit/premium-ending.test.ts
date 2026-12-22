@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: {}, schema: {} }));
 
+import { paidTier } from "@/lib/api/tiers";
 import {
   sendPremiumEndingReminders,
   type EndingSubscription,
@@ -18,7 +19,6 @@ function sub(over: Partial<EndingSubscription> = {}): EndingSubscription {
     email: "viewer@example.com",
     tier: "premium",
     status: "active",
-    priceNgn: 4500,
     currentPeriodEnd: inDays(2),
     ...over,
   };
@@ -62,5 +62,13 @@ describe("premium ending reminder", () => {
     const result = await sendPremiumEndingReminders(NOW, f.store);
     expect(result).toEqual({ sent: 0, failed: 1 });
     expect(f.claims.size).toBe(0);
+  });
+});
+
+describe("what a payment buys", () => {
+  it("refuses a shop order and an amount under the price", () => {
+    expect(paidTier({ plan: "premium", amountNgn: 4500 })?.id).toBe("premium");
+    expect(paidTier({ plan: "premium", amountNgn: 100 })).toBeNull();
+    expect(paidTier({ amountNgn: 90_000 })).toBeNull();
   });
 });

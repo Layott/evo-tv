@@ -1,9 +1,11 @@
 import "server-only";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { premiumEndingEmail } from "@/lib/email/messages";
+import { getTier } from "@/lib/api/tiers";
+import { endedBy, endsAfter } from "@/lib/subscriptions/period";
 
 /**
  * "We email you 3 days before Premium ends." The pages promise it; this keeps it.
@@ -21,7 +23,6 @@ export interface EndingSubscription {
   email: string;
   tier: string;
   status: string;
-  priceNgn: number;
   currentPeriodEnd: string;
 }
 
@@ -53,7 +54,6 @@ const dbStore: ReminderStore = {
         email: schema.user.email,
         tier: schema.subscriptions.tier,
         status: schema.subscriptions.status,
-        priceNgn: schema.subscriptions.priceNgn,
         currentPeriodEnd: schema.subscriptions.currentPeriodEnd,
       })
       .from(schema.subscriptions)
@@ -61,8 +61,9 @@ const dbStore: ReminderStore = {
       .where(
         and(
           eq(schema.subscriptions.status, "active"),
-          gt(schema.subscriptions.currentPeriodEnd, now.toISOString()),
-          lte(schema.subscriptions.currentPeriodEnd, horizon.toISOString()),
+          endsAfter(now.toISOString()),
+          endedBy(horizon.toISOString()),
+          isNull(schema.user.deletedAt),
         ),
       );
   },
@@ -88,7 +89,8 @@ const dbStore: ReminderStore = {
     await db.delete(schema.notifications).where(eq(schema.notifications.id, id));
   },
   async send(sub, endsOn) {
-    const mail = premiumEndingEmail({ endsOn, priceNgn: sub.priceNgn });
+    // Today's price, not what this period was bought at.
+    const mail = premiumEndingEmail({ endsOn, priceNgn: getTier("premium")!.priceNgn });
     await sendEmail({ to: sub.email, ...mail });
   },
 };
@@ -108,13 +110,13 @@ export async function sendPremiumEndingReminders(
       year: "numeric",
       timeZone: "Africa/Lagos",
     });
-    if (!(await store.claim(id, sub.userId, endsOn))) continue;
     try {
+      if (!(await store.claim(id, sub.userId, endsOn))) continue;
       await store.send(sub, endsOn);
       sent += 1;
     } catch (err) {
-      console.error("premium-ending email failed", sub.id, err);
-      await store.release(id);
+      console.error("premium-ending reminder failed", sub.id, err);
+      await store.release(id).catch(() => {});
       failed += 1;
     }
   }
