@@ -42,7 +42,9 @@ export function describeChange(input: {
   if (current.tier === target) {
     return {
       kind: "same",
-      sentence: `This adds to your ${name}, which ends on ${day(current.currentPeriodEnd)}.`,
+      sentence:
+        `This adds to your ${name}, which ends on ${day(current.currentPeriodEnd)}.` +
+        renewing.map((t) => ` Your ${PLAN_NAMES[t]} renewal is turned off.`).join(""),
       allowed: true,
     };
   }
@@ -55,7 +57,7 @@ export function describeChange(input: {
   }
   return {
     kind: "downgrade",
-    sentence: `Your ${held} stays until ${day(current.currentPeriodEnd)} and is not charged again. ${name} starts then. What you pay today buys your first ${name} period from that date.`,
+    sentence: `Your ${held} stays until ${day(current.currentPeriodEnd)} and is not charged again. ${name} starts then. What you pay today buys your first ${name} period from that date. With Renew automatically on, ${name} is charged again a month from today.`,
     allowed: true,
   };
 }

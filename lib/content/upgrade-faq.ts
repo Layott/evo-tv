@@ -33,6 +33,6 @@ export const UPGRADE_FAQ = [
   },
   {
     q: "Can I change plans?",
-    a: "Yes. Moving up starts as soon as you pay, your old plan is not charged again and its unused days are not refunded. Moving down starts when the plan you have paid for ends.",
+    a: "Yes. Moving up starts as soon as you pay, your old plan is not charged again and its unused days are not refunded. Moving down is paid today and starts when the plan you have paid for ends. With Renew automatically on, the next charge is a month from today.",
   },
 ] as const;
