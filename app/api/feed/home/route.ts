@@ -7,6 +7,7 @@ import { recommendForUser } from "@/lib/recommendations";
 import { trendingVods } from "@/lib/recommendations/trending";
 import {
   resolveViewer,
+  stripClipPlaybackAll,
   stripPlaybackAll,
   stripVodPlaybackAll,
 } from "@/lib/api/playback";
@@ -50,8 +51,8 @@ export async function GET() {
       stripVodPlaybackAll(recommendations, viewer),
       viewer.admin,
     ),
-    // Clips carry no paywall and no manifest, only a short highlight mp4, but
-    // their play count is an audience number like any other.
-    trendingClips: stripViewCountAll(trendingClips, viewer.admin),
+    // A clip is free unless what it was cut from is paid for; its play count is
+    // an audience number like any other.
+    trendingClips: stripViewCountAll(await stripClipPlaybackAll(trendingClips, viewer), viewer.admin),
   });
 }

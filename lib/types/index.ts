@@ -258,6 +258,10 @@ export interface Clip {
   creatorAvatarUrl: string;
   durationSec: number;
   mp4Url: string;
+  /** Set by the API when it withheld `mp4Url`: the clip is cut from something this viewer may not watch. */
+  requiresAuth?: true;
+  requiresPremium?: true;
+  comingSoon?: true;
   thumbnailUrl: string;
   /**
    * Audience size, admin only.

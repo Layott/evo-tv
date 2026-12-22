@@ -80,21 +80,30 @@ export async function GET(
   // seeded viewer_count column raw. Derive the live count from watch_events
   // heartbeats (last 90s) instead.
   const row = liveStreams[0] ?? null;
-  let liveStream: (Omit<typeof row & object, "viewerCount"> & {
+  /*
+   * Named fields, never the row: the row carries the stream key hash and the
+   * raw manifest address, and this route answers anybody. The player lives on
+   * /stream/<id>, which asks who is watching.
+   */
+  let liveStream: {
+    id: string;
+    title: string;
+    thumbnailUrl: string;
+    startedAt: string | null;
     viewerCount?: number;
-  }) | null = null;
+  } | null = null;
   if (row) {
     const counts = await liveViewerCounts([row.id]);
-    const admin = hasMinRole(
-      ((await getCurrentUser()) as { role?: string } | null)?.role,
-      "admin",
-    );
-    // Staff only. The key is dropped rather than zeroed, so nobody can tell an
-    // empty broadcast from a hidden number.
-    const { viewerCount: _dropped, ...rest } = row;
-    liveStream = admin
-      ? { ...rest, viewerCount: counts.get(row.id) ?? 0 }
-      : rest;
+    const admin = hasMinRole((user as { role?: string } | null)?.role, "admin");
+    liveStream = {
+      id: row.id,
+      title: row.title,
+      thumbnailUrl: row.thumbnailUrl,
+      startedAt: row.startedAt,
+      // Staff only. The key is left out rather than zeroed, so nobody can tell
+      // an empty broadcast from a hidden number.
+      ...(admin ? { viewerCount: counts.get(row.id) ?? 0 } : {}),
+    };
   }
 
   return NextResponse.json({

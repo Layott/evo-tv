@@ -68,6 +68,47 @@ export function mintPlaybackTicket(
   return `${payload}.${sign(payload)}`;
 }
 
+/** Long enough to watch a broadcast through: the player asks for rung playlists all the way along. */
+const REPLAY_TTL_MS = 12 * 60 * 60 * 1000;
+
+export interface ReplayTicket {
+  /** 720p and 1080p. */
+  hd: boolean;
+  /** Was entitled to premium content when it was handed out. */
+  premium: boolean;
+}
+
+/**
+ * A ticket for one recording. Unlike the live one it is also the proof that the viewer may watch at all: it is only
+ * minted after the strip decided the viewer is entitled, and it opens no other recording.
+ */
+export function mintReplayTicket(
+  recordingId: string,
+  claims: ReplayTicket,
+  now: number = Date.now(),
+): string {
+  const bucket = Math.floor(now / BUCKET_MS) * BUCKET_MS;
+  const payload = `${claims.hd ? "1" : "0"}${claims.premium ? "1" : "0"}-${bucket + REPLAY_TTL_MS}`;
+  return `${payload}.${sign(`replay|${recordingId}|${payload}`)}`;
+}
+
+/** The claims, or null when the ticket is missing, forged, expired or for another recording. */
+export function readReplayTicket(
+  raw: string | null | undefined,
+  recordingId: string,
+  now: number = Date.now(),
+): ReplayTicket | null {
+  const [payload, signature, ...rest] = (raw ?? "").split(".");
+  if (!payload || !signature || rest.length > 0) return null;
+  const expected = sign(`replay|${recordingId}|${payload}`);
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+    return null;
+  }
+  const [flags, expiry] = payload.split("-");
+  if (!flags || !expiry || Number(expiry) < now) return null;
+  return { hd: flags[0] === "1", premium: flags[1] === "1" };
+}
+
 /**
  * Read a ticket, or refuse it.
  *
