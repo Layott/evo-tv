@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordStrengthMeter } from "@/components/auth/password-strength";
 import { TextField } from "@/components/auth/form-field";
 import { authClient } from "@/lib/auth/client";
+import { signInErrorMessage } from "@/lib/auth/sign-in-errors";
 
 const schema = z
   .object({
@@ -81,9 +82,7 @@ export default function ResetPasswordPage() {
     });
 
     if (error) {
-      toast.error(
-        error.message ?? "That code was not accepted. Request a new one.",
-      );
+      toast.error(signInErrorMessage(error));
       return;
     }
 
@@ -108,7 +107,7 @@ export default function ResetPasswordPage() {
 
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-4 rounded-2xl border border-border bg-card/50 p-6"
+        className="space-y-4 rounded-2xl bg-card/50 p-6"
         noValidate
       >
         {/* The code proves ownership of the address, so both are collected
@@ -120,6 +119,7 @@ export default function ResetPasswordPage() {
           placeholder="you@example.com"
           autoComplete="email"
           error={errors.email?.message}
+          className="h-12 border-0 bg-muted/60"
           {...register("email")}
         />
 
@@ -131,6 +131,7 @@ export default function ResetPasswordPage() {
           autoComplete="one-time-code"
           maxLength={6}
           error={errors.otp?.message}
+          className="h-12 border-0 bg-muted/60"
           {...register("otp")}
         />
 
@@ -144,7 +145,7 @@ export default function ResetPasswordPage() {
             autoComplete="new-password"
             placeholder="••••••••"
             aria-invalid={!!errors.password || undefined}
-            className="flex h-11 w-full rounded-md border border-border bg-card/50 px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus-visible:border-sky-500 focus-visible:ring-[3px] focus-visible:ring-sky-500/30 aria-invalid:border-destructive"
+            className="flex h-12 w-full rounded-md bg-muted/60 px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus-visible:ring-[3px] focus-visible:ring-sky-500/30"
             {...register("password")}
           />
           {errors.password ? (
@@ -165,7 +166,7 @@ export default function ResetPasswordPage() {
             autoComplete="new-password"
             placeholder="••••••••"
             aria-invalid={!!errors.confirmPassword || undefined}
-            className="flex h-11 w-full rounded-md border border-border bg-card/50 px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus-visible:border-sky-500 focus-visible:ring-[3px] focus-visible:ring-sky-500/30 aria-invalid:border-destructive"
+            className="flex h-12 w-full rounded-md bg-muted/60 px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus-visible:ring-[3px] focus-visible:ring-sky-500/30"
             {...register("confirmPassword")}
           />
           {errors.confirmPassword ? (
@@ -178,7 +179,7 @@ export default function ResetPasswordPage() {
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="h-11 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
+          className="h-12 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
         >
           {isSubmitting ? (
             <>
