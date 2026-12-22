@@ -52,6 +52,11 @@ x-api: &api
     # absent is survivable: the reader logs one line and falls through to
     # IPinfo. Refresh it with deploy/geoip-refresh.sh from cron.
     - ./geoip:/srv/evotv/geoip:ro
+    # One empty file per live stream on sale (lib/access/gate.ts). Caddy reads it and refuses that stream's plain
+    # HLS files.
+    - gated_data:/srv/gated
+  environment:
+    HLS_GATE_DIR: /srv/gated
   logging:
     driver: json-file
     options:
@@ -127,6 +132,7 @@ services:
       - ./maintenance.html:/srv/maintenance/maintenance.html:ro
       - ./web:/srv/web:ro
       - ./app:/srv/app:ro
+      - gated_data:/srv/gated:ro
       - caddy_data:/data      # certificates. Losing this re-issues from scratch.
       - caddy_config:/config
     depends_on:
@@ -255,3 +261,5 @@ volumes:
   # HLS segments written by nginx and read by Caddy. Named rather than bind
   # mounted so a redeploy never wipes a broadcast in progress.
   hls_data:
+  # Markers for paid live streams, written by the api containers, read by Caddy.
+  gated_data:

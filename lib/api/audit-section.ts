@@ -31,6 +31,7 @@ const SECTION_BY_ACTION: [string, string][] = [
   ["subscription.", "commerce"],
   ["ad.", "commerce"],
   ["payout.", "commerce"],
+  ["paywall.", "commerce"],
   ["chat.", "community"],
   ["chat_rules.", "community"],
   ["report.", "community"],

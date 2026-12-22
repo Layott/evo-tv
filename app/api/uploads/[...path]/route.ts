@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { storage } from "@/lib/storage";
+import { isSoldFile } from "@/lib/access/gate";
 import path from "node:path";
 
 const MIME_MAP: Record<string, string> = {
@@ -37,6 +38,11 @@ export async function GET(
     if (!Number.isFinite(expiry) || !storage.verifySigned(rel, token, expiry)) {
       return new NextResponse("Forbidden", { status: 403 });
     }
+  }
+
+  // A video on sale is only served by the gated route, however it was stored.
+  if (!rel.startsWith("recordings/") && /\.(mp4|m4v|mov|webm)$/i.test(rel) && (await isSoldFile(rel))) {
+    return new NextResponse("Forbidden", { status: 403 });
   }
 
   if (!(await storage.exists(rel))) {

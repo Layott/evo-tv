@@ -59,6 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { DataTable, type DataColumn } from "./data-table";
 import { RestreamPanel } from "./restream-panel";
+import { SellAccessPanel } from "./sell-access-panel";
 import { pillarsOf, type Pillar } from "@/lib/pillars";
 import { PageHeader } from "./page-header";
 import { PillarPicker } from "./pillar-picker";
@@ -795,6 +796,8 @@ export function StreamsManagerPage() {
                 />
 
                 <RestreamPanel streamId={selected.id} />
+
+                {selected.isMainChannel ? null : <SellAccessPanel itemType="stream" itemId={selected.id} />}
 
                 <div className="rounded-lg border border-border bg-card/40 p-4">
                   <div className="mb-3 flex items-center gap-2">

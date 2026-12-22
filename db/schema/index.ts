@@ -24,3 +24,4 @@ export * from "./playout";
 export * from "./recordings";
 export * from "./reviews";
 export * from "./role_invitations";
+export * from "./paid_access";

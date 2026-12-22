@@ -11,6 +11,7 @@ import {
   stopRenewalsForDeletedUsers,
 } from "@/lib/api/subscriptions";
 import { sendPremiumEndingReminders } from "@/lib/subscriptions/premium-ending";
+import { protectEverythingOnSale } from "@/lib/access/gate";
 
 /**
  * EPG reminder fan-out.
@@ -181,10 +182,13 @@ export async function GET(req: NextRequest) {
   const deletedRenewals = await stopRenewalsForDeletedUsers();
   const premiumEnding = await sendPremiumEndingReminders();
   const lapsed = await lapseEndedSubscriptions();
+  // Closes anything on sale that a restart or a replaced file left open.
+  const paidMedia = await protectEverythingOnSale();
 
   return NextResponse.json({
     ok: true,
     premiumEnding,
+    paidMedia,
     deletedRenewals,
     lapsed,
     candidates: candidates.length,

@@ -1,4 +1,5 @@
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+import { PPV_PROMISES } from "@/lib/access/words";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -86,7 +87,11 @@ export default function TermsPage() {
             "With Renew automatically off, one payment covers 30 days. We email you 3 days before your card is charged, or before your plan ends, unless you have turned renewal off. Payments are taken by Paystack.",
             "Cancel any time in Settings. You keep access until the end of the period you have already paid for, and you are not charged again.",
             "We can change the price, but not without telling you at least 30 days beforehand by email. If you do not want the new price, cancel before it takes effect.",
-            "Refunds follow Nigerian consumer law. If the service was not delivered as described, tell us and we will put it right.",
+            "Some live streams, videos and episodes are sold one at a time, with their price on their page. " +
+              PPV_PROMISES.once +
+              " Each option says how long your access lasts: a number of days from payment, or for as long as we offer the video. " +
+              PPV_PROMISES.cancelled,
+            PPV_PROMISES.refund,
           ]}
         />
       </Section>

@@ -141,7 +141,44 @@
 	#   - the playlist must never be cached, or viewers sit on a stale segment
 	#     list and playback stalls a few seconds in;
 	#   - segments are immutable, so they should be cached hard.
+	# Pay per view. A paid live stream is served only under /hls/t/<token>/, and the
+	# app says for every request whether that token may still play (the session
+	# is alive and the purchase still runs). Segment URLs carry the token, so
+	# they are cached by the viewer's own player only, never shared.
+	#
+	# `route` keeps the order as written: the check must see the address with the
+	# token in it, before it is stripped for nginx.
+	handle /hls/t/* {
+		header {
+			Access-Control-Allow-Origin "*"
+			Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+		}
+		@gated_playlist path *.m3u8
+		header @gated_playlist Cache-Control "private, no-store"
+		@gated_segment path *.ts
+		header @gated_segment Cache-Control "private, max-age=3600"
+		route {
+			forward_auth api-1:3060 api-2:3060 {
+				uri /api/edge/media-auth
+				import api_upstreams
+			}
+			uri path_regexp ^/hls/t/[^/]+/ /hls/
+			reverse_proxy nginx-rtmp:8080
+		}
+	}
+
 	handle /hls/* {
+		# A stream on sale: its plain files are refused. The app writes a file
+		# named after the stream into /srv/gated before the price goes live, so
+		# free streams are served exactly as before, without asking the app.
+		@sold {
+			path_regexp sold ^/hls/(?:.*/)?([A-Za-z0-9_-]+?)(?:_low|_mid|_hi|_fhd)?(?:-[0-9]+)?\.(?:m3u8|ts)$
+			file {
+				root /srv/gated
+				try_files /{re.sold.1}
+			}
+		}
+		respond @sold 403
 		header {
 			Access-Control-Allow-Origin "*"
 			Access-Control-Allow-Methods "GET, HEAD, OPTIONS"

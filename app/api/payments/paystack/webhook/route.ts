@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { paystack } from "@/lib/payments/provider";
 import { applyProviderEvent } from "@/lib/api/subscriptions";
+import { isPurchaseReference, settlePurchase } from "@/lib/access/service";
 import type { WebhookEvent } from "@/lib/payments/provider";
 
 export async function POST(req: NextRequest) {
@@ -17,6 +18,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // A one-time purchase of a video is told apart by its reference and buys no plan.
+    if (event.event === "charge.success" && isPurchaseReference(event.reference)) {
+      await settlePurchase(event);
+      return NextResponse.json({ ok: true });
+    }
     // Shop orders arrive here too and buy no plan: their own callback settles them.
     const outcome = await applyProviderEvent(event, "paystack");
     if (outcome === "not_ready") {
