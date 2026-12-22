@@ -1,3 +1,4 @@
+import type { liveAddress } from "@/lib/api/playback";
 import type { DeviceClass } from "@/lib/multi-stream/rules";
 
 export interface MultiStreamAccess {
@@ -23,6 +24,6 @@ export interface MultiStreamHome {
 }
 
 export type Tile =
-  | (LiveOption & { state: "live"; hlsUrl: string; cappedUrl: string })
+  | (LiveOption & NonNullable<ReturnType<typeof liveAddress>> & { state: "live"; cappedUrl: string })
   | (LiveOption & { state: "ended" | "locked" })
   | { id: string; state: "gone" };

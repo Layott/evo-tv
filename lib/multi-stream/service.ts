@@ -2,7 +2,7 @@ import "server-only";
 
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
 import { getStreamById, listLiveStreams } from "@/lib/api/streams";
-import { resolveViewer, stripPlayback } from "@/lib/api/playback";
+import { liveAddress, resolveViewer } from "@/lib/api/playback";
 import { filterByMaxRating } from "@/lib/api/maturity";
 import { getTier } from "@/lib/api/tiers";
 import { PLAN_NAMES } from "@/lib/plans/model";
@@ -67,9 +67,9 @@ export async function multiStreamTiles(ids: string[]): Promise<Tile[]> {
       if (!stream) return { id, state: "gone" };
       const base = option(stream);
       if (!stream.isLive || !stream.hlsUrl) return { ...base, state: "ended" };
-      const { hlsUrl, requiresPremium, requiresPurchase } = stripPlayback(stream, viewer);
-      if (requiresPremium || requiresPurchase || !hlsUrl) return { ...base, state: "locked" };
-      return { ...base, state: "live", hlsUrl, cappedUrl: cappedPlaybackUrl(hlsUrl) };
+      const address = liveAddress(stream, viewer);
+      if (!address) return { ...base, state: "locked" };
+      return { ...base, ...address, state: "live", cappedUrl: cappedPlaybackUrl(address.hlsUrl) };
     }),
   );
 }

@@ -77,6 +77,15 @@ export function stripPlaybackAll<T extends Pick<Stream, "id" | "hlsUrl"> & { isP
   return streams.map((s) => stripPlayback(s, viewer));
 }
 
+/** The live address this viewer may play, or null when their sign-in, plan or purchase does not open it. */
+export function liveAddress(
+  stream: Pick<Stream, "id" | "hlsUrl"> & { isPremium?: boolean },
+  viewer: PlaybackViewer,
+): Gated<{ hlsUrl: string }> | null {
+  const { hlsUrl, requiresAuth, requiresPremium, requiresPurchase } = stripPlayback(stream, viewer);
+  return requiresAuth || requiresPremium || requiresPurchase || !hlsUrl ? null : { hlsUrl };
+}
+
 /* ------------------------------------------------------------------ */
 /* Recorded video                                                     */
 /* ------------------------------------------------------------------ */
