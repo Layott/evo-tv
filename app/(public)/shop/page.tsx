@@ -89,7 +89,7 @@ export default function ShopPage() {
               className={cn(
                 "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                 c.v === cat
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "border-border bg-card/60 text-foreground/80 hover:bg-card"
               )}
             >

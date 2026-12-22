@@ -547,6 +547,10 @@ export function MediaUpload({
       {value && kind === "video" ? (
         <video
           src={value}
+          onError={(e) => {
+            const preview = `/api/admin/uploads/preview?url=${encodeURIComponent(value)}`;
+            if (!e.currentTarget.src.includes("/api/admin/uploads/preview")) e.currentTarget.src = preview;
+          }}
           controls
           preload="metadata"
           className="h-40 w-full rounded-md bg-black object-contain"

@@ -54,6 +54,7 @@ interface MainChannel {
   hlsUrl: string;
   startedAt: string | null;
   requiresAuth?: boolean;
+  isPremium?: boolean;
 }
 
 const TZ = "Africa/Lagos";
@@ -222,6 +223,7 @@ export function MainChannelHero() {
               autoPlay
               isLive
               mediaId={channel.id}
+              premium={channel.isPremium}
             />
           </ChannelBreaks>
         ) : (
@@ -360,7 +362,7 @@ export function MainChannelHero() {
                 ) : null}
               </span>
               {i === 0 ? (
-                <span className="shrink-0 rounded-md bg-sky-400/20 px-2 py-1 text-xs font-medium text-sky-300">
+                <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground">
                   Up next
                 </span>
               ) : null}

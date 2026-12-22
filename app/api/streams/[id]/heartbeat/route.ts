@@ -8,6 +8,7 @@ import { getStreamById } from "@/lib/api/streams";
 import { join, leave, presenceTopic } from "@/lib/sse/presence";
 import { resolveClientInfo } from "@/lib/analytics/client-info";
 import { HLS_VARIANT_SUFFIXES } from "@/lib/video/rungs";
+import { noteRequest } from "@/lib/restream-watch/activity";
 
 /**
  * Viewer-minute heartbeat. Called once per 60s by the live player while a
@@ -84,6 +85,7 @@ export async function POST(
   // Presence first, and on every beat rather than only on the first: it is one
   // ZADD, and it is what refreshes this viewer's score so they do not age out.
   await join(topic, viewerKey);
+  noteRequest(req.headers, user?.id ?? null, "beat");
 
   if (!stream.channelId) {
     // Not bound to a channel, so there is no analytics row to write, but the

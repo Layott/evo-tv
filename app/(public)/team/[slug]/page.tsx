@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { NeedsAccount } from "@/components/auth/needs-account";
 import { ArrowLeft, Bell, BellOff, Trophy, Users, Calendar, MapPin } from "@/components/icons";
 import { toast } from "sonner";
 import {
@@ -99,7 +100,7 @@ export default function TeamDetailPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="relative mb-6 overflow-hidden rounded-xl">
-        <div className="relative h-48 w-full overflow-hidden bg-sky-500/15">
+        <div className="relative h-48 w-full overflow-hidden bg-card">
           <img src={team.logoUrl} alt="" className="h-full w-full object-contain opacity-10" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
         </div>
@@ -132,18 +133,20 @@ export default function TeamDetailPage() {
                 <span className="flex items-center gap-1 text-sky-100">{gameQ.data?.name}</span>
               </div>
             </div>
+            <NeedsAccount action="follow">
             <button
               type="button"
               onClick={onFollow}
               className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold ${
                 following
-                  ? "bg-sky-500/25 text-sky-100"
+                  ? "bg-sky-500 text-ink"
                   : "bg-sky-500 text-ink hover:bg-sky-600"
               }`}
             >
               {following ? <Bell className="h-4 w-4 fill-sky-300" /> : <BellOff className="h-4 w-4" />}
               {following ? "Following" : "Follow"}
             </button>
+            </NeedsAccount>
           </div>
         </div>
       </div>
@@ -262,7 +265,7 @@ export default function TeamDetailPage() {
                 >
                   <span
                     className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                      won ? "bg-sky-500/10 text-sky-300" : "bg-rose-500/10 text-rose-300"
+                      won ? "bg-sky-500 text-ink" : "bg-red-600 text-white"
                     }`}
                   >
                     {won ? "W" : "L"}

@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email/send";
 import { SITE_URL } from "@/lib/site";
 import { z } from "zod";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { endsAfter } from "@/lib/subscriptions/period";
 
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
@@ -144,7 +145,13 @@ async function resolveAudience(
     const paying = await db
       .selectDistinct({ id: schema.subscriptions.userId })
       .from(schema.subscriptions)
-      .where(eq(schema.subscriptions.status, "active"));
+      .where(
+        and(
+          // A canceled one is paid up until its end date.
+          inArray(schema.subscriptions.status, ["active", "past_due", "canceled"]),
+          endsAfter(new Date().toISOString()),
+        ),
+      );
     const payingIds = new Set(paying.map((r) => r.id));
 
     const everyone = await db

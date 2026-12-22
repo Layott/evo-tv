@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/components/shell/coming-soon";
+import { MultiStreamView } from "@/components/multi-stream/multi-stream-view";
 
 export default function Page() {
-  return <ComingSoon title="Multi-stream" description="Watch several streams at once." />;
+  return <MultiStreamView />;
 }

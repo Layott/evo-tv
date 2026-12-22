@@ -52,6 +52,8 @@ x-api: &api
     # absent is survivable: the reader logs one line and falls through to
     # IPinfo. Refresh it with deploy/geoip-refresh.sh from cron.
     - ./geoip:/srv/evotv/geoip:ro
+    # Video requests as Caddy saw them, for the restream alarm. Read-only.
+    - edge_log:/srv/evotv/edge-log:ro
   logging:
     driver: json-file
     options:
@@ -127,6 +129,7 @@ services:
       - ./maintenance.html:/srv/maintenance/maintenance.html:ro
       - ./web:/srv/web:ro
       - ./app:/srv/app:ro
+      - edge_log:/var/log/edge
       - caddy_data:/data      # certificates. Losing this re-issues from scratch.
       - caddy_config:/config
     depends_on:
@@ -251,7 +254,50 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Takes a picture of our own feed every ten seconds for the restream watch (owner, 22 December 2026), only
+  # while a watch window is open. Opt-in:
+  #   docker compose --profile rtmp --profile restream-watch up -d --no-deps framer
+  framer:
+    build: ./api/deploy/restream
+    image: evotv-restream:latest
+    profiles: ["restream-watch"]
+    restart: always
+    depends_on:
+      - nginx-rtmp
+    command: ["node", "framer.mjs"]
+    volumes:
+      - hls_data:/var/hls:ro
+    environment:
+      API_URL: http://api-1:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      HLS_DIR: /var/hls
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Telegram watcher: built and put aside. Nothing starts it. deploy/restream-watch/telegram/README.md.
+  #   docker compose --profile telegram-watch up -d --build telegram-watch
+  telegram-watch:
+    build: ./api/deploy/restream-watch/telegram
+    image: evotv-telegram-watch:latest
+    profiles: ["telegram-watch"]
+    restart: unless-stopped
+    environment:
+      API_URL: http://api-1:3060
+      RESTREAM_SECRET: ${RESTREAM_SECRET:-}
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+      TELEGRAM_SESSION: ${TELEGRAM_SESSION:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
+  edge_log:
   caddy_data:
   caddy_config:
   # HLS segments written by nginx and read by Caddy. Named rather than bind

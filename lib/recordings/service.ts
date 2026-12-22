@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { storage, usingSpaces } from "@/lib/storage";
+import { makePrivate } from "@/lib/storage/spaces";
 import { slugForVod } from "@/lib/api/slugs";
 import { pillarColumns, pillarsOf } from "@/lib/pillars";
 import { HLS_VARIANT_SUFFIXES, type RungSuffix } from "@/lib/video/rungs";
@@ -297,6 +298,23 @@ export async function rungSegmentsFor(recordingId: string, rung: RungSuffix) {
     .from(t)
     .where(and(eq(t.recordingId, recordingId), eq(t.rung, rung)))
     .orderBy(asc(t.seq));
+}
+
+/** Close this recording's segments to the public. The mark goes last, so a failure part way is tried again. */
+export async function setRecordingPrivate(recordingId: string): Promise<void> {
+  if (usingSpaces) {
+    const rows = await db
+      .select({ key: schema.streamRecordingSegments.storageKey })
+      .from(schema.streamRecordingSegments)
+      .where(eq(schema.streamRecordingSegments.recordingId, recordingId));
+    for (let i = 0; i < rows.length; i += 8) {
+      await Promise.all(rows.slice(i, i + 8).map((r) => makePrivate(r.key)));
+    }
+  }
+  await db
+    .update(schema.streamRecordings)
+    .set({ privateSegments: true })
+    .where(eq(schema.streamRecordings.id, recordingId));
 }
 
 /** The longest rung's length: what the viewer experiences as the recording's duration. */

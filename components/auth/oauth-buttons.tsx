@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { rememberMethod } from "@/lib/auth/last-method";
+import { LastUsed } from "./last-used";
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -49,8 +51,24 @@ const PROVIDERS = [{ id: "google", label: "Google", Icon: GoogleIcon }] as const
 
 type ProviderId = (typeof PROVIDERS)[number]["id"];
 
-export function OAuthButtons({ className }: { className?: string }) {
+export function OAuthButtons({
+  className,
+  callbackURL = "/home",
+  lastUsed = false,
+}: {
+  className?: string;
+  callbackURL?: string;
+  /** This device signed in with Google last. */
+  lastUsed?: boolean;
+}) {
   const [active, setActive] = React.useState<ProviderId | null>(null);
+
+  // Back from the provider can restore this page as it was left, still "Opening".
+  React.useEffect(() => {
+    const reset = () => setActive(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   async function handleProvider(provider: ProviderId, label: string) {
     if (active) return;
@@ -59,14 +77,17 @@ export function OAuthButtons({ className }: { className?: string }) {
       // Redirects away on success, so nothing after this runs in that case.
       const { error } = await authClient.signIn.social({
         provider,
-        callbackURL: "/home",
+        callbackURL,
       });
       if (error) {
         toast.error(`Could not sign in with ${label}`, {
-          description: error.message,
+          description: "Try again, or continue with email.",
         });
         setActive(null);
+        return;
       }
+      // The redirect is under way; the page is still here to note it.
+      rememberMethod("google");
     } catch {
       toast.error(`Could not sign in with ${label}`);
       setActive(null);
@@ -81,13 +102,13 @@ export function OAuthButtons({ className }: { className?: string }) {
         <Button
           key={id}
           type="button"
-          variant="outline"
           disabled={active !== null}
           onClick={() => handleProvider(id, label)}
-          className="w-full justify-center gap-2"
+          className="h-14 w-full justify-center gap-3 rounded-xl bg-neutral-100 text-base font-semibold text-neutral-900 hover:bg-neutral-200"
         >
-          <Icon className="size-4" />
-          {active === id ? `Opening ${label}…` : `Continue with ${label}`}
+          <Icon className="size-5" />
+          {active === id ? `Opening ${label}...` : `Continue with ${label}`}
+          {lastUsed && active !== id ? <LastUsed /> : null}
         </Button>
       ))}
     </div>

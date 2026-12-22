@@ -31,6 +31,7 @@ import {
 import { MetricCard } from "./metric-card";
 import { PageHeader } from "./page-header";
 import { HowTo } from "./how-to";
+import { LiveBadge } from "@/components/ui/live-dot";
 import { StatusBadge } from "./status-badge";
 import { formatCompact, formatNgn, formatNumber, timeAgo } from "./utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -268,9 +269,7 @@ export function OverviewPage() {
                       {s.streamerName}
                     </div>
                   </div>
-                  <StatusBadge tone="red" dot>
-                    LIVE
-                  </StatusBadge>
+                  <LiveBadge />
                   <div className="w-20 text-right text-sm tabular-nums text-foreground/80">
                     {formatCompact(s.viewerCount ?? 0)}
                   </div>

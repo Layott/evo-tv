@@ -37,6 +37,7 @@ export function VodPlayer({ vod, onTimeUpdate, onReady, seekRef }: VodPlayerProp
       onTimeUpdate={onTimeUpdate}
       onReady={handleReady}
       mediaId={vod.id}
+      premium={vod.isPremium}
       analytics={{ type: "vod", id: vod.id }}
     />
   );

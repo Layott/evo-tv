@@ -5,17 +5,11 @@ import Link from "next/link";
 import {
   Activity,
   Code2,
-  Gauge,
-  KeyRound,
   Layers,
   ShieldCheck,
-  Unlock,
-  Zap,
 } from "@/components/icons";
-import { useAuth } from "@/components/providers";
 import { API_ORIGIN } from "@/lib/site";
 import { ApiAccessShell } from "@/components/api-access/api-access-shell";
-import { ApiPaywallCard } from "@/components/api-access/paywall-card";
 import { Button } from "@/components/ui/button";
 
 const FEATURES = [
@@ -30,11 +24,6 @@ const FEATURES = [
     icon: Activity,
   },
   {
-    title: "50,000 req / month",
-    body: "Per Premium account. Burst-friendly, soft-limited. Higher tiers via direct contact.",
-    icon: Gauge,
-  },
-  {
     title: "Stable & versioned",
     body: "Deprecation policy: 90-day notice. Breaking changes only with major version bump.",
     icon: ShieldCheck,
@@ -42,9 +31,6 @@ const FEATURES = [
 ];
 
 export default function ApiAccessLandingPage() {
-  const { isPremium } = useAuth();
-  
-
   return (
     <ApiAccessShell>
       <section className="rounded-2xl bg-card p-8">
@@ -57,30 +43,16 @@ export default function ApiAccessLandingPage() {
               The same data feeding the EVO TV app, exposed as a clean REST + SSE API.
               Track 50+ teams across Free Fire, CoD Mobile, PUBG Mobile and EA FC Mobile.
             </p>
+            <p className="mt-3 text-sm text-foreground/80">
+              Keys are not open to accounts, and no plan includes one.
+            </p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              {isPremium ? (
-                <>
-                  <Button asChild>
-                    <Link href="/api-access/keys">
-                      <KeyRound className="size-4" />
-                      Generate a key
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link href="/api-access/docs">
-                      <Code2 className="size-4" />
-                      Read the docs
-                    </Link>
-                  </Button>
-                </>
-              ) : (
-                <Button asChild className="bg-amber-500 text-ink hover:bg-amber-400">
-                  <Link href="/upgrade">
-                    <Unlock className="size-4" />
-                    Upgrade to unlock
-                  </Link>
-                </Button>
-              )}
+              <Button asChild className="h-11">
+                <Link href="/api-access/docs">
+                  <Code2 className="size-4" />
+                  Read the docs
+                </Link>
+              </Button>
             </div>
           </div>
           <pre className="overflow-x-auto rounded-xl border border-border bg-background p-4 text-[12px] leading-relaxed text-foreground/80">
@@ -107,7 +79,7 @@ export default function ApiAccessLandingPage() {
         <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
           What you get
         </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f) => {
             const Icon = f.icon;
             return (
@@ -125,37 +97,6 @@ export default function ApiAccessLandingPage() {
           })}
         </div>
       </section>
-
-      {!isPremium ? (
-        <div className="mt-10">
-          <ApiPaywallCard />
-        </div>
-      ) : (
-        <section className="mt-10 rounded-2xl border border-border bg-card/40 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">You're all set.</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Premium is active. Generate your first key and start hitting <code className="rounded bg-muted px-1 py-0.5 text-xs">/v1/streams</code>.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button asChild>
-                <Link href="/api-access/keys">
-                  <Zap className="size-4" />
-                  Manage keys
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/api-access/usage">
-                  <Gauge className="size-4" />
-                  Usage
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-      )}
     </ApiAccessShell>
   );
 }

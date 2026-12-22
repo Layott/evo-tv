@@ -3,20 +3,11 @@ import { z } from "zod";
 import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
+import { PLATFORM_ROLES } from "@/lib/auth/role-catalog";
 import { writeAudit } from "@/lib/api/audit";
 import { canGrantRole, type PlatformRole } from "@/lib/auth/roles";
+import { createInvitation, hitRoleMail, needsProof, setUserRole } from "@/lib/auth/role-grants";
 import { wouldEmptyAdminRoster } from "@/lib/api/admin-roster";
-
-const PLATFORM_ROLES: [PlatformRole, ...PlatformRole[]] = [
-  "guest",
-  "user",
-  "premium",
-  "support_admin",
-  "moderator",
-  "finance_admin",
-  "admin",
-  "head_admin",
-];
 
 const bulkSchema = z.object({
   userIds: z.array(z.string()).min(1).max(100),
@@ -48,11 +39,17 @@ export async function POST(req: NextRequest) {
   }
 
   const rows = await db
-    .select({ id: schema.user.id, role: schema.user.role })
+    .select({
+      id: schema.user.id,
+      role: schema.user.role,
+      email: schema.user.email,
+      emailVerified: schema.user.emailVerified,
+    })
     .from(schema.user)
     .where(inArray(schema.user.id, userIds));
 
   const updated: string[] = [];
+  const invited: string[] = [];
   const skipped: { id: string; reason: string }[] = [];
 
   for (const row of rows) {
@@ -76,10 +73,25 @@ export async function POST(req: NextRequest) {
       skipped.push({ id: row.id, reason: "last_admin" });
       continue;
     }
-    await db
-      .update(schema.user)
-      .set({ role: targetRole })
-      .where(eq(schema.user.id, row.id));
+    if (needsProof(row, targetRole)) {
+      if (!hitRoleMail(guard.user.id).ok) {
+        skipped.push({ id: row.id, reason: "rate_limited" });
+        continue;
+      }
+      const made = await createInvitation({
+        email: row.email,
+        role: targetRole,
+        actor: { id: guard.user.id, role: guard.role, name: guard.user.name },
+      });
+      if (made.ok) invited.push(row.id);
+      else skipped.push({ id: row.id, reason: made.code });
+      continue;
+    }
+    await setUserRole({
+      userId: row.id,
+      role: targetRole,
+      actor: { id: guard.user.id, role: guard.role },
+    });
     await writeAudit({
       actorId: guard.user.id,
       actorRole: guard.role,
@@ -97,6 +109,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     updatedCount: updated.length,
+    invitedCount: invited.length,
     skippedCount: skipped.length + (userIds.length - rows.length),
     skipped: [
       ...skipped,

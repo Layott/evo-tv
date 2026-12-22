@@ -284,7 +284,7 @@ function VideoList({
                   onClick={() => onSelect({ type: v.type, id: v.id })}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors",
-                    active ? "bg-sky-500/25" : "hover:bg-muted/50",
+                    active ? "bg-muted" : "hover:bg-muted/50",
                   )}
                 >
                   <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded bg-background">

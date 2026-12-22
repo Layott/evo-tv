@@ -1,9 +1,12 @@
 "use client";
 
+import { useAuth } from "@/components/providers";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { Eye } from "@/components/icons";
 import type { Stream, Game } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 interface LiveNowProps {
   streams: Stream[];
@@ -15,15 +18,6 @@ function formatViewers(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return String(n);
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 function SkeletonCard() {
@@ -38,17 +32,25 @@ function SkeletonCard() {
 
 export function LiveNow({ streams, games, loading }: LiveNowProps) {
   const gameMap = new Map(games.map((g) => [g.id, g]));
+  const { multiStream } = useAuth();
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold tracking-tight">Live Now</h2>
-        <Link
-          href="/discover"
-          className="text-xs font-medium text-sky-400 hover:text-sky-300"
-        >
-          See all
-        </Link>
+        <div className="flex items-center gap-4">
+          {multiStream && streams.length > 0 ? (
+            <Button asChild className="h-11 px-5">
+              <Link href="/multi-stream">Watch several</Link>
+            </Button>
+          ) : null}
+          <Link
+            href="/discover"
+            className="text-xs font-medium text-sky-400 hover:text-sky-300"
+          >
+            See all
+          </Link>
+        </div>
       </div>
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -77,20 +79,19 @@ export function LiveNow({ streams, games, loading }: LiveNowProps) {
                     seed={s.id}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute left-2 top-2">
-                    <LiveBadge />
-                  </div>
-                  {typeof s.viewerCount === "number" ? (
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
-                      <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
-                    </div>
-                  ) : null}
                 </div>
                 <div className="space-y-1 p-3">
                   <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
                     {s.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground">{s.streamerName}</p>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <LiveBadge /> {s.streamerName}
+                    {typeof s.viewerCount === "number" ? (
+                      <span className="ml-auto flex shrink-0 items-center gap-1">
+                        <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
+                      </span>
+                    ) : null}
+                  </p>
                   {game && (
                     <p className="text-[11px] text-sky-400">{game.shortName}</p>
                   )}

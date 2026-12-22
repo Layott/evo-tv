@@ -333,7 +333,7 @@ export function AdsManagerPage() {
             e.stopPropagation();
             setConfirmDelete(row);
           }}
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-red-600 hover:text-white"
           aria-label="Delete"
         >
           <Trash2 className="h-4 w-4" />
@@ -618,7 +618,7 @@ function AdForm({
           />
 
           {creativeMismatch ? (
-            <p className="rounded-md bg-red-500/15 p-2.5 text-xs text-red-200">
+            <p className="rounded-md bg-red-600 p-2.5 text-xs text-white">
               {wantsVideo
                 ? "This placement plays inside the player, so the creative has to be a video file. Upload an MP4, MOV or WebM."
                 : "This placement is a still image slot, so a video cannot be used. Upload a JPG, PNG, WebP or GIF."}

@@ -109,7 +109,7 @@ export function PlayoutKeysPage() {
       {q.isLoading ? (
         <p className="rounded-lg bg-card p-4 text-sm text-muted-foreground">Loading keys</p>
       ) : !data ? (
-        <p className="rounded-lg bg-red-500/10 p-4 text-sm text-red-300">
+        <p className="rounded-lg bg-red-600 p-4 text-sm text-white">
           Could not load the keys. {(q.error as Error | null)?.message ?? ""}
         </p>
       ) : data.keys.length === 0 ? (

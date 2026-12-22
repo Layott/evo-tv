@@ -3,7 +3,12 @@ import { z } from "zod";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { createOrder, OrderValidationError } from "@/lib/api/orders";
+import { createOrder, OrderValidationError, updateOrderStatus } from "@/lib/api/orders";
+import { codeTryBlocked } from "@/lib/discounts/guess-limit";
+import { rateLimitedResponse, refusedResponse } from "@/lib/discounts/http";
+import { typedCode } from "@/lib/discounts/schema";
+import { DiscountRefused } from "@/lib/discounts/service";
+import { cartItems } from "@/lib/validators/cart";
 import { getProvider } from "@/lib/payments/provider";
 import { checkIdempotency, recordIdempotency } from "@/lib/http/idempotency";
 
@@ -24,26 +29,20 @@ export async function GET() {
   return NextResponse.json({ orders: rows });
 }
 
+const field = z.string().min(1).max(200);
+
 const bodySchema = z.object({
-  items: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        variantId: z.string().min(1).nullable().optional(),
-        qty: z.number().int().min(1),
-      })
-    )
-    .min(1),
+  items: cartItems,
   shipping: z.object({
-    fullName: z.string().min(1),
-    phone: z.string().min(1),
-    address1: z.string().min(1),
-    address2: z.string().optional(),
-    city: z.string().min(1),
-    state: z.string().min(1),
-    country: z.string().min(1),
+    fullName: field,
+    phone: z.string().min(1).max(40),
+    address1: field,
+    address2: z.string().max(200).optional(),
+    city: field,
+    state: field,
+    country: field,
   }),
-  paymentProvider: z.enum(["mock", "paystack"]).optional(),
+  discountCode: typedCode.optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -64,7 +63,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
 
-  const paymentProvider = parsed.data.paymentProvider ?? "mock";
+  const { discountCode } = parsed.data;
+  if (discountCode) {
+    const wait = await codeTryBlocked(user.id, req.headers);
+    if (wait !== null) return rateLimitedResponse(wait);
+  }
+
+  const provider = getProvider();
 
   let order;
   try {
@@ -76,9 +81,11 @@ export async function POST(req: NextRequest) {
         qty: i.qty,
       })),
       shipping: parsed.data.shipping,
-      paymentProvider,
+      paymentProvider: provider.id,
+      discountCode,
     });
   } catch (err) {
+    if (err instanceof DiscountRefused) return refusedResponse(err);
     if (err instanceof OrderValidationError) {
       const status = err.code === "out_of_stock" ? 409 : 422;
       return NextResponse.json(
@@ -94,16 +101,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
   }
 
-  const provider = getProvider();
   const origin = new URL(req.url).origin;
-  const init = await provider.initCheckout({
-    userId: user.id,
-    amountNgn: order.totalNgn,
-    email: user.email,
-    reference: order.paymentRef,
-    metadata: { orderId: order.id, userId: user.id, kind: "shop" },
-    callbackUrl: `${origin}/api/orders/${encodeURIComponent(order.id)}/confirm-payment`,
-  });
+  let init;
+  try {
+    init = await provider.initCheckout({
+      userId: user.id,
+      amountNgn: order.totalNgn,
+      email: user.email,
+      reference: order.paymentRef,
+      metadata: { orderId: order.id, userId: user.id, kind: "shop" },
+      callbackUrl: `${origin}/api/orders/${encodeURIComponent(order.id)}/confirm-payment`,
+    });
+  } catch (err) {
+    console.error("shop payment init failed", (err as Error).message);
+    // No payment page was opened, so the order goes and its code use with it.
+    await updateOrderStatus(order.id, "cancelled");
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "PAYMENT_UNAVAILABLE",
+        message: "We could not reach Paystack. Nothing was charged. Try again.",
+        error: "We could not reach Paystack. Nothing was charged. Try again.",
+      },
+      { status: 502 },
+    );
+  }
 
   const responseBody = {
     order,

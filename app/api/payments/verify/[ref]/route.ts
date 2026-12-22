@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProvider } from "@/lib/payments/provider";
-import { TIERS } from "@/lib/api/tiers";
-import { upsertFromPayment } from "@/lib/api/subscriptions";
-import { createNotification } from "@/lib/api/notifications";
-import { emit } from "@/lib/sse/bus";
+import { settlePayment } from "@/lib/api/subscriptions";
+import { isPurchaseReference, itemPath, purchaseByReference, settlePurchase } from "@/lib/access/service";
 
 export async function GET(
   req: Request,
@@ -13,35 +11,21 @@ export async function GET(
   const provider = getProvider();
   const result = await provider.verify(ref);
 
-  if (result.status !== "success" || !result.userId) {
-    const origin = new URL(req.url).origin;
-    return NextResponse.redirect(`${origin}/settings/billing?payment=failed&ref=${ref}`);
+  // A one-time purchase of a video goes back to the video, with the answer.
+  if (isPurchaseReference(ref)) {
+    const purchase = await purchaseByReference(ref);
+    const settled = await settlePurchase(result);
+    const page = purchase ? await itemPath({ type: purchase.itemType, id: purchase.itemId }) : "/";
+    return NextResponse.redirect(`${new URL(req.url).origin}${page}?purchase=${settled ? "done" : "failed"}`);
   }
 
-  // Which plan was paid for, from the metadata set at init. The period and the
-  // wording both used to be hardcoded to Premium and 30 days, which was correct
-  // only for as long as Premium was the only purchasable tier.
-  const tier = TIERS.find((t) => t.id === result.plan && t.priceNgn > 0);
-
-  const sub = await upsertFromPayment({
-    userId: result.userId,
-    provider: provider.id === "paystack" ? "paystack" : "mock",
-    providerSubId: result.reference,
-    priceNgn: result.amountNgn,
-    periodDays: tier?.periodDays ?? 30,
-  });
-
-  const planName = tier?.name ?? "Premium";
-  await createNotification({
-    userId: result.userId,
-    type: "subscription",
-    title: `Welcome to ${planName}`,
-    body: `Your ${planName} subscription is active until ${new Date(sub.currentPeriodEnd).toLocaleDateString("en-NG")}.`,
-    imageUrl: null,
-    linkUrl: "/settings/billing",
-  });
-  emit(`user:${result.userId}:notification`, { type: "subscription", sub });
-
+  // The same decision the webhook makes, so the two cannot differ.
+  const sub = await settlePayment(result, provider.id === "paystack" ? "paystack" : "mock");
   const origin = new URL(req.url).origin;
+  if (!sub) {
+    return NextResponse.redirect(
+      `${origin}/settings/billing?payment=failed&ref=${encodeURIComponent(ref)}`
+    );
+  }
   return NextResponse.redirect(`${origin}/settings/billing?payment=success`);
 }

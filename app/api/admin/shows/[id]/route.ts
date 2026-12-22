@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
-import { priceWindow, socialLink, urlOrPath } from "@/lib/api/shows-admin";
+import { priceWindow, socialLink, urlOrPath, withoutStoredRating } from "@/lib/api/shows-admin";
 import {
   listPriceWindows,
   refreshShowStatus,
@@ -53,7 +53,7 @@ export async function GET(
   ]);
 
   return NextResponse.json({
-    show,
+    show: withoutStoredRating(show),
     seasons,
     episodes,
     priceWindows: await listPriceWindows(id),
@@ -80,7 +80,6 @@ const patchSchema = z
     releasedAt: z.string().datetime().nullable(),
     /** The one editorial state left: a series that has finished for good. */
     endedAt: z.string().datetime().nullable(),
-    rating: z.number().min(0).max(10),
   })
   .partial();
 
@@ -202,7 +201,7 @@ export async function PATCH(
   const updated = (
     await db.select().from(schema.shows).where(eq(schema.shows.id, id)).limit(1)
   )[0];
-  return NextResponse.json({ show: updated });
+  return NextResponse.json({ show: updated && withoutStoredRating(updated) });
 }
 
 /**

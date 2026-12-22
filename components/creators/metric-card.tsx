@@ -13,10 +13,10 @@ interface MetricCardProps {
 }
 
 const ACCENT: Record<NonNullable<MetricCardProps["accent"]>, string> = {
-  sky: "text-sky-400 bg-sky-500/25",
-  amber: "text-amber-300 bg-amber-500/25",
-  emerald: "text-emerald-300 bg-emerald-500/25",
-  rose: "text-rose-300 bg-rose-500/25",
+  sky: "text-sky-400 bg-muted",
+  amber: "text-amber-300 bg-muted",
+  emerald: "text-emerald-300 bg-muted",
+  rose: "text-rose-300 bg-muted",
 };
 
 export function MetricCard({ label, value, hint, delta, icon: Icon, accent = "sky" }: MetricCardProps) {
@@ -37,7 +37,7 @@ export function MetricCard({ label, value, hint, delta, icon: Icon, accent = "sk
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
-              positive ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300",
+              positive ? "bg-sky-500 text-ink" : "bg-red-600 text-white",
             )}
           >
             {positive ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}

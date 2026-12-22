@@ -2,7 +2,10 @@
 
 import * as React from "react";
 
+import { usePlaybackSrc } from "@/hooks/use-playback-src";
 import { useWatchHeartbeat } from "@/hooks/use-watch-heartbeat";
+import { useScreenSeat } from "@/hooks/use-screen-seat";
+import { ViewerMark } from "@/components/stream/viewer-mark";
 import { reportRung, forgetRung, rungFromUrl } from "@/lib/video/current-rung";
 import {
   Play,
@@ -101,6 +104,8 @@ interface VideoPlayerProps {
    * at the moment the viewer picked; omitted, a recording starts at 0 and a live feed at its sync point.
    */
   startPosition?: number;
+  /** A premium item: no casting, AirPlay, picture in picture or download. Free items keep them. */
+  premium?: boolean;
 }
 
 /**
@@ -162,7 +167,7 @@ function maxHeightForViewer(): Promise<number | null> {
 }
 
 export function VideoPlayer({
-  src,
+  src: incomingSrc,
   poster,
   autoPlay,
   isLive,
@@ -173,9 +178,21 @@ export function VideoPlayer({
   mediaId,
   analytics,
   startPosition,
+  premium,
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const [src, renew, addressFull] = usePlaybackSrc(incomingSrc);
+  /** Where a recording was when its address had to be renewed. */
+  const resumeAtRef = React.useRef<number | null>(null);
+  /** Ask for a new address. False when there is none to be had. */
+  const renewSrc = React.useCallback(() => {
+    const at = videoRef.current?.currentTime ?? 0;
+    if (!isLive && at > 0) resumeAtRef.current = at;
+    return renew();
+  }, [renew, isLive]);
+  const renewSrcRef = React.useRef(renewSrc);
+  renewSrcRef.current = renewSrc;
   /**
    * The same element as `videoRef`, held in state as well.
    *
@@ -187,6 +204,8 @@ export function VideoPlayer({
 
   // Records watch time and audience retention for on-demand playback.
   useWatchHeartbeat(videoEl, analytics);
+  // One screen per playing device, counted against the plan; also brings the code drawn over the picture.
+  const seat = useScreenSeat(videoEl);
   const [hlsError, setHlsError] = React.useState<string | null>(null);
   /** The attached hls.js instance, so a re-run can tear the old one down. */
   const hlsRef = React.useRef<HlsType | null>(null);
@@ -214,9 +233,13 @@ export function VideoPlayer({
 
     const isHls = src.includes(".m3u8");
 
+    const resumeAt = resumeAtRef.current;
+    resumeAtRef.current = null;
+
     // A plain progressive file needs nothing.
     if (!isHls) {
       video.src = src;
+      if (resumeAt) video.addEventListener("loadedmetadata", () => (video.currentTime = resumeAt), { once: true });
       return;
     }
 
@@ -252,11 +275,12 @@ export function VideoPlayer({
       if (!Hls.isSupported()) {
         if (videoRef.current.canPlayType("application/vnd.apple.mpegurl")) {
           const el = videoRef.current;
-          if (startPosition && startPosition > 0) {
+          const from = resumeAt ?? startPosition;
+          if (from && from > 0) {
             el.addEventListener(
               "loadedmetadata",
               () => {
-                el.currentTime = startPosition;
+                el.currentTime = from;
               },
               { once: true },
             );
@@ -320,7 +344,7 @@ export function VideoPlayer({
          */
         liveMaxLatencyDurationCount: isLive ? 30 : Number.MAX_SAFE_INTEGER,
         // Where live rewind opens the recording; -1 is hls.js's own default.
-        startPosition: startPosition ?? -1,
+        startPosition: resumeAt ?? startPosition ?? -1,
         // Buffer ahead aggressively when bandwidth allows.
         maxBufferLength: 60,
         maxMaxBufferLength: 120,
@@ -443,6 +467,8 @@ export function VideoPlayer({
         // Network and media errors are usually a dropped segment rather than a
         // dead stream, so recover in place before giving up on it.
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          const code = data.response?.code;
+          if (code === 401 || code === 403 || code === 409) void renewSrcRef.current();
           instance.startLoad();
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           instance.recoverMediaError();
@@ -642,8 +668,12 @@ export function VideoPlayer({
       onReady?.(v);
     };
     const onErr = () => {
-      setError(true);
-      setLoading(false);
+      // A refused address is renewed before anything is called broken.
+      void renewSrcRef.current().then((renewed) => {
+        if (renewed) return;
+        setError(true);
+        setLoading(false);
+      });
     };
     const onVol = () => {
       setMuted(v.muted);
@@ -923,6 +953,14 @@ export function VideoPlayer({
         autoPlay={autoPlay && !isLive}
         playsInline
         muted={muted}
+        {...(premium
+          ? {
+              disablePictureInPicture: true,
+              disableRemotePlayback: true,
+              controlsList: "nodownload noremoteplayback",
+              "x-webkit-airplay": "deny",
+            }
+          : {})}
         className="absolute inset-0 h-full w-full object-contain bg-black"
         onClick={(e) => {
           e.stopPropagation();
@@ -933,6 +971,28 @@ export function VideoPlayer({
           togglePlay();
         }}
       />
+
+      {seat.code && <ViewerMark code={seat.code} />}
+
+      {/* Refused: the account is playing on as many screens as its plan has. */}
+      {(seat.refused ?? addressFull) && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/90 px-6 text-center">
+          <p className="max-w-sm text-sm font-medium text-white">{seat.refused ?? addressFull}</p>
+          <Button
+            size="lg"
+            variant="secondary"
+            className="h-11"
+            onClick={(e) => {
+              e.stopPropagation();
+              // A refused address never loaded, so only a fresh page can ask for the video again.
+              if (addressFull) window.location.reload();
+              else void videoRef.current?.play().catch(() => {});
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       {/* A fatal playback failure has to say so. Without this the player is a
           black rectangle and the viewer cannot tell it apart from a stream
@@ -970,7 +1030,7 @@ export function VideoPlayer({
            * badge row still starts at the left edge and a centred pill still
            * crowds it on a narrow screen.
            */
-          className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/80 px-4 py-2 text-sm font-medium text-white hover:bg-black sm:top-4"
+          className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black px-4 py-2 text-sm font-medium text-white hover:bg-black sm:top-4"
         >
           <VolumeX className="size-4" />
           Tap for sound
@@ -986,30 +1046,15 @@ export function VideoPlayer({
        * number at its least flattering, shown to the one audience that cannot
        * act on it. Staff read the real figures in the live control room.
        */}
-      {isLive && (
-        <div
-          className={cn(
-            "pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 transition-opacity motion-reduce:transition-none",
-            // Same state as the control bar below: one idle timer, not two.
-            overlaysVisible(showControls, playing) ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <div className="flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
-            <span className="size-2 rounded-full bg-paper" />
-            Live
-          </div>
-        </div>
-      )}
-
       {/* Caption strip (bottom-third) */}
       {captionsOn && captionLines.length > 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-6">
           <div
             key={captionLineIndex}
-            className="max-w-2xl rounded bg-black/80 px-3 py-1.5 text-center text-sm text-white animate-in fade-in slide-in-from-bottom-1 duration-300 sm:text-base"
+            className="max-w-2xl rounded bg-black px-3 py-1.5 text-center text-sm text-white animate-in fade-in slide-in-from-bottom-1 duration-300 sm:text-base"
           >
             {captionSelection === "auto" ? (
-              <span className="mr-2 rounded bg-amber-500/30 px-1 text-[10px] text-amber-200">
+              <span className="mr-2 rounded bg-neutral-700 px-1 text-[10px] text-white">
                 AUTO
               </span>
             ) : null}
@@ -1175,30 +1220,12 @@ export function VideoPlayer({
             />
           </div>
 
-          {/*
-            Live says LIVE, and nothing else.
-
-            This used to read "0:26 behind · Go live" whenever the playhead sat
-            more than five seconds off the edge. That was accurate and it was
-            still wrong to show: the player now deliberately holds a cushion of
-            about twenty seconds, so the honest readout was permanently on,
-            reporting the fix as though it were a fault and pointing at a button
-            whose whole effect was to undo it. Latency on a broadcast is not a
-            number a viewer has any use for.
-
-            Falling genuinely far behind is handled by hls.js resyncing, not by
-            asking the viewer to notice and press something.
-          */}
-          <span className="ml-1 text-xs font-mono text-white tabular-nums">
-            {isLive ? (
-              <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-red-500" />
-                LIVE
-              </span>
-            ) : (
-              `${formatTime(currentTime)} / ${formatTime(duration)}`
-            )}
-          </span>
+          {/* A live stream shows no clock here: LIVE is in the text under the player. */}
+          {isLive ? null : (
+            <span className="ml-1 text-xs font-mono text-white tabular-nums">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-1">
             {/* Captions menu */}
@@ -1364,15 +1391,17 @@ export function VideoPlayer({
               </DropdownMenuContent>
             </DropdownMenu>
 
+            {!premium && (
             <Button
-              size="icon-sm"
-              variant="ghost"
-              className="text-white hover:bg-white/10"
-              onClick={togglePip}
-              aria-label="Picture in picture"
-            >
-              <PictureInPicture2 className="size-4" />
-            </Button>
+                size="icon-sm"
+                variant="ghost"
+                className="text-white hover:bg-white/10"
+                onClick={togglePip}
+                aria-label="Picture in picture"
+              >
+                <PictureInPicture2 className="size-4" />
+              </Button>
+            )}
 
             <Button
               size="icon-sm"

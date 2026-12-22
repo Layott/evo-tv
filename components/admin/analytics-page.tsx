@@ -194,7 +194,7 @@ export function AnalyticsPage() {
                       className={cn(
                         "rounded-md px-2.5 py-1 text-xs transition-colors",
                         weeks === n
-                          ? "bg-sky-500/20 text-sky-200"
+                          ? "bg-sky-500 text-ink"
                           : "bg-card text-muted-foreground hover:bg-accent",
                       )}
                     >
@@ -293,6 +293,14 @@ function weeksSince(weekStart: string | undefined): number {
  * number gets ink, and the fill carries the size so a row can be read across
  * without reading every figure.
  */
+/** Opaque steps of the brand mint: a see-through cell reads as glow. */
+function heatFill(value: number): string {
+  if (value > 75) return "bg-sky-400 text-ink";
+  if (value > 50) return "bg-sky-500 text-ink";
+  if (value > 25) return "bg-sky-800 text-paper";
+  return "bg-muted text-foreground";
+}
+
 function RetentionCell({
   value,
   empty,
@@ -315,11 +323,7 @@ function RetentionCell({
   return (
     <td className="px-1 py-1 text-center">
       <span
-        className="inline-block min-w-[2.75rem] rounded-md px-2 py-1 font-mono tabular-nums"
-        style={{
-          backgroundColor: `rgba(70,227,206,${(value / 100) * 0.65 + 0.12})`,
-          color: value > 55 ? "#052e2a" : "#c8f4ec",
-        }}
+        className={`inline-block min-w-[2.75rem] rounded-md px-2 py-1 font-mono tabular-nums ${heatFill(value)}`}
       >
         {value}%
       </span>

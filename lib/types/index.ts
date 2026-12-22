@@ -306,7 +306,9 @@ export interface Show {
   primaryCreatorHandle: string;
   totalSeasons: number;
   totalEpisodes: number;
-  rating: number;
+  /** Average of the visible viewer reviews, from the Reviews model. Null when there are none. */
+  rating: number | null;
+  ratingCount: number;
   releasedAt: ISODate;
   tags: string[];
   /**
@@ -373,6 +375,8 @@ export interface ChatMessage {
   userHandle: string | null;
   userAvatarUrl: string;
   userRole: Role;
+  /** The paid plan shown as a badge beside the name. Absent for free viewers. */
+  memberPlan?: SubscriptionTier;
   body: string;
   createdAt: ISODate;
   isDeleted: boolean;
@@ -422,19 +426,24 @@ export interface Follow {
   createdAt: ISODate;
 }
 
-export type SubscriptionTier = "free" | "premium";
+export type SubscriptionTier = "free" | "supporter" | "premium" | "plus";
 export type SubscriptionStatus = "active" | "past_due" | "canceled" | "paused";
 
 export interface Subscription {
   id: UUID;
   userId: UUID;
   tier: SubscriptionTier;
+  /** The plan's name as the screens print it. */
+  planName: string;
   status: SubscriptionStatus;
   provider: "paystack" | "stripe" | "mock";
   providerSubId: string;
   currentPeriodEnd: ISODate;
   priceNgn: number;
   createdAt: ISODate;
+  /** The card is charged again each month until this is turned off. */
+  autoRenew: boolean;
+  nextChargeAt: ISODate | null;
 }
 
 export interface ProductVariant {
@@ -487,6 +496,8 @@ export interface Order {
   items: OrderItem[];
   subtotalNgn: number;
   shippingNgn: number;
+  /** What a discount code took off. Absent on orders held only in a browser. */
+  discountNgn?: number;
   totalNgn: number;
   shipping: {
     fullName: string;

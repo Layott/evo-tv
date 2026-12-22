@@ -85,6 +85,14 @@ await s3.send(
           ExposeHeaders: ["ETag"],
           MaxAgeSeconds: 3000,
         },
+        {
+          // A video segment is reached by a redirect from the api host, which makes the browser send
+          // `Origin: null`. The objects are private and the link is signed, so any origin may read one.
+          AllowedOrigins: ["*"],
+          AllowedMethods: ["GET", "HEAD"],
+          AllowedHeaders: ["*"],
+          MaxAgeSeconds: 3000,
+        },
       ],
     },
   }),

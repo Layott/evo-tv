@@ -89,13 +89,20 @@ export const subscriptions = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    tier: text("tier", { enum: ["free", "premium"] }).notNull(),
+    tier: text("tier", { enum: ["free", "supporter", "premium", "plus"] }).notNull(),
     status: text("status", { enum: ["active", "past_due", "canceled", "paused"] }).notNull(),
     provider: text("provider", { enum: ["paystack", "mock", "stripe"] }).notNull(),
     providerSubId: text("provider_sub_id").notNull().default(""),
     currentPeriodEnd: text("current_period_end").notNull(),
     priceNgn: integer("price_ngn").notNull().default(0),
     createdAt: text("created_at").notNull(),
+    /** The provider charges the card again each month until this is turned off. */
+    autoRenew: boolean("auto_renew").notNull().default(false),
+    providerSubscriptionCode: text("provider_subscription_code"),
+    /** Encrypted (R63). Never returned by any API, never logged. */
+    providerEmailTokenEnc: text("provider_email_token_enc"),
+    providerCustomerCode: text("provider_customer_code"),
+    nextChargeAt: text("next_charge_at"),
   },
   (t) => [index("subs_user_idx").on(t.userId)],
 );

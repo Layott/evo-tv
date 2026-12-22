@@ -1,5 +1,6 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,13 +8,19 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, Loader2, ShieldCheck } from "@/components/icons";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { toast } from "sonner";
 
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/components/providers";
-import { createOrder, getProductById, listTiers, startSubscription } from "@/lib/client";
+import {
+  createOrder,
+  getPlanState,
+  getProductById,
+  listTiers,
+  startSubscription,
+} from "@/lib/client";
 import type { Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +33,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PaystackButton, PaystackMark } from "@/components/shop/paystack-button";
+import { ComparisonLine, Promises } from "@/components/upgrade/premium-ladder";
 import { CartLine, clearCart, getCart } from "@/components/shop/cart-store";
+import { DiscountField } from "@/components/shop/discount-field";
+import { useCartQuote } from "@/components/shop/use-cart-quote";
 import { formatNgn } from "@/components/profile/ngn";
 import { MediaImage } from "@/components/ui/media-image";
 
@@ -46,9 +56,6 @@ const shippingSchema = z.object({
   country: z.string().min(2),
 });
 type ShippingValues = z.infer<typeof shippingSchema>;
-
-const SHIPPING_FEE = 2500;
-const FREE_SHIPPING_MIN = 50_000;
 
 interface ResolvedLine extends CartLine {
   product: Product;
@@ -70,24 +77,33 @@ export default function CheckoutPage() {
    * And the price was a copy: changing Premium in the database would have left
    * this page charging the old number, silently, with no error anywhere.
    */
-  const { data: tiers = [] } = useQuery({
+  const { data: tiers = [], isSuccess: tiersLoaded } = useQuery({
     queryKey: ["tiers"],
     queryFn: () => listTiers(),
   });
   const planTier = React.useMemo(
-    () => tiers.find((t) => t.id === plan && t.priceNgn > 0) ?? null,
+    () => tiers.find((t) => t.id === plan && t.priceNgn > 0 && t.onSale) ?? null,
     [tiers, plan],
   );
+  // What this payment changes about a plan they already hold, in the server's words.
+  const { data: planState } = useQuery({
+    queryKey: ["plan-change", plan],
+    queryFn: () => getPlanState(plan!),
+    enabled: Boolean(plan),
+  });
+  const change = planState?.change;
   // `plan` present means the intent is a subscription, even before the ladder
   // has loaded. Deciding on `planTier` alone would flash the shop checkout,
   // shipping form and all, on every subscription visit.
   const isSubscription = Boolean(plan);
-  const { user } = useAuth();
+  const { user, includedTier } = useAuth();
 
   const [lines, setLines] = React.useState<CartLine[]>([]);
   const [products, setProducts] = React.useState<Record<string, Product>>({});
   const [loading, setLoading] = React.useState(true);
   const [processing, setProcessing] = React.useState(false);
+  // Ticked to start with (owner, 22 December 2026).
+  const [autoRenew, setAutoRenew] = React.useState(true);
 
   const {
     register,
@@ -142,14 +158,14 @@ export default function CheckoutPage() {
     })
     .filter((r): r is ResolvedLine => r !== null);
 
-  const cartSubtotal = resolved.reduce((s, r) => s + r.subtotal, 0);
-  const subtotal = isSubscription ? planTier?.priceNgn ?? 0 : cartSubtotal;
-  const shipping = isSubscription
-    ? 0
-    : cartSubtotal >= FREE_SHIPPING_MIN
-    ? 0
-    : SHIPPING_FEE;
-  const total = subtotal + shipping;
+  const cart = useCartQuote(isSubscription ? [] : resolved);
+  const { quote } = cart;
+  const subtotal = isSubscription ? planTier?.priceNgn ?? 0 : quote?.subtotalNgn ?? null;
+  const shipping = isSubscription ? 0 : quote?.shippingNgn ?? null;
+  const total = isSubscription ? subtotal : quote?.totalNgn ?? null;
+  const money = (value: number | null) => (value === null ? "..." : formatNgn(value));
+  // Reused while the same order is being retried, new as soon as it changes.
+  const attempt = React.useRef({ body: "", key: "" });
 
   /**
    * Hand off to the payment provider.
@@ -173,7 +189,10 @@ export default function CheckoutPage() {
           toast.error("That plan is not available");
           return;
         }
-        const { redirectUrl } = await startSubscription(planTier.id);
+        const { redirectUrl } = await startSubscription(
+          planTier.id,
+          Boolean(planTier.renewal) && autoRenew,
+        );
         // Leave the SPA entirely: this is the provider's hosted page.
         window.location.href = redirectUrl;
         return;
@@ -184,7 +203,8 @@ export default function CheckoutPage() {
         return;
       }
 
-      const { redirectUrl } = await createOrder({
+      const order = {
+        discountCode: quote?.discountCode ?? undefined,
         items: resolved.map((r) => ({
           productId: r.productId,
           variantId: r.variantId,
@@ -199,7 +219,10 @@ export default function CheckoutPage() {
           state: shippingValues.state,
           country: shippingValues.country,
         },
-      });
+      };
+      const body = JSON.stringify(order);
+      if (attempt.current.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+      const { redirectUrl } = await createOrder({ ...order, idempotencyKey: attempt.current.key });
 
       // The cart is only cleared once the server has the order. Clearing it
       // first would lose the basket if the request failed.
@@ -211,6 +234,8 @@ export default function CheckoutPage() {
       const message =
         err instanceof Error ? err.message : "Checkout could not be started";
       toast.error(message);
+      // The code may have run out or ended since the total was quoted: ask again.
+      if (cart.code) cart.apply(cart.code);
       setProcessing(false);
     }
   }
@@ -219,19 +244,32 @@ export default function CheckoutPage() {
     void finishOrder(values);
   }
 
-  /**
-   * The pay button. Named `startPayment` when it faked a payment; it now starts
-   * a real one, which is why the shipping form has to validate first.
-   */
-  function startPayment() {
-    if (isSubscription) {
-      void finishOrder(null);
-      return;
-    }
-    handleSubmit(
-      (values) => finishOrder(values),
-      () => toast.error("Fill shipping details first")
-    )();
+  // An old link to a plan that is not sold must not offer a pay button.
+  if (isSubscription && tiersLoaded && !planTier) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <h1 className="text-xl font-bold text-foreground">
+          That plan is not available right now
+        </h1>
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
+          <Link href="/upgrade">See Premium</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  // Staff and comped accounts are never asked to pay for what they have.
+  if (isSubscription && planTier && accountIncludes(includedTier, planTier.id)) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <h1 className="text-xl font-bold text-foreground">
+          Your account already includes {planTier.name}
+        </h1>
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-400">
+          <Link href="/home">Back to home</Link>
+        </Button>
+      </div>
+    );
   }
 
   if (!isSubscription && !loading && resolved.length === 0) {
@@ -239,7 +277,7 @@ export default function CheckoutPage() {
       <div className="mx-auto max-w-2xl px-4 py-12 text-center">
         <h1 className="text-xl font-bold text-foreground">Your cart is empty</h1>
         <p className="mt-1 text-sm text-muted-foreground">Add items before checking out.</p>
-        <Button asChild className="mt-5 bg-sky-500 text-ink hover:bg-sky-500/90">
+        <Button asChild className="mt-5 h-11 bg-sky-500 text-ink hover:bg-sky-400">
           <Link href="/shop">Go to shop</Link>
         </Button>
       </div>
@@ -255,9 +293,14 @@ export default function CheckoutPage() {
         <ArrowLeft className="size-4" />
         {isSubscription ? "Back to upgrade" : "Back to cart"}
       </Link>
-      <h1 className="mb-6 text-xl font-bold text-foreground">
+      <h1 className="text-xl font-bold text-foreground">
         {isSubscription ? `Confirm ${planTier?.name ?? "plan"}` : "Checkout"}
       </h1>
+      <p className="mb-6 mt-1 text-sm text-muted-foreground">
+        {isSubscription
+          ? planTier?.tagline
+          : "Pay once and your order ships to the address below."}
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
@@ -339,12 +382,49 @@ export default function CheckoutPage() {
                 <PaystackMark />
                 <div>
                   <p className="text-sm font-semibold">Pay with Paystack</p>
-                  <p className="text-xs text-muted-foreground">Cards, bank transfer, USSD, Opay.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {isSubscription && autoRenew
+                      ? "Card only."
+                      : "Cards, bank transfer, USSD, Opay."}
+                  </p>
                 </div>
               </div>
             </div>
+            {isSubscription && planTier?.renewal ? (
+              <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-background p-4">
+                <input
+                  type="checkbox"
+                  checked={autoRenew}
+                  onChange={(e) => setAutoRenew(e.target.checked)}
+                  className="mt-0.5 size-5 shrink-0 accent-sky-500"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    {planTier.renewal.label}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {autoRenew ? planTier.renewal.onNote : planTier.renewal.offNote}
+                  </span>
+                </span>
+              </label>
+            ) : null}
+            {isSubscription && change?.sentence ? (
+              <p className="mt-3 text-sm leading-relaxed text-foreground">
+                {change.sentence}
+                {change.allowed ? null : (
+                  <>
+                    {" "}
+                    <Link href="/settings/billing" className="font-semibold text-sky-300">
+                      Open Billing
+                    </Link>
+                  </>
+                )}
+              </p>
+            ) : null}
             <div className="mt-4 space-y-2">
               <PaystackButton
+                disabled={isSubscription ? change?.allowed === false : !quote || cart.checking}
+                className="min-h-12 text-base"
                 loading={processing}
                 onClick={
                   isSubscription
@@ -354,18 +434,23 @@ export default function CheckoutPage() {
               >
                 {processing
                   ? "Processing…"
-                  : `Pay ${formatNgn(total)} with Paystack`}
+                  : `Pay ${money(total)} with Paystack`}
               </PaystackButton>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-border"
-                disabled={processing}
-                onClick={startPayment}
-              >
-                {processing ? <Loader2 className="size-4 animate-spin" /> : null}
-                Mock simulate
-              </Button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {isSubscription ? (
+                <>
+                  {planTier?.comparisons?.[0] ? (
+                    <ComparisonLine row={planTier.comparisons[0]} />
+                  ) : null}
+                  {planTier?.promises ? <Promises promises={planTier.promises} /> : null}
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  If an item arrives damaged, faulty or not as described, we will
+                  replace or refund it, as Nigerian consumer law gives you the right to.
+                </p>
+              )}
             </div>
             <p className="mt-3 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
               <ShieldCheck className="size-3 text-sky-400" />
@@ -379,14 +464,18 @@ export default function CheckoutPage() {
           <div className="mt-3 divide-y divide-border">
             {isSubscription ? (
               <div className="flex items-center gap-3 py-3">
-                <div className="relative size-14 overflow-hidden rounded-lg bg-amber-500/20">
+                <div className="relative size-14 overflow-hidden rounded-lg bg-muted">
                   <Image src="/premium-sub.jpg" alt="" fill className="object-cover" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold">EVO TV Premium</p>
-                  <p className="text-xs text-muted-foreground">Billed monthly</p>
+                  <p className="text-sm font-semibold">EVO TV {planTier?.name ?? "Premium"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {autoRenew
+                      ? "Renews every month"
+                      : `One payment for ${planTier?.periodDays ?? 30} days`}
+                  </p>
                 </div>
-                <div className="text-sm font-semibold">{formatNgn(4500)}</div>
+                <div className="text-sm font-semibold">{money(subtotal)}</div>
               </div>
             ) : (
               resolved.map((r) => (
@@ -417,22 +506,41 @@ export default function CheckoutPage() {
               ))
             )}
           </div>
-          <dl className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+          <dl className="mt-3 space-y-2 pt-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Subtotal</dt>
-              <dd>{formatNgn(subtotal)}</dd>
+              <dd>{money(subtotal)}</dd>
             </div>
+            {!isSubscription && quote?.discountNgn ? (
+              <div className="flex justify-between text-sky-400">
+                <dt>Discount</dt>
+                <dd>-{formatNgn(quote.discountNgn)}</dd>
+              </div>
+            ) : null}
             {!isSubscription ? (
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Shipping</dt>
-                <dd>{shipping === 0 ? <span className="text-sky-400">Free</span> : formatNgn(shipping)}</dd>
+                <dd>{shipping === 0 ? <span className="text-sky-400">Free</span> : money(shipping)}</dd>
               </div>
             ) : null}
-            <div className="flex justify-between border-t border-border pt-3 text-base font-bold">
+            <div className="flex justify-between pt-3 text-base font-bold">
               <dt>Total</dt>
-              <dd>{formatNgn(total)}</dd>
+              <dd>{money(total)}</dd>
             </div>
           </dl>
+          {!isSubscription ? (
+            <>
+              {cart.error ? (
+                <div role="alert" className="mt-2 flex items-center justify-between gap-3 text-sm text-red-400">
+                  <p>{cart.error}</p>
+                  <Button variant="ghost" className="min-h-11" onClick={() => cart.apply(cart.code)}>
+                    Retry
+                  </Button>
+                </div>
+              ) : null}
+              <DiscountField cart={cart} />
+            </>
+          ) : null}
         </aside>
       </div>
     </div>

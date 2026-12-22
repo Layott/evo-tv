@@ -4,11 +4,9 @@ import * as React from "react";
 import type { Product } from "@/lib/types";
 import { listProducts } from "@/lib/client";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { MediaImage } from "@/components/ui/media-image";
 import { ShoppingBag } from "@/components/icons";
 import { toast } from "sonner";
-import { useAuth } from "@/components/providers";
 import { addToCart } from "@/components/shop/cart-store";
 
 function ngn(n: number) {
@@ -16,7 +14,6 @@ function ngn(n: number) {
 }
 
 export function InStreamShop() {
-  const { isPremium } = useAuth();
   const [products, setProducts] = React.useState<Product[] | null>(null);
   
 
@@ -53,15 +50,9 @@ export function InStreamShop() {
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">
         <ShoppingBag className="size-4 text-foreground/80" />
         <span className="text-sm font-semibold text-foreground">Featured Shop</span>
-        {isPremium && (
-          <Badge className="ml-auto bg-amber-500/20 text-amber-300 text-[10px]">
-            Premium 10% off
-          </Badge>
-        )}
       </div>
       <div className="grid grid-cols-2 gap-3 p-3 overflow-y-auto">
         {products.map((p) => {
-          const discounted = Math.round(p.priceNgn * 0.9);
           return (
             <div
               key={p.id}
@@ -80,20 +71,9 @@ export function InStreamShop() {
                   {p.name}
                 </p>
                 <div className="mt-auto">
-                  {isPremium ? (
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] text-muted-foreground line-through">
-                        {ngn(p.priceNgn)}
-                      </span>
-                      <span className="text-sm font-bold text-amber-300">
-                        {ngn(discounted)}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-sm font-bold text-foreground">
-                      {ngn(p.priceNgn)}
-                    </span>
-                  )}
+                  <span className="text-sm font-bold text-foreground">
+                    {ngn(p.priceNgn)}
+                  </span>
                 </div>
                 <Button
                   size="sm"

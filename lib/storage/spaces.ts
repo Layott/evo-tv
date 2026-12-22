@@ -282,3 +282,8 @@ export async function makePublic(relativePath: string): Promise<{
     return { key: Key, url, publiclyReadable: false, status: 0 };
   }
 }
+
+/** Take an object off the public internet: a video is only reachable through a short signed link. */
+export async function makePrivate(relativePath: string): Promise<void> {
+  await s3().send(new PutObjectAclCommand({ Bucket: BUCKET, Key: normalize(relativePath), ACL: "private" }));
+}

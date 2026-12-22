@@ -1,11 +1,13 @@
 "use client";
 
+import { CHIP_TONES, StatusChip } from "@/components/ui/status-chip";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, MapPin, Trophy } from "@/components/icons";
 import { listEvents, listGames } from "@/lib/client";
 import type { EsportsEvent, EventTier } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 type SortKey = "soonest" | "prize";
 
@@ -18,28 +20,6 @@ function formatNgn(n: number): string {
   return `₦${n.toLocaleString()}`;
 }
 
-function tierColor(t: string): string {
-  switch (t) {
-    case "s":
-      return "bg-amber-500/25 text-amber-100";
-    case "a":
-      return "bg-sky-500/25 text-sky-100";
-    case "b":
-      return "bg-sky-500/25 text-sky-100";
-    default:
-      return "bg-muted text-foreground/80";
-  }
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
-}
-
 function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string }) {
   return (
     <Link
@@ -48,22 +28,15 @@ function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string
     >
       <div className="relative aspect-square w-32 shrink-0 overflow-hidden sm:w-48">
         <img src={event.bannerUrl} alt={event.title} className="h-full w-full object-cover" />
-        <span
-          className={`absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${tierColor(event.tier)}`}
-        >
-          {event.tier.toUpperCase()}
-        </span>
-        {event.status === "live" && (
-          <div className="absolute left-2 top-9">
-            <LiveBadge />
-          </div>
-        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-sm font-semibold text-foreground sm:text-base">
           {event.title}
         </h3>
-        <p className="text-xs text-sky-400">{gameName}</p>
+        <p className="flex items-center gap-2 text-xs text-sky-400">
+          {event.status === "live" && <LiveBadge />} {gameName}
+          <StatusChip tone={event.tier === "s" ? "positive" : "neutral"}>Tier {event.tier.toUpperCase()}</StatusChip>
+        </p>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="h-3 w-3" />
@@ -134,8 +107,8 @@ export default function EventsPage() {
             onClick={() => setGameFilter(null)}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               gameFilter === null
-                ? "bg-sky-500/25 text-sky-100"
-                : "bg-card/70 text-muted-foreground hover:bg-card"
+                ? "bg-sky-500 text-ink"
+                : "bg-card text-muted-foreground hover:bg-accent"
             }`}
           >
             All games
@@ -147,8 +120,8 @@ export default function EventsPage() {
               onClick={() => setGameFilter(g.id)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 gameFilter === g.id
-                  ? "bg-sky-500/25 text-sky-100"
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  ? "bg-sky-500 text-ink"
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {g.shortName}
@@ -165,8 +138,8 @@ export default function EventsPage() {
               onClick={() => setTierFilter(tierFilter === t ? null : t)}
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
                 tierFilter === t
-                  ? tierColor(t)
-                  : "bg-card/70 text-muted-foreground hover:bg-card"
+                  ? CHIP_TONES[t === "s" ? "positive" : "neutral"]
+                  : "bg-card text-muted-foreground hover:bg-accent"
               }`}
             >
               {t}

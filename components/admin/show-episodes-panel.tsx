@@ -17,6 +17,7 @@ import {
   type AdminSeason,
   type AdminShow,
 } from "@/lib/client";
+import { SellAccessPanel } from "./sell-access-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -491,6 +492,8 @@ export function ShowEpisodesPanel({ show }: { show: AdminShow }) {
               </div>
             </div>
           ) : null}
+
+          {draft?.id ? <SellAccessPanel key={draft.id} itemType="episode" itemId={draft.id} /> : null}
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setDraft(null)}>

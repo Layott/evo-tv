@@ -222,6 +222,18 @@ export const HOW_TO = {
     ],
   },
 
+  discounts: {
+    title: "How this page works",
+    intro:
+      "Codes a buyer types in the cart to pay less for shop items. Delivery is charged in full, and plans are not discounted.",
+    points: [
+      { term: "Type", detail: "A percentage of the items, or a fixed amount in naira. A code never takes the items below 100 naira." },
+      { term: "Uses", detail: "Paid orders, plus unpaid ones started in the last 30 minutes. A cancelled or abandoned order gives its use back. A payment that arrives after that is still honoured, and is marked past the limit if the use had gone to somebody else." },
+      { term: "Pause", detail: "Switching a code off stops new orders using it. Orders already placed keep their price." },
+    ],
+    watchOut: "A code cannot be renamed or deleted, because past orders were priced with it. Pause it and make a new one.",
+  },
+
   orders: {
     title: "How this page works",
     intro:
@@ -238,7 +250,7 @@ export const HOW_TO = {
       "Who is subscribed, on which plan, and until when. Entitlements on the site are read from this, not from a role.",
     points: [
       { term: "Active", detail: "In its paid period. Premium content, no ads, early access." },
-      { term: "Past due", detail: "A renewal that failed. The perks stay for a few days, because a failed card is usually a bank rather than a decision." },
+      { term: "Past due", detail: "A renewal that failed. The perks stay for 3 days, then end." },
       { term: "Cancelled", detail: "Runs to the end of the paid period, then stops." },
     ],
   },
@@ -252,6 +264,7 @@ export const HOW_TO = {
       { term: "Delete message", detail: "Removes it for everyone, live, without banning the author." },
       { term: "Ban user", detail: "Writes a timed chat ban and removes the message. It expires by itself." },
       { term: "Escalate", detail: "Passes it up to an admin with the context attached." },
+      { term: "Reviews", detail: "Every review on the site. Hide takes one off the pages and out of the average, with your reason in the log; Show again puts it back. A reported review is hidden from the queue with Hide review." },
       { term: "Chat rules", detail: "What is blocked before anybody has to report it: links, words, and how many warnings before a mute. The house rules apply everywhere; a broadcast can carry its own, which replace them." },
     ],
   },
@@ -271,12 +284,24 @@ export const HOW_TO = {
   forensic: {
     title: "How this page works",
     intro:
-      "Every sign-in, with the connection and device it came from. The question this answers is not who leaked a stream; it is whether somebody you banned is back under a new name.",
+      "Every sign-in, with the connection and device it came from. It answers whether somebody you banned is back under a new name, and which account a code on a recording belongs to.",
     points: [
       { term: "Connection", detail: "The IP, hashed. Enough to group by and useless for anything else, which is the point: the job is spotting the same connection twice." },
       { term: "Everyone here", detail: "Pivots the list to every account that has signed in from that connection. Two is a household. Nine is somebody working around a ban." },
       { term: "Device", detail: "The same question for one device, which survives a change of network." },
-      { term: "Watermarking", detail: "Not built. Tracing a leaked recording back to the account that played it needs the video re-encoded per session." },
+      { term: "Code on the player", detail: "Every signed-in viewer sees a short moving code over the picture. Type it into the lookup box to see which account was shown it. Each lookup is written to the audit log." },
+    ],
+  },
+
+  restreamWatch: {
+    title: "How this page works",
+    intro:
+      "Three watchers for copies of our picture. The alarm looks at how our own video is being fetched; YouTube and Twitch are searched while a watch window is open; Telegram is put aside for now.",
+    points: [
+      { term: "Restream alarm", detail: "Scores what is pulling our video: video tools, rented servers, hours without a break, one account on several networks, fetching with no player. A person decides; nothing is blocked on its own." },
+      { term: "Picture match", detail: "Their live preview picture compared with frames of our feed from the last few minutes. It still matches when cropped, shrunk, framed or covered in places." },
+      { term: "Watch", detail: "Searching happens only inside a watch window, about every 10 minutes, to stay within YouTube's daily allowance." },
+      { term: "It is ours", detail: "Keeps the entry and writes the takedown notice for that platform. A person signs and sends it." },
     ],
   },
 
