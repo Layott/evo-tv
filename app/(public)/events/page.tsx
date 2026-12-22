@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Calendar, MapPin, Trophy } from "@/components/icons";
 import { listEvents, listGames } from "@/lib/client";
 import type { EsportsEvent, EventTier } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 type SortKey = "soonest" | "prize";
 
@@ -29,15 +30,6 @@ function tierColor(t: string): string {
     default:
       return "bg-muted text-foreground/80";
   }
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string }) {

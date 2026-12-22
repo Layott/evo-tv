@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { Eye } from "@/components/icons";
 import type { Stream, Game } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 interface LiveNowProps {
   streams: Stream[];
@@ -15,15 +16,6 @@ function formatViewers(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return String(n);
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 function SkeletonCard() {

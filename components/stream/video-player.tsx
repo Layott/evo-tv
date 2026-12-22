@@ -40,6 +40,7 @@ import {
   listCaptionLanguages,
   type CaptionLang,
 } from "@/lib/client/player-features";
+import { LiveDot } from "@/components/ui/live-dot";
 
 /**
  * Seconds of video to bank before a live stream starts playing.
@@ -995,7 +996,7 @@ export function VideoPlayer({
           )}
         >
           <div className="flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
-            <span className="size-2 rounded-full bg-paper" />
+            <LiveDot className="size-2 bg-paper" />
             Live
           </div>
         </div>
@@ -1192,7 +1193,7 @@ export function VideoPlayer({
           <span className="ml-1 text-xs font-mono text-white tabular-nums">
             {isLive ? (
               <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-red-500" />
+                <LiveDot />
                 LIVE
               </span>
             ) : (

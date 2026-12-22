@@ -69,7 +69,7 @@ export function PremiumPaywallModal({
         type="button"
         aria-label="Close paywall"
         onClick={onClose}
-        className="absolute inset-0 bg-black/75"
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
       />
 
       {/* Elevation is neutral black, not a sky-blue bloom, and the panel is a

@@ -16,6 +16,7 @@ import {
 import { MediaImage } from "@/components/ui/media-image";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 type ContentType = "all" | "streams" | "vods" | "teams" | "players";
 
@@ -30,15 +31,6 @@ function formatDuration(sec: number): string {
   const m = Math.floor((sec % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 function useDebounced<T>(value: T, delay = 200): T {

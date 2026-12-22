@@ -1,6 +1,7 @@
 "use client";
 
 import type { Match, Team } from "@/lib/types";
+import { LiveDot } from "@/components/ui/live-dot";
 
 interface BracketViewProps {
   matches: Match[];
@@ -20,7 +21,7 @@ function MatchCard({ match, teams }: { match: Match; teams: Map<string, Team> })
         <span>Bo{match.bestOf}</span>
         {match.state === "live" && (
           <span className="flex items-center gap-1 text-red-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Live
+            <LiveDot /> Live
           </span>
         )}
         {match.state === "scheduled" && (
