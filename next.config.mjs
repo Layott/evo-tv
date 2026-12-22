@@ -29,6 +29,8 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/admin/shows", destination: "/admin/content?tab=shows", permanent: true },
+      // The show page is /show/<slug>; guide and notification links once said /shows/<slug> (lib/shows/paths.ts).
+      { source: "/shows/:slug", destination: "/show/:slug", permanent: true },
       { source: "/admin/library", destination: "/admin/content?tab=videos", permanent: true },
       { source: "/admin/calendar", destination: "/admin/content?tab=calendar", permanent: true },
     ];

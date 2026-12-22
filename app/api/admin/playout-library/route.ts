@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
+import { refreshShowStatus } from "@/lib/api/show-state";
 import { bad, channelFor } from "@/lib/playout/admin-api";
 import { checkMapping, playoutChannels, readLibrary, searchFiles, writeMappings, type FileMapping } from "@/lib/playout/library-store";
 
@@ -73,5 +74,8 @@ export async function PATCH(req: NextRequest) {
       meta: { channel: channel.name, files: changed.map((d) => d.name).slice(0, 50), count: changed.length },
     });
   }
+  // A show gains or loses airings when its files move, so its status is worked out again now.
+  const shows = new Set(changed.flatMap((d) => [d.before.showId, d.after.showId]).filter((s): s is string => Boolean(s)));
+  for (const showId of shows) await refreshShowStatus(showId);
   return NextResponse.json({ mapped: done.length, changed: changed.length });
 }
