@@ -9,6 +9,17 @@ export const SEAT_BEAT_MS = 20_000;
 /** A screen not refreshed for this long is free again. */
 export const SEAT_STALE_MS = 60_000;
 
+/** A player that stops waits this long before freeing the screen, so a remount or a source change keeps it. */
+export const SEAT_RELEASE_AFTER_MS = 1_000;
+
+/**
+ * A screen is one device, so every player and tab in a browser shares it. It is freed only when no other one is
+ * still playing: `holders` is each playing player's last refresh time.
+ */
+export function otherScreenHolders(holders: Record<string, number>, self: string, now: number): boolean {
+  return Object.entries(holders).some(([id, at]) => id !== self && at > now - SEAT_STALE_MS);
+}
+
 export const SCREEN_LIMIT = "SCREEN_LIMIT";
 
 export function screenLimitMessage(limit: number): string {

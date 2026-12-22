@@ -958,6 +958,7 @@ export function VideoPlayer({
           <Button
             size="lg"
             variant="secondary"
+            className="h-11"
             onClick={(e) => {
               e.stopPropagation();
               void videoRef.current?.play().catch(() => {});

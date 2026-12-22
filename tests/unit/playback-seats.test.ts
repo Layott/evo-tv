@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PLAN_DEVICES } from "@/lib/plans/model";
-import { MARK_SPOTS, nextMarkDelayMs, nextMarkSpot, SEAT_STALE_MS } from "@/lib/playback/model";
+import {
+  MARK_SPOTS,
+  nextMarkDelayMs,
+  nextMarkSpot,
+  otherScreenHolders,
+  SEAT_STALE_MS,
+} from "@/lib/playback/model";
 
 /** Screens per account, on the in-process store (Valkey runs the same rule as one script). */
 
@@ -73,6 +79,14 @@ describe("screens per account", () => {
     state.enabled = false;
     await claim("s1", "phone", 0);
     expect((await claim("s2", "laptop", 0)).ok).toBe(true);
+  });
+});
+
+describe("one browser, one screen", () => {
+  it("is freed only when no other player in the browser is still playing", () => {
+    expect(otherScreenHolders({ tabA: 1000 }, "tabA", 2000)).toBe(false);
+    expect(otherScreenHolders({ tabA: 1000, tabB: 1500 }, "tabA", 2000)).toBe(true);
+    expect(otherScreenHolders({ tabB: 0 }, "tabA", SEAT_STALE_MS)).toBe(false);
   });
 });
 
