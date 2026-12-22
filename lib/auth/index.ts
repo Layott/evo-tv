@@ -10,6 +10,7 @@ import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
 import { SESSION_MAX_AGE_SEC, SESSION_UPDATE_AGE_SEC } from "./idle";
+import { closeUnverifiedPassword } from "./social-link";
 
 /**
  * Origins allowed to drive auth from a browser.
@@ -273,6 +274,14 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
+    // Social sign-in onto an unverified password account: see social-link.ts.
+    account: {
+      create: {
+        before: async (account, context) => {
+          await closeUnverifiedPassword(account, context?.path);
+        },
+      },
+    },
     session: {
       create: {
         before: async (session) => {

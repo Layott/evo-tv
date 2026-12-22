@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+/**
+ * Database-backed checks of what a social sign-in does to an account that was
+ * registered with a password and never proved its address. Runs only when
+ * AUTH_TEST_DATABASE_URL points at a throwaway Postgres whose tables exist
+ * (`drizzle-kit push`). No real Google: the provider's two network calls are
+ * stubbed and everything else is the real Better Auth path.
+ *
+ *   AUTH_TEST_DATABASE_URL=postgresql://...@localhost:55432/link_fix_test pnpm test
+ */
+const URL_ = process.env.AUTH_TEST_DATABASE_URL;
+const run = URL_ ? describe : describe.skip;
+if (URL_) {
+  process.env.DATABASE_URL = URL_;
+  process.env.GOOGLE_CLIENT_ID = "test-client";
+  process.env.GOOGLE_CLIENT_SECRET = "test-secret";
+  process.env.BETTER_AUTH_URL = "http://localhost:3070";
+  delete process.env.REDIS_URL;
+}
+
+vi.mock("@/lib/email/send", () => ({ sendEmail: async () => undefined }));
+
+const BASE = "http://localhost:3070";
+const RUN = `${process.pid}-${Date.now()}`;
+
+run("social sign-in and unverified password accounts (database)", () => {
+  let auth: typeof import("@/lib/auth").auth;
+  let db: typeof import("@/lib/db").db;
+  let schema: typeof import("@/lib/db").schema;
+  let eq: typeof import("drizzle-orm").eq;
+  let n = 0;
+
+  /** Who "Google" says is signing in on the next call. */
+  let google = { id: "", email: "" };
+
+  beforeAll(async () => {
+    ({ auth } = await import("@/lib/auth"));
+    ({ db, schema } = await import("@/lib/db"));
+    ({ eq } = await import("drizzle-orm"));
+    const ctx = await auth.$context;
+    const provider = ctx.socialProviders.find((p) => p.id === "google")!;
+    Object.assign(provider, { verifyIdToken: async () => true });
+    vi.spyOn(provider, "validateAuthorizationCode").mockImplementation(async () => ({ accessToken: "at" }));
+    vi.spyOn(provider, "getUserInfo").mockImplementation((async () => ({
+      user: { id: google.id, email: google.email, name: "Real Owner", emailVerified: true },
+      data: {},
+    })) as never);
+  });
+
+  afterAll(() => vi.restoreAllMocks());
+
+  function post(path: string, body: unknown, cookie?: string) {
+    n += 1;
+    return auth.handler(
+      new Request(`${BASE}/api/auth${path}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: BASE,
+          // One address per request so the limiter never decides a test.
+          "x-forwarded-for": `10.1.${Math.floor(n / 250)}.${n % 250}`,
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  const cookiesOf = (res: Response) =>
+    res.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+
+  async function register(label: string) {
+    const email = `${label}-${RUN}@example.test`;
+    const res = await post("/sign-up/email", { email, password: "first-password-1", name: label });
+    expect(res.status).toBe(200);
+    const [user] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    google = { id: `g-${label}-${RUN}`, email };
+    return { email, userId: user!.id, cookie: cookiesOf(res) };
+  }
+
+  const passwordSignIn = async (email: string) =>
+    (await post("/sign-in/email", { email, password: "first-password-1" })).status;
+
+  const sessionsOf = (userId: string) =>
+    db.select().from(schema.session).where(eq(schema.session.userId, userId));
+
+  const userRow = async (userId: string) =>
+    (await db.select().from(schema.user).where(eq(schema.user.id, userId)))[0]!;
+
+  /** Google through the redirect flow the website uses. */
+  async function googleRedirect() {
+    const start = await post("/sign-in/social", { provider: "google", callbackURL: "/" });
+    const { url } = (await start.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state")!;
+    return auth.handler(
+      new Request(`${BASE}/api/auth/callback/google?code=c&state=${state}`, {
+        headers: { cookie: cookiesOf(start) },
+      }),
+    );
+  }
+
+  /** Google through the id token flow a native client uses. */
+  const googleIdToken = () =>
+    post("/sign-in/social", { provider: "google", idToken: { token: "t" } });
+
+  for (const [flow, signIn] of [
+    ["redirect", googleRedirect],
+    ["id token", googleIdToken],
+  ] as const) {
+    it(`${flow}: the earlier password and sessions die when Google proves the inbox`, async () => {
+      const who = await register(`squat-${flow.replace(" ", "")}`);
+      expect((await userRow(who.userId)).emailVerified).toBe(false);
+      const before = await sessionsOf(who.userId);
+      expect(before.length).toBeGreaterThan(0);
+      await db.insert(schema.expoPushTokens).values({
+        token: `ExponentPushToken[${flow}-${RUN}]`,
+        userId: who.userId,
+        platform: "android",
+        createdAt: new Date().toISOString(),
+        lastSeenAt: new Date().toISOString(),
+      });
+
+      const res = await signIn();
+      expect(res.status).toBeLessThan(400);
+
+      expect(await passwordSignIn(who.email)).toBe(401);
+      const after = await sessionsOf(who.userId);
+      expect(after).toHaveLength(1);
+      expect(before.map((s) => s.id)).not.toContain(after[0]!.id);
+      expect((await userRow(who.userId)).emailVerified).toBe(true);
+      const accounts = await db.select().from(schema.account).where(eq(schema.account.userId, who.userId));
+      expect(accounts.map((a) => a.providerId)).toEqual(["google"]);
+      const tokens = await db
+        .select()
+        .from(schema.expoPushTokens)
+        .where(eq(schema.expoPushTokens.userId, who.userId));
+      expect(tokens).toHaveLength(0);
+      const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.targetId, who.userId));
+      expect(audit.map((a) => a.action)).toContain("auth.unverified_password_removed");
+    });
+  }
+
+  it("a verified account keeps its password when Google is linked", async () => {
+    const who = await register("verified");
+    await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, who.userId));
+    expect((await googleRedirect()).status).toBeLessThan(400);
+    expect(await passwordSignIn(who.email)).toBe(200);
+  });
+
+  it("linking Google from a signed-in session keeps the password", async () => {
+    const who = await register("explicit");
+    const start = await post("/link-social", { provider: "google", callbackURL: "/" }, who.cookie);
+    const { url } = (await start.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state")!;
+    const res = await auth.handler(
+      new Request(`${BASE}/api/auth/callback/google?code=c&state=${state}`, {
+        headers: { cookie: `${who.cookie}; ${cookiesOf(start)}` },
+      }),
+    );
+    expect(res.status).toBe(302);
+    const accounts = await db.select().from(schema.account).where(eq(schema.account.userId, who.userId));
+    expect(accounts.map((a) => a.providerId).sort()).toEqual(["credential", "google"]);
+    expect(await passwordSignIn(who.email)).toBe(200);
+  });
+
+  it("a first-time Google user is left as Better Auth made them", async () => {
+    google = { id: `g-new-${RUN}`, email: `new-${RUN}@example.test` };
+    expect((await googleRedirect()).status).toBeLessThan(400);
+    const [user] = await db.select().from(schema.user).where(eq(schema.user.email, google.email));
+    expect(await sessionsOf(user!.id)).toHaveLength(1);
+  });
+});
