@@ -1,6 +1,8 @@
 import "server-only";
 import { open, stat } from "node:fs/promises";
 
+import { decodeMediaToken } from "@/lib/access/token";
+
 import { recordSighting } from "./activity";
 import { parseEdgeLog } from "./edge-parse";
 import { readState, writeState } from "./state";
@@ -41,10 +43,11 @@ export async function ingestEdgeLog(path: string = EDGE_LOG_PATH()): Promise<{ r
   }
   await writeState("edge-log", { offset });
 
-  const hits = parseEdgeLog(text).filter((h) => !PRIVATE.test(h.ip));
+  // The server's own reads carry a token with no account, which reads as no one.
+  const hits = parseEdgeLog(text, (token) => decodeMediaToken(token)?.userId || null).filter((h) => !PRIVATE.test(h.ip));
   for (const h of hits) {
     await recordSighting({
-      userId: null,
+      userId: h.userId,
       ip: h.ip,
       userAgent: h.userAgent,
       segmentRequests: h.segments,

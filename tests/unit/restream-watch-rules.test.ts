@@ -5,6 +5,7 @@ import { ALERT_SOURCE_SCORE, FLAG_SCORE, scoreActivity, type ActivityRow } from 
 import { isSearchDue, isWatchActive } from "@/lib/restream-watch/schedule";
 import { budgetFrom, quotaDay, searchesAllowed, usedToday } from "@/lib/restream-watch/quota";
 import { parseEdgeLog } from "@/lib/restream-watch/edge-parse";
+import { decodeMediaToken, mintMediaToken } from "@/lib/access/token";
 import { takedownKit } from "@/lib/restream-watch/takedown";
 import { watcherConfig } from "@/lib/restream-watch/config";
 import { fetchPreview, searchTwitch, searchYouTube } from "@/lib/restream-watch/platforms";
@@ -164,7 +165,24 @@ describe("edge log, platforms and takedown", () => {
         "not json",
       ].join("\n"),
     );
-    expect(hits).toEqual([{ ip: "102.89.1.2", userAgent: "Lavf/61", segments: 2, playlists: 1, from: NOW, at: NOW + 2000 }]);
+    expect(hits).toEqual([{ userId: null, ip: "102.89.1.2", userAgent: "Lavf/61", segments: 2, playlists: 1, from: NOW, at: NOW + 2000 }]);
+  });
+
+  it("names the account a segment request belongs to from the token in its address", () => {
+    const token = (userId: string) => mintMediaToken({ kind: "stream", id: "s", userId, sessionId: `${userId}_s`, hd: false });
+    const account = (t: string) => decodeMediaToken(t)?.userId || null;
+    const [alice, bola] = [token("u_alice"), token("u_bola")];
+    const hits = parseEdgeLog(
+      [
+        line(`/hls/t/${alice}/s_hi-1.ts`),
+        line(`/hls/t/${alice}/s_hi-2.ts`),
+        line(`/hls/t/${bola}/s_hi-1.ts`),
+        // A made up token names nobody.
+        line(`/hls/t/${alice.slice(0, -2)}xx/s_hi-3.ts`),
+      ].join("\n"),
+      account,
+    );
+    expect(hits.map((h) => [h.userId, h.segments])).toEqual([["u_alice", 2], ["u_bola", 1], [null, 1]]);
   });
 
   const answer = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
