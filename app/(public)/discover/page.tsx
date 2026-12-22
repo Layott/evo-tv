@@ -16,6 +16,7 @@ import {
 import { MediaImage } from "@/components/ui/media-image";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 type ContentType = "all" | "streams" | "vods" | "teams" | "players";
 
@@ -30,15 +31,6 @@ function formatDuration(sec: number): string {
   const m = Math.floor((sec % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
-}
-
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
 }
 
 function useDebounced<T>(value: T, delay = 200): T {
@@ -228,11 +220,6 @@ export default function DiscoverPage() {
                           seed={s.id}
                           className="h-full w-full object-cover"
                         />
-                        {s.isLive && (
-                          <div className="absolute left-2 top-2">
-                            <LiveBadge />
-                          </div>
-                        )}
                         {typeof s.viewerCount === "number" ? (
                           <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-paper">
                             <Eye className="h-3 w-3" /> {formatViewers(s.viewerCount)}
@@ -241,7 +228,9 @@ export default function DiscoverPage() {
                       </div>
                       <div className="space-y-1 p-3">
                         <h3 className="line-clamp-2 text-sm font-semibold">{s.title}</h3>
-                        <p className="text-xs text-muted-foreground">{s.streamerName}</p>
+                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {s.isLive && <LiveBadge />} {s.streamerName}
+                        </p>
                         {game && <p className="text-[11px] text-sky-400">{game.shortName}</p>}
                       </div>
                     </Link>

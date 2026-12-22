@@ -61,6 +61,7 @@ import {
 import { DataTable, type DataColumn } from "./data-table";
 import { SectionHeader } from "./page-header";
 import { HowTo } from "./how-to";
+import { LiveBadge } from "@/components/ui/live-dot";
 import { StatusBadge } from "./status-badge";
 import { formatDate, formatNgn, formatNumber } from "./utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -595,7 +596,8 @@ function EventsTable({
       cell: (row) => {
         const tone: "emerald" | "amber" | "red" | "neutral" =
           row.status === "live" ? "red" : row.status === "scheduled" ? "amber" : row.status === "completed" ? "emerald" : "neutral";
-        return <StatusBadge tone={tone} dot={row.status === "live"}>{row.status}</StatusBadge>;
+        if (row.status === "live") return <LiveBadge />;
+        return <StatusBadge tone={tone}>{row.status}</StatusBadge>;
       },
     },
     {

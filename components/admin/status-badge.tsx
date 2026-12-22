@@ -50,7 +50,6 @@ export function StatusBadge({
             // Flat dot. It used to carry a 6px bloom of its own colour.
             tone === "emerald" && "bg-sky-400",
             tone === "amber" && "bg-amber-400",
-            tone === "red" && "bg-red-400",
             tone === "blue" && "bg-blue-400",
             tone === "neutral" && "bg-muted-foreground",
           )}

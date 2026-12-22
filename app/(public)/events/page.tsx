@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Calendar, MapPin, Trophy } from "@/components/icons";
 import { listEvents, listGames } from "@/lib/client";
 import type { EsportsEvent, EventTier } from "@/lib/types";
+import { LiveBadge } from "@/components/ui/live-dot";
 
 type SortKey = "soonest" | "prize";
 
@@ -31,15 +32,6 @@ function tierColor(t: string): string {
   }
 }
 
-function LiveBadge() {
-  return (
-    <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-      Live
-    </span>
-  );
-}
-
 function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string }) {
   return (
     <Link
@@ -53,17 +45,14 @@ function EventCard({ event, gameName }: { event: EsportsEvent; gameName?: string
         >
           {event.tier.toUpperCase()}
         </span>
-        {event.status === "live" && (
-          <div className="absolute left-2 top-9">
-            <LiveBadge />
-          </div>
-        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-sm font-semibold text-foreground sm:text-base">
           {event.title}
         </h3>
-        <p className="text-xs text-sky-400">{gameName}</p>
+        <p className="flex items-center gap-2 text-xs text-sky-400">
+          {event.status === "live" && <LiveBadge />} {gameName}
+        </p>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="h-3 w-3" />
