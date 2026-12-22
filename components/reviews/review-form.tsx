@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { prepareBotCheck } from "@/lib/bot-check/client";
 import { REVIEW_BODY_MAX } from "@/lib/reviews/types";
 import { StarPicker } from "./stars";
 
@@ -24,9 +25,18 @@ export function ReviewForm({
   const [rating, setRating] = React.useState(initial?.rating ?? 0);
   const [body, setBody] = React.useState(initial?.body ?? "");
 
+  // Posting a new review needs a solved bot check (R68); editing one does not.
+  // Fetch the challenge before the tap, so Post review answers at once.
+  const isNew = !initial;
+  const prepare = React.useCallback(() => {
+    if (isNew) prepareBotCheck();
+  }, [isNew]);
+  React.useEffect(() => prepare(), [prepare]);
+
   return (
     <form
       className="space-y-3 rounded-2xl bg-card/60 p-4"
+      onFocus={prepare}
       onSubmit={(e) => {
         e.preventDefault();
         if (rating > 0) onSubmit({ rating, body: body.trim() });
