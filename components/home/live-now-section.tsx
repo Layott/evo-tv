@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/components/providers";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { Eye } from "@/components/icons";
@@ -30,17 +32,25 @@ function SkeletonCard() {
 
 export function LiveNow({ streams, games, loading }: LiveNowProps) {
   const gameMap = new Map(games.map((g) => [g.id, g]));
+  const { multiStream } = useAuth();
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold tracking-tight">Live Now</h2>
-        <Link
-          href="/discover"
-          className="text-xs font-medium text-sky-400 hover:text-sky-300"
-        >
-          See all
-        </Link>
+        <div className="flex items-center gap-4">
+          {multiStream && streams.length > 0 ? (
+            <Button asChild className="h-11 px-5">
+              <Link href="/multi-stream">Watch several</Link>
+            </Button>
+          ) : null}
+          <Link
+            href="/discover"
+            className="text-xs font-medium text-sky-400 hover:text-sky-300"
+          >
+            See all
+          </Link>
+        </div>
       </div>
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
