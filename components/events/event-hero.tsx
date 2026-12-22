@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Trophy } from "@/components/icons";
 import type { EsportsEvent, Game } from "@/lib/types";
+import { LiveDot } from "@/components/ui/live-dot";
 
 interface EventHeroProps {
   event: EsportsEvent;
@@ -57,7 +58,7 @@ export function EventHero({ event, game }: EventHeroProps) {
           </span>
           {event.status === "live" && (
             <span className="flex items-center gap-1 rounded-md bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Live now
+              <LiveDot /> Live now
             </span>
           )}
           {event.status === "completed" && (

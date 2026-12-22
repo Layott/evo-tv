@@ -635,3 +635,16 @@
     transform: none;
   }
 }
+
+/* Live indicator dot, used only through components/ui/live-dot.tsx. A flat
+   beat on the solid dot: no ring, no halo, no coloured shadow. */
+.live-dot {
+  animation: live-dot-beat 1.6s ease-in-out infinite;
+}
+@keyframes live-dot-beat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+}
