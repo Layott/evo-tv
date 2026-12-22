@@ -1,6 +1,6 @@
 import "server-only";
 
-import { mintPlaybackTicket } from "@/lib/video/playback-ticket";
+import { mintPlaybackTicket, mintReplayTicket, type ReplayTicket } from "@/lib/video/playback-ticket";
 
 /**
  * The URL a player should be given for a live stream.
@@ -57,16 +57,21 @@ export function apiOrigin(): string {
  * A replay's playback URL (owner, 22 December 2026).
  *
  * A replay VOD stores the site path of its master (`/api/replays/<id>/master.m3u8`). The player gets it absolute,
- * because the app's native player cannot resolve a path, and with the HD ticket, because the master drops 720p and
- * 1080p for viewers without HD exactly as the live master does. Any other stored URL (an uploaded video on the CDN)
- * is returned untouched.
+ * because the app's native player cannot resolve a path, and with a ticket for that recording, which the replay
+ * routes require: hand it only to a viewer the strip has already let in. Any other stored URL (an uploaded video on
+ * the CDN) is returned untouched.
  */
-export function vodPlaybackUrlFor(hlsPath: string, hd: boolean): string {
-  if (!/^\/api\/replays\/[^/]+\/master\.m3u8$/.test(hlsPath)) return hlsPath;
-  return `${apiOrigin()}${hlsPath}?k=${mintPlaybackTicket(hd)}`;
+export function vodPlaybackUrlFor(hlsPath: string, viewer: ReplayTicket): string {
+  const id = /^\/api\/replays\/([^/]+)\/master\.m3u8$/.exec(hlsPath)?.[1];
+  return id ? replayUrl(id, viewer) : hlsPath;
 }
 
 /** Live rewind: the open recording's master, with the same ticket rule. */
-export function dvrPlaybackUrlFor(recordingId: string, hd: boolean): string {
-  return `${apiOrigin()}/api/replays/${encodeURIComponent(recordingId)}/master.m3u8?k=${mintPlaybackTicket(hd)}`;
+export function dvrPlaybackUrlFor(recordingId: string, viewer: ReplayTicket): string {
+  return replayUrl(recordingId, viewer);
+}
+
+function replayUrl(recordingId: string, { hd, premium }: ReplayTicket): string {
+  const ticket = mintReplayTicket(recordingId, { hd, premium });
+  return `${apiOrigin()}/api/replays/${encodeURIComponent(recordingId)}/master.m3u8?k=${ticket}`;
 }

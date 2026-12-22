@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getClipById } from "@/lib/api/vods";
+import { resolveViewer, stripClipPlaybackAll } from "@/lib/api/playback";
+import { stripViewCount } from "@/lib/api/counts";
 
 /**
  * GET /api/vods/clips/[id]
@@ -14,5 +16,7 @@ export async function GET(
   const { id } = await params;
   const clip = await getClipById(id);
   if (!clip) return new NextResponse("Clip not found", { status: 404 });
-  return NextResponse.json(clip);
+  const viewer = await resolveViewer();
+  const [gated] = await stripClipPlaybackAll([clip], viewer);
+  return NextResponse.json(stripViewCount(gated!, viewer.admin));
 }
