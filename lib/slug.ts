@@ -9,6 +9,12 @@
  *
  * Accents are stripped rather than encoded, so "Otaku & Chillz" and
  * "Otáku & Chillz" do not become two different-looking URLs for the same idea.
+ *
+ * Since 22 December 2026 an apostrophe is dropped and "&" reads as "and", so
+ * "Sucre's Space" is `sucres-space` and "Otaku & Chillz" `otaku-and-chillz`:
+ * the addresses the artwork registry (lib/epg/artwork.ts) already published.
+ * Stored slugs never change with the rule; the migration's backfill, and every
+ * row made before that day, keep the slug they were given.
  */
 export function slugify(title: string): string {
   return title
@@ -16,6 +22,8 @@ export function slugify(title: string): string {
     // Combining marks left behind by the decomposition above.
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/['\u2019`]/g, "")
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80)
