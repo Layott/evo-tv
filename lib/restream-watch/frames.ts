@@ -4,7 +4,7 @@ import { gte, lt } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { generateId } from "@/lib/api/ids";
 import { toGray, toPreview } from "./decode";
-import { prepare, type Prepared } from "./phash";
+import { prepare, warm, type Prepared } from "./phash";
 
 /** The rolling few minutes of our own picture. The only writer of `restream_frames`. */
 
@@ -36,8 +36,13 @@ export async function recentFrames(now: number = Date.now()): Promise<Array<{ fr
     .select()
     .from(schema.restreamFrames)
     .where(gte(schema.restreamFrames.capturedAt, new Date(now - FRAME_KEEP_MS).toISOString()));
-  return rows.map((r) => ({
-    frame: { preview: r.preview, capturedAt: r.capturedAt },
-    prepared: prepare(new Uint8Array(Buffer.from(r.gray, "base64"))),
-  }));
+  const out: Array<{ frame: OurFrame; prepared: Prepared }> = [];
+  for (const r of rows) {
+    const prepared = prepare(new Uint8Array(Buffer.from(r.gray, "base64")));
+    warm(prepared);
+    out.push({ frame: { preview: r.preview, capturedAt: r.capturedAt }, prepared });
+    // This runs inside the API: give other requests a turn between pictures.
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return out;
 }

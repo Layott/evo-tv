@@ -56,8 +56,11 @@ function mean(s: Integral, x0: number, y0: number, x1: number, y1: number): numb
   return (s[d * (W + 1) + c]! - s[b * (W + 1) + c]! - s[d * (W + 1) + a]! + s[b * (W + 1) + a]!) / ((c - a) * (d - b));
 }
 
-/** One 64-bit hash (two halves) per tile, or null for a flat tile. */
-type Signature = Array<[number, number] | null>;
+/** One 64-bit hash (two halves) per tile; `present` marks the tiles that are not flat. */
+interface Signature {
+  hash: Uint32Array;
+  present: number;
+}
 
 function signature(s: Integral, win: Window): Signature {
   const tw = (win.w * W) / TILES_X;
@@ -65,7 +68,7 @@ function signature(s: Integral, win: Window): Signature {
   const cw = tw / CELLS_X;
   const ch = th / CELLS_Y;
   const cells = new Float64Array(CELLS_X * CELLS_Y);
-  const out: Signature = [];
+  const out: Signature = { hash: new Uint32Array(TILES_X * TILES_Y * 2), present: 0 };
   for (let ty = 0; ty < TILES_Y; ty++) {
     for (let tx = 0; tx < TILES_X; tx++) {
       const left = win.x * W + tx * tw;
@@ -80,10 +83,7 @@ function signature(s: Integral, win: Window): Signature {
           if (v > max) max = v;
         }
       }
-      if (max - min < FLAT_SPREAD) {
-        out.push(null);
-        continue;
-      }
+      if (max - min < FLAT_SPREAD) continue;
       let lo = 0;
       let hi = 0;
       let bit = 0;
@@ -95,7 +95,10 @@ function signature(s: Integral, win: Window): Signature {
           }
         }
       }
-      out.push([lo >>> 0, hi >>> 0]);
+      const tile = ty * TILES_X + tx;
+      out.hash[tile * 2] = lo >>> 0;
+      out.hash[tile * 2 + 1] = hi >>> 0;
+      out.present |= 1 << tile;
     }
   }
   return out;
@@ -110,11 +113,10 @@ function bits(v: number): number {
 /** 0 to 1: the average agreement of the best two thirds of the tiles both pictures have something in. */
 function similarity(a: Signature, b: Signature): number {
   const agreements: number[] = [];
-  for (let i = 0; i < a.length; i++) {
-    const p = a[i];
-    const q = b[i];
-    if (!p || !q) continue;
-    agreements.push(1 - (bits(p[0] ^ q[0]) + bits(p[1] ^ q[1])) / 64);
+  const both = a.present & b.present;
+  for (let i = 0; i < TILES_X * TILES_Y; i++) {
+    if (!(both & (1 << i))) continue;
+    agreements.push(1 - (bits(a.hash[i * 2]! ^ b.hash[i * 2]!) + bits(a.hash[i * 2 + 1]! ^ b.hash[i * 2 + 1]!)) / 64);
   }
   if (agreements.length < MIN_TILES) return 0;
   agreements.sort((x, y) => y - x);
@@ -155,8 +157,9 @@ interface Scored {
 }
 
 /** The coarse windows of `other` that look most like `whole`, best first. */
-function coarse(whole: Signature, other: Integral): Scored[] {
-  return COARSE.map((win) => ({ win, score: similarity(whole, signature(other, win)) }))
+function coarse(whole: Signature, other: Prepared): Scored[] {
+  const windows = warm(other);
+  return COARSE.map((win, i) => ({ win, score: similarity(whole, windows[i]!) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, REFINE);
 }
@@ -200,6 +203,8 @@ function refine(whole: Signature, other: Integral, starts: Scored[]): number {
 export interface Prepared {
   integral: Integral;
   whole: Signature;
+  /** Every coarse window of this picture, worked out on first use and kept: one frame meets many candidates. */
+  windows?: Signature[];
 }
 
 export function prepare(gray: Gray): Prepared {
@@ -208,10 +213,15 @@ export function prepare(gray: Gray): Prepared {
   return { integral, whole: signature(integral, FULL) };
 }
 
+/** Does the slow part of preparing a picture, so a caller can spread many pictures over many turns. */
+export function warm(picture: Prepared): Signature[] {
+  return (picture.windows ??= COARSE.map((win) => signature(picture.integral, win)));
+}
+
 /** First look, both ways round: their picture inside ours, and ours inside theirs. */
 function firstLook(theirs: Prepared, ours: Prepared) {
-  const inOurs = coarse(theirs.whole, ours.integral);
-  const inTheirs = coarse(ours.whole, theirs.integral);
+  const inOurs = coarse(theirs.whole, ours);
+  const inTheirs = coarse(ours.whole, theirs);
   return { inOurs, inTheirs, score: Math.max(inOurs[0]?.score ?? 0, inTheirs[0]?.score ?? 0) };
 }
 
