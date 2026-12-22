@@ -118,30 +118,33 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
     setStep(json.data.exists ? "password" : "create");
   }
 
-  async function doSignIn() {
-    if (!valid(passwordSchema, { password })) return;
+  /** True once signed in: the button stays busy while the next page loads. */
+  async function doSignIn(): Promise<boolean> {
+    if (!valid(passwordSchema, { password })) return false;
     const result = await signIn(email.trim(), password);
     if (result.error) {
       setFormError(signInErrorMessage(result));
-      return;
+      return false;
     }
     rememberMethod("email");
     toast.success("Welcome back to EVO TV");
     router.push(next ?? "/home");
+    return true;
   }
 
-  async function createAccount() {
-    if (!valid(createSchema, { handle, password, confirmPassword, country, acceptTerms })) return;
-    const result = await signUp({ email: email.trim(), password, name: handle });
+  async function createAccount(): Promise<boolean> {
+    if (!valid(createSchema, { handle, password, confirmPassword, country, acceptTerms })) return false;
+    const result = await signUp({ email: email.trim(), password, name: handle, country });
     if (result.error) {
       // Made in another tab or on another device since we asked.
       if (result.code?.startsWith("USER_ALREADY_EXISTS")) setStep("password");
       setFormError(signInErrorMessage(result));
-      return;
+      return false;
     }
     rememberMethod("email");
     toast.success("Account created");
     router.push(next ?? "/verify-email");
+    return true;
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -149,14 +152,15 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
     if (busy) return;
     setBusy(true);
     setFormError(null);
+    let leaving = false;
     try {
-      if (step === "password") await doSignIn();
-      else if (step === "create") await createAccount();
+      if (step === "password") leaving = await doSignIn();
+      else if (step === "create") leaving = await createAccount();
       else await checkEmail();
     } catch {
       setFormError(signInErrorMessage({}));
     } finally {
-      setBusy(false);
+      if (!leaving) setBusy(false);
     }
   }
 
@@ -230,6 +234,7 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
               autoFocus
               className={FIELD}
               value={email}
+              readOnly={busy}
               onChange={(e) => {
                 setEmail(e.target.value);
                 setFormError(null);

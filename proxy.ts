@@ -14,7 +14,8 @@ const AUTHED_PREFIXES = [
 ];
 const ADMIN_PREFIX = "/admin";
 
-const AUTH_PAGES = ["/login", "/signup", "/onboarding", "/verify-email", "/forgot-password", "/reset-password"];
+// Not /verify-email: the account it verifies is already signed in.
+const AUTH_PAGES = ["/login", "/signup", "/onboarding", "/forgot-password", "/reset-password"];
 
 /* ── CORS for /api/* ────────────────────────────────────────────────── */
 

@@ -46,7 +46,7 @@ interface AuthContextValue {
     password: string,
   ) => Promise<{ error?: string; code?: string; status?: number }>;
   signUp: (
-    input: { email: string; password: string; name: string },
+    input: { email: string; password: string; name: string; country?: string },
   ) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -164,7 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return {};
     },
 
-    async signUp({ email, password, name }) {
+    async signUp({ email, password, name, country }) {
       let botCheck: string;
       try {
         botCheck = await solveBotCheck();
@@ -186,6 +186,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           code: res.error.code,
           status: res.error.status,
         };
+      }
+      // Country lives on the profile. The account exists either way, so a
+      // failure here leaves the default rather than failing the sign-up.
+      if (country) {
+        await fetch("/api/users/me", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ country }),
+        }).catch(() => null);
       }
       await invalidate();
       return {};

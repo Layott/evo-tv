@@ -63,10 +63,16 @@ export function OAuthButtons({
 }) {
   const [active, setActive] = React.useState<ProviderId | null>(null);
 
+  // Back from the provider can restore this page as it was left, still "Opening".
+  React.useEffect(() => {
+    const reset = () => setActive(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
   async function handleProvider(provider: ProviderId, label: string) {
     if (active) return;
     setActive(provider);
-    rememberMethod("google");
     try {
       // Redirects away on success, so nothing after this runs in that case.
       const { error } = await authClient.signIn.social({
@@ -78,7 +84,10 @@ export function OAuthButtons({
           description: "Try again, or continue with email.",
         });
         setActive(null);
+        return;
       }
+      // The redirect is under way; the page is still here to note it.
+      rememberMethod("google");
     } catch {
       toast.error(`Could not sign in with ${label}`);
       setActive(null);
