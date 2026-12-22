@@ -517,8 +517,8 @@ function PaywallOverlay({
         </Badge>
         <h2 className="text-xl font-bold text-white max-w-md">{title}</h2>
         <p className="text-sm text-foreground/80 max-w-md">
-          Upgrade to EVO Premium to unlock film rooms, ad-free streams, and
-          exclusive analysis.
+          This stream is for Premium members, who also get no ad breaks and 720p
+          and 1080p playback.
         </p>
         <Button onClick={onUpgrade} className="bg-amber-500 text-ink hover:bg-amber-400">
           <Unlock className="size-4" />
