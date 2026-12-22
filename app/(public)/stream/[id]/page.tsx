@@ -4,14 +4,15 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import type { Stream, Game, Ad, Vod } from "@/lib/types";
+import type { Stream, Game, Vod } from "@/lib/types";
 import {
   getStreamById,
   getGameById,
-  pickAd,
 } from "@/lib/client";
 import { useAuth } from "@/components/providers";
 import { VideoPlayer } from "@/components/stream/video-player";
+import { PrerollAd, usePreroll } from "@/components/stream/preroll-ad";
+import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { LiveRewindPlayer } from "@/components/stream/live-rewind";
 import { ChannelVideos, useChannelVideos, vodHref } from "@/components/stream/channel-videos";
 import { FillerScreen } from "@/components/stream/filler-screen";
@@ -33,22 +34,18 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Lock, ArrowLeft, Unlock, SkipForward, Play } from "@/components/icons";
+import { Lock, ArrowLeft, Unlock, Play } from "@/components/icons";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 
 export default function StreamPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, isPremium, adFree } = useAuth();
+  const { isPremium, adFree } = useAuth();
   const streamId = params?.id ?? "";
 
   const [stream, setStream] = React.useState<Stream | null | undefined>(undefined);
   const [game, setGame] = React.useState<Game | null>(null);
-  const [ad, setAd] = React.useState<Ad | null>(null);
-  const [adTimeLeft, setAdTimeLeft] = React.useState(5);
-  const [adSkippable, setAdSkippable] = React.useState(false);
-  const [adDone, setAdDone] = React.useState(false);
 
   // Fetch stream + game
   /**
@@ -131,46 +128,8 @@ export default function StreamPage() {
     };
   }, [streamId]);
 
-  // Preroll ad
-  React.useEffect(() => {
-    if (adFree) {
-      setAdDone(true);
-      return;
-    }
-    if (!stream) return;
-    if (stream.isPremium) {
-      // Paywall will be shown; skip ad
-      setAdDone(true);
-      return;
-    }
-    let cancelled = false;
-    pickAd("stream_preroll").then((a: Ad | null) => {
-      if (!cancelled) setAd(a);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [stream, role]);
-
-  // Countdown ad
-  React.useEffect(() => {
-    if (adDone || !ad) return;
-    const interval = setInterval(() => {
-      setAdTimeLeft((t) => {
-        if (t <= 1) {
-          clearInterval(interval);
-          setAdDone(true);
-          return 0;
-        }
-        return t - 1;
-      });
-    }, 1000);
-    const skipTimer = setTimeout(() => setAdSkippable(true), 3000);
-    return () => {
-      clearInterval(interval);
-      clearTimeout(skipTimer);
-    };
-  }, [ad, adDone]);
+  // Preroll ad. A premium stream shows the paywall or goes straight in.
+  const preroll = usePreroll(!adFree && Boolean(stream) && !stream?.isPremium, stream?.id ?? "");
 
   // Loading
   if (stream === undefined) {
@@ -258,7 +217,6 @@ export default function StreamPage() {
   );
 
   const showPaywall = stream.isPremium && !isPremium;
-  const showAd = !showPaywall && ad && !adDone;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-background">
@@ -281,12 +239,12 @@ export default function StreamPage() {
                 title={stream.title}
                 onUpgrade={() => router.push("/upgrade")}
               />
-            ) : showAd && ad ? (
+            ) : !showPaywall && preroll.ad ? (
               <PrerollAd
-                ad={ad}
-                timeLeft={adTimeLeft}
-                skippable={adSkippable}
-                onSkip={() => setAdDone(true)}
+                ad={preroll.ad}
+                timeLeft={preroll.timeLeft}
+                skippable={preroll.skippable}
+                onSkip={preroll.skip}
               />
             ) : offAirChannel && !requiresAuth ? (
               <BroadcastEnded
@@ -381,6 +339,10 @@ export default function StreamPage() {
           </div>
 
           <StreamInfo stream={stream} game={game} />
+
+          {stream.isLive || stream.isMainChannel ? (
+            <WatchTogetherButton targetType="stream" targetId={stream.id} />
+          ) : null}
 
           <ReviewsSection targetType="stream" targetId={stream.id} />
 
@@ -524,42 +486,6 @@ function PaywallOverlay({
           <Unlock className="size-4" />
           Upgrade with Paystack
         </Button>
-      </div>
-    </div>
-  );
-}
-
-function PrerollAd({
-  ad,
-  timeLeft,
-  skippable,
-  onSkip,
-}: {
-  ad: Ad;
-  timeLeft: number;
-  skippable: boolean;
-  onSkip: () => void;
-}) {
-  return (
-    <div className="relative aspect-video w-full bg-black">
-      <MediaImage src={ad.mediaUrl} alt={ad.advertiser} className="absolute inset-0 size-full object-cover" />
-      <div className="absolute top-3 left-3 rounded bg-black px-2 py-1 text-xs font-semibold text-white">
-        Ad · {ad.advertiser}
-      </div>
-      <div className="absolute bottom-3 right-3">
-        {skippable ? (
-          <Button size="sm" onClick={onSkip} className="bg-black/80 text-white hover:bg-black">
-            <SkipForward className="size-4" />
-            Skip ad
-          </Button>
-        ) : (
-          <div className="rounded bg-black px-3 py-1.5 text-xs text-white">
-            Skip in {Math.max(0, 3 - (5 - timeLeft))}s
-          </div>
-        )}
-      </div>
-      <div className="absolute bottom-3 left-3 rounded bg-black px-2 py-1 text-xs text-white">
-        Resumes in {timeLeft}s
       </div>
     </div>
   );

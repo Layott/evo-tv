@@ -2,15 +2,10 @@ import "server-only";
 import { redisClient } from "@/lib/sse/bus";
 import { hit } from "@/lib/playout/rate-limit";
 
-/**
- * A fixed window shared by every process when Valkey is there (R59), counted in
- * this process otherwise: a broker that is down must not open the limit.
- */
-export async function hitShared(
-  key: string,
-  limit: number,
-  windowMs: number,
-): Promise<{ ok: true } | { ok: false; retryAfterSec: number }> {
+export type RateResult = { ok: true } | { ok: false; retryAfterSec: number };
+
+/** A fixed window shared by every container through Valkey, or counted in this process without it (R59). */
+export async function hitShared(key: string, limit: number, windowMs: number): Promise<RateResult> {
   const redis = redisClient();
   if (redis) {
     try {
@@ -22,7 +17,7 @@ export async function hitShared(
       const ttl = await redis.pttl(key);
       return { ok: false, retryAfterSec: Math.max(1, Math.ceil(ttl / 1000)) };
     } catch {
-      /* fall through to the in-process count */
+      // A broker that is down must not open the limit: count in this process instead.
     }
   }
   return hit(key, limit, windowMs);

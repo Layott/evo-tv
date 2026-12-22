@@ -1,5 +1,5 @@
 import "server-only";
-import { hitShared } from "@/lib/http/rate-limit";
+import { hitShared } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/api/audit-diff";
 
 /** Every request that names a code counts, so codes cannot be found by trying (R59). */
