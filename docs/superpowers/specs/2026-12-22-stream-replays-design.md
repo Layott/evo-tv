@@ -86,8 +86,8 @@ Sinks: `s3` (Spaces, production) and `fs` (local uploads folder, development).
 ## Non-goals (this build)
 
 - Chat replay beside the recording.
-- Automatic deletion of old replays. Storage is about 2.7 GB per broadcast hour (5 GB with 1080p); the Spaces
-  plan covers 250 GB, then 2 US cents per GB. A retention rule is for the owner to set later.
+- Automatic deletion of old replays. Owner, 22 December 2026: "The replays are kept forever." Storage is about
+  2.7 GB per broadcast hour (5 GB with 1080p); the Spaces plan covers 250 GB, then 2 US cents per GB.
 - Recording the 24/7 channel (owner decision).
 
 ## Cost and risk

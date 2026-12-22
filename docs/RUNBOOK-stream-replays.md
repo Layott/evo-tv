@@ -51,8 +51,8 @@ open recording is finished with what it has after 10 minutes (`FINALIZE_TIMEOUT_
 ## Cost
 
 Storage is the sum of the rungs: about 2.7 GB per broadcast hour without 1080p, about 5 GB with it. The Spaces
-plan includes 250 GB, then 2 US cents per GB per month. Replays are not deleted automatically; deleting one in the
-Library stops it playing but keeps its files. A retention rule is the owner's decision.
+plan includes 250 GB, then 2 US cents per GB per month. Replays are kept forever (owner, 22 December 2026: "The
+replays are kept forever."); deleting one in the Library stops it playing but keeps its files.
 
 ## Troubleshooting
 
