@@ -1,0 +1,52 @@
+import "server-only";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { setCookieCache, setSessionCookie } from "better-auth/cookies";
+import { log } from "@/lib/log";
+import type { Proof } from "./invite-proof";
+
+const PASSWORD_PATHS = ["/sign-in/email", "/sign-up/email"];
+const CODE_PATH = "/email-otp/verify-email";
+
+/**
+ * After anybody signs up or in: apply a role invitation waiting for them.
+ *
+ * Also rewrites the session cookie, which caches the user for five minutes and
+ * would otherwise keep saying "user" to the person who was just made staff.
+ * Never fails a sign-in.
+ */
+export const invitationHook = createAuthMiddleware(async (ctx) => {
+  try {
+    const fresh = ctx.context.newSession;
+    let current = fresh;
+    let proof: Proof = PASSWORD_PATHS.includes(ctx.path) ? "password" : "other";
+
+    if (ctx.path === CODE_PATH) {
+      if (ctx.context.returned instanceof Error) return;
+      current = fresh ?? (await getSessionFromCtx(ctx));
+      const verified = (ctx.body as { email?: string } | undefined)?.email?.toLowerCase();
+      // Only the account that is signed in and was just verified counts.
+      if (!current || current.user.email !== verified) return;
+      if (!fresh) proof = "inbox_code_in_session";
+    }
+    if (!current) return;
+
+    // Loaded here, like the other auth hooks, so importing the auth config stays light.
+    const { applyInvitation, INVITE_COOKIE } = await import("./role-grants");
+    const result = await applyInvitation({
+      userId: current.user.id,
+      token: ctx.getCookie(INVITE_COOKIE),
+      proof,
+    });
+    if (!result.applied) return;
+
+    const data = { session: current.session, user: { ...current.user, role: result.role } };
+    const rememberMe = (ctx.body as { rememberMe?: boolean } | undefined)?.rememberMe;
+    if (fresh) await setSessionCookie(ctx, data, rememberMe === false);
+    else await setCookieCache(ctx, data, false);
+  } catch (err) {
+    log.error("role.invite.apply_failed", {
+      path: ctx.path,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});

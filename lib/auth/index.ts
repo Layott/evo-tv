@@ -6,6 +6,8 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { db } from "@/lib/db";
 import * as schema from "@/db/schema";
 import { isAccountBlocked } from "@/lib/sanctions";
+import { botCheckHook } from "./bot-check-hook";
+import { invitationHook } from "./invitation-hook";
 import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
@@ -86,6 +88,9 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     autoSignIn: true,
   },
+  // Sign-up is refused without a solved bot check (R68).
+  // A waiting role invitation is applied once somebody is in.
+  hooks: { before: botCheckHook, after: invitationHook },
   // Phase 8.1 SSO providers. Each block activates only when both env vars
   // are present - keeps the auth instance bootable without creds in dev.
   socialProviders: {
@@ -258,6 +263,9 @@ export const auth = betterAuth({
       otpLength: 6,
       expiresIn: 600, // 10 minutes
       sendVerificationOnSignUp: true,
+      // Signing in by code must not create an account: that would be a second
+      // way to sign up, with no bot check on it.
+      disableSignUp: true,
       async sendVerificationOTP({ email, otp, type }) {
         const { subject, text, html } = renderOtpEmail({ otp, type });
         await sendEmail({ to: email, subject, text, html });

@@ -1,4 +1,6 @@
+import * as React from "react";
 import Link from "next/link";
+import { InviteNotice } from "@/components/auth/invite-notice";
 import { BrandMark } from "@/components/shell/brand-mark";
 
 import type { Metadata } from "next";
@@ -36,7 +38,12 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </Link>
         </header>
         <main className="flex flex-1 items-center justify-center px-4 pb-10">
-          <div className="w-full max-w-md">{children}</div>
+          <div className="w-full max-w-md">
+            <React.Suspense fallback={null}>
+              <InviteNotice />
+            </React.Suspense>
+            {children}
+          </div>
         </main>
         {/* Signing up is the moment the terms start applying, so both links
             belong on this page rather than only in the landing footer. */}

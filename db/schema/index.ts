@@ -23,3 +23,4 @@ export * from "./app_releases";
 export * from "./playout";
 export * from "./recordings";
 export * from "./reviews";
+export * from "./role_invitations";

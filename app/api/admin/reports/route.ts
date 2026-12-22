@@ -8,7 +8,7 @@ import { reviewsByIds } from "@/lib/reviews/service";
 const querySchema = z.object({
   status: z.enum(["open", "resolved", "dismissed"]).optional(),
   targetType: z
-    .enum(["stream", "vod", "clip", "user", "chat_message", "party"])
+    .enum(["stream", "vod", "clip", "user", "chat_message", "party", "review"])
     .optional(),
   category: z
     .enum([

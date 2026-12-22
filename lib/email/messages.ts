@@ -294,3 +294,58 @@ export function announcementEmail(input: {
       "You are getting this because you have an EVO TV account. Turn announcements off in Settings, Notifications.",
   });
 }
+
+/* ── Roles ────────────────────────────────────────────────────────────── */
+
+// `grantedBy` is a name somebody typed, so it only goes in rows, which the
+// layout escapes.
+export function roleGrantedEmail(input: {
+  roleLabel: string;
+  summary: string;
+  grantedBy: string;
+  url: string;
+}): RenderedEmail {
+  return render(`Your EVO TV role is now ${input.roleLabel}`, {
+    preheader: `Your account has the ${input.roleLabel} role.`,
+    heading: `You are now ${input.roleLabel}`,
+    blocks: [
+      {
+        rows: [
+          { label: "Role", value: input.roleLabel },
+          { label: "Granted by", value: input.grantedBy },
+        ],
+      },
+      { text: input.summary },
+      { cta: { label: "Sign in", url: input.url } },
+      { text: "If you were already signed in, sign out and back in to see it." },
+    ],
+    footnote: "You are getting this because the role on your EVO TV account changed.",
+  });
+}
+
+export function roleInvitationEmail(input: {
+  roleLabel: string;
+  summary: string;
+  grantedBy: string;
+  url: string;
+  days: number;
+}): RenderedEmail {
+  return render(`You are invited to EVO TV as ${input.roleLabel}`, {
+    preheader: `Open your account to get the ${input.roleLabel} role.`,
+    heading: `Join EVO TV as ${input.roleLabel}`,
+    blocks: [
+      {
+        rows: [
+          { label: "Role", value: input.roleLabel },
+          { label: "Invited by", value: input.grantedBy },
+        ],
+      },
+      { text: input.summary },
+      {
+        text: "Open your account with this email address, using the button below. The role is added for you.",
+      },
+      { cta: { label: "Open your account", url: input.url } },
+    ],
+    footnote: `This link works for ${input.days} days. If you did not expect it, ignore this message.`,
+  });
+}

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Profile, Role } from "@/lib/types";
 import { authClient } from "@/lib/auth/client";
+import { BOT_CHECK_HEADER, solveBotCheck } from "@/lib/bot-check/client";
 import { isPremiumViewer, isStaff } from "@/lib/auth/entitlements";
 import {
   getActiveSubscription,
@@ -43,7 +44,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (
     input: { email: string; password: string; name: string },
-  ) => Promise<{ error?: string }>;
+  ) => Promise<{ error?: string; code?: string }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -155,8 +156,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
 
     async signUp({ email, password, name }) {
-      const res = await authClient.signUp.email({ email, password, name });
-      if (res.error) return { error: res.error.message ?? "Sign up failed" };
+      let botCheck: string;
+      try {
+        botCheck = await solveBotCheck();
+      } catch {
+        return {
+          error: "We could not check that you are not a bot. Try again.",
+          code: "BOT_CHECK_FAILED",
+        };
+      }
+      const res = await authClient.signUp.email({
+        email,
+        password,
+        name,
+        fetchOptions: { headers: { [BOT_CHECK_HEADER]: botCheck } },
+      });
+      if (res.error) {
+        return { error: res.error.message ?? "Sign up failed", code: res.error.code };
+      }
       await invalidate();
       return {};
     },

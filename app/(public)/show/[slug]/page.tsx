@@ -176,9 +176,12 @@ export default async function ShowPage({
     .slice(0, 6);
 
   const viewer = row ? await getCurrentUser() : null;
+  // A failed reviews read leaves the section to load itself; it never takes the show down.
   const reviewPage = row
-    ? await getReviewPage({ targetType: "show", targetId: row.id, viewerId: viewer?.id ?? null })
-    : null;
+    ? await getReviewPage({ targetType: "show", targetId: row.id, viewerId: viewer?.id ?? null }).catch(
+        () => undefined,
+      )
+    : undefined;
   const seoReviews = row ? await reviewsForSeo("show", row.id) : null;
 
   const facts: { label: string; value: string }[] = [];
@@ -368,7 +371,7 @@ export default async function ShowPage({
         </section>
       ) : null}
 
-      {row && reviewPage ? (
+      {row ? (
         <ReviewsSection targetType="show" targetId={row.id} initial={reviewPage} />
       ) : null}
 
