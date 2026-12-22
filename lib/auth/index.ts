@@ -9,7 +9,14 @@ import * as schema from "@/db/schema";
 import { isAccountBlocked } from "@/lib/sanctions";
 import { requireBotCheck } from "./bot-check-hook";
 import { BOT_CHECK_HEADER } from "@/lib/bot-check";
-import { CODE_ATTEMPTS, CODE_LIFETIME_SEC, codeAfter, codeBefore } from "./email-code";
+import {
+  CODE_ATTEMPTS,
+  CODE_LIFETIME_SEC,
+  codeAfter,
+  codeBefore,
+  dropUnprovenPassword,
+  signupCountry,
+} from "./email-code";
 import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, signupCodeEmail, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
@@ -76,6 +83,18 @@ async function sendSignupCode(email: string): Promise<void> {
   await auth.api.sendVerificationOTP({ body: { email, type: "email-verification" } });
 }
 
+/** Profiles are written by their own service; a miss leaves the default. */
+async function saveSignupCountry(ctx: Parameters<typeof signupCountry>[0]): Promise<void> {
+  const found = signupCountry(ctx);
+  if (!found) return;
+  try {
+    const { updateProfile } = await import("@/lib/api/users");
+    await updateProfile(found.userId, { country: found.country });
+  } catch (err) {
+    console.warn("[auth] sign-up country not saved", err);
+  }
+}
+
 export const auth = betterAuth({
   baseURL: AUTH_BASE_URL,
   ...(TRUSTED_ORIGINS.length > 0 ? { trustedOrigins: TRUSTED_ORIGINS } : {}),
@@ -102,6 +121,8 @@ export const auth = betterAuth({
      */
     requireEmailVerification: true,
     minPasswordLength: 8,
+    // A reset is what somebody does when another person has the account.
+    revokeSessionsOnPasswordReset: true,
   },
   // Sign-up is refused without a solved bot check (R68). Then SIGN-UP CODE.
   hooks: {
@@ -111,6 +132,7 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       await codeAfter(ctx, sendSignupCode);
+      await saveSignupCountry(ctx);
     }),
   },
   // Phase 8.1 SSO providers. Each block activates only when both env vars
@@ -293,6 +315,8 @@ export const auth = betterAuth({
       otpLength: 6,
       expiresIn: CODE_LIFETIME_SEC,
       allowedAttempts: CODE_ATTEMPTS,
+      // Never readable in the database (R63).
+      storeOTP: "encrypted",
       sendVerificationOnSignUp: true,
       // Signing in by code must not create an account: that would be a second
       // way to sign up, with no bot check on it.
@@ -315,6 +339,13 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account, ctx) => {
+          await dropUnprovenPassword(account, ctx);
+        },
+      },
+    },
     session: {
       create: {
         before: async (session) => {

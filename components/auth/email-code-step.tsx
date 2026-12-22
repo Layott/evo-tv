@@ -14,12 +14,10 @@ const RESEND_COOLDOWN = 30;
 /** The last step of creating an account: the 6 digit code from the email. */
 export function EmailCodeStep({
   email,
-  country,
   onVerified,
   onChangeEmail,
 }: {
   email: string;
-  country?: string;
   onVerified: () => void;
   onChangeEmail: () => void;
 }) {
@@ -43,7 +41,7 @@ export function EmailCodeStep({
     setError(null);
     setNotice(null);
     try {
-      const result = await verifyEmailCode(email, code, country);
+      const result = await verifyEmailCode(email, code);
       if (!result.error) {
         // Stays busy while the next page loads.
         onVerified();

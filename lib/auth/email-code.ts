@@ -36,9 +36,34 @@ function emailOf(body: unknown): string | null {
 }
 
 export async function codeBefore(ctx: HookContext): Promise<void> {
-  if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email-otp") return;
+  // The emailed link is the other way to mark an address verified. Anyone could
+  // ask for one to be sent for an account they registered on somebody else's
+  // address, and one click would verify it. Sign-up uses the code, and the
+  // change of email flow sends its links without this endpoint.
+  if (ctx.path === "/send-verification-email") {
+    throw new APIError("NOT_FOUND", { code: "NOT_FOUND", message: "Not found." });
+  }
+  const sending =
+    ctx.path === "/email-otp/send-verification-otp" &&
+    (ctx.body as { type?: unknown } | undefined)?.type === "email-verification";
+  if (!sending && ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email-otp") return;
   const email = emailOf(ctx.body);
   if (!email) return;
+
+  if (sending) {
+    // One code per address every 30 seconds, however many places ask. A new
+    // code also resets the five tries, so this paces guessing too.
+    const last = await ctx.context.internalAdapter.findVerificationValue(
+      `email-verification-otp-${email}`,
+    );
+    if (last && isFresh(last)) {
+      throw new APIError("TOO_MANY_REQUESTS", {
+        code: "CODE_JUST_SENT",
+        message: "A code was just sent.",
+      });
+    }
+    return;
+  }
   const found = await ctx.context.internalAdapter.findUserByEmail(email);
   if (!found) return;
 
@@ -89,4 +114,54 @@ export function isFresh(code: StoredCode, now = Date.now()): boolean {
     code.expiresAt.getTime() > now &&
     now - code.createdAt.getTime() < CODE_COOLDOWN_SEC * 1000
   );
+}
+
+interface LinkContext {
+  context: {
+    internalAdapter: {
+      findUserById(id: string): Promise<{ emailVerified: boolean } | null>;
+      findAccounts(userId: string): Promise<{ id: string; providerId: string }[]>;
+      deleteAccount(id: string): Promise<unknown>;
+      deleteSessions(userId: string): Promise<unknown>;
+    };
+  };
+}
+
+/**
+ * Google (or Apple) is about to be attached to an account nobody has proved the
+ * address of. Whoever set its password may not own the address, and Better Auth
+ * is about to mark it verified, which would let that password in. So the
+ * password and any sessions go first. The owner signs in with Google, and can
+ * set a password again through forgot password.
+ */
+export async function dropUnprovenPassword(
+  account: { userId: string; providerId: string },
+  ctx: LinkContext | null,
+): Promise<void> {
+  if (account.providerId === "credential" || !ctx) return;
+  const adapter = ctx.context.internalAdapter;
+  const user = await adapter.findUserById(account.userId);
+  if (!user || user.emailVerified) return;
+  for (const existing of await adapter.findAccounts(account.userId)) {
+    if (existing.providerId === "credential") await adapter.deleteAccount(existing.id);
+  }
+  await adapter.deleteSessions(account.userId);
+}
+
+/**
+ * The country typed at sign-up, saved with the account then, so it is there
+ * however and whenever the address is verified later.
+ */
+export function signupCountry(ctx: {
+  path?: string;
+  body?: unknown;
+  context: { returned?: unknown };
+}): { userId: string; country: string } | null {
+  if (ctx.path !== "/sign-up/email" || ctx.context.returned instanceof APIError) return null;
+  const country = (ctx.body as { country?: unknown } | undefined)?.country;
+  const userId = (ctx.context.returned as { user?: { id?: unknown } } | undefined)?.user?.id;
+  if (typeof country !== "string" || !/^[A-Z]{2}$/.test(country) || typeof userId !== "string") {
+    return null;
+  }
+  return { userId, country };
 }

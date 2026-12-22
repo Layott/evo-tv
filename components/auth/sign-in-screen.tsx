@@ -124,8 +124,7 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
     if (!valid(passwordSchema, { password })) return false;
     const result = await signIn(email.trim(), password);
     if (result.code === "EMAIL_NOT_VERIFIED") {
-      // The server has just sent a code. The country was never asked here.
-      setCountry("");
+      // The server has just sent a code.
       setStep("code");
       return false;
     }
@@ -152,10 +151,15 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
     return false;
   }
 
-  function onVerified() {
+  async function onVerified() {
     rememberMethod("email");
     toast.success("Email verified");
-    router.push(next ?? "/onboarding");
+    if (next) return router.push(next);
+    // Somebody who only had to verify may have finished onboarding long ago.
+    const me = await fetch("/api/users/me", { credentials: "include" })
+      .then((res) => res.json())
+      .catch(() => null);
+    router.push(me?.user?.onboardedAt ? "/home" : "/onboarding");
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -198,7 +202,6 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
     return (
       <EmailCodeStep
         email={email.trim()}
-        country={country || undefined}
         onVerified={onVerified}
         onChangeEmail={() => {
           setEmail("");

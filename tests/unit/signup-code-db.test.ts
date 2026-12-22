@@ -202,6 +202,84 @@ run("sign-up code (database)", () => {
     expect(await userOf(email)).toBeUndefined();
   });
 
+  it("saves the country with the account, and keeps the code unreadable", async () => {
+    const email = address("country");
+    await post("/sign-up/email", { email, password: PASSWORD, name: "tester", country: "GH" });
+    const [profile] = await db
+      .select()
+      .from(schema.profiles)
+      .where(orm.eq(schema.profiles.userId, (await userOf(email))!.id));
+    expect(profile?.country).toBe("GH");
+    const [stored] = await db
+      .select()
+      .from(schema.verification)
+      .where(orm.eq(schema.verification.identifier, `email-verification-otp-${email}`));
+    expect(stored!.value).not.toContain(lastCode(email));
+  });
+
+  it("sends one code per address every 30 seconds", async () => {
+    const email = address("cooldown");
+    await signUp(email);
+    const again = () =>
+      post("/email-otp/send-verification-otp", { email, type: "email-verification" });
+    const res = await again();
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe("CODE_JUST_SENT");
+    await age(email, { createdAt: new Date(Date.now() - 31_000) });
+    expect((await again()).status).toBe(200);
+    expect(codesFor(email)).toHaveLength(2);
+  });
+
+  it("offers no way to send a verification link", async () => {
+    const email = address("link");
+    await signUp(email);
+    const res = await post("/send-verification-email", { email });
+    expect(res.status).toBe(404);
+    expect(codesFor(email)).toHaveLength(1);
+  });
+
+  it("revokes the other sessions when the password is reset", async () => {
+    const email = address("reset");
+    await signUp(email);
+    await verify(email, lastCode(email));
+    expect(await sessionsOf(email)).toBe(1);
+    await post("/email-otp/send-verification-otp", { email, type: "forget-password" });
+    const res = await post("/email-otp/reset-password", {
+      email,
+      otp: lastCode(email),
+      password: "another-long-one",
+    });
+    expect(res.status).toBe(200);
+    expect(await sessionsOf(email)).toBe(0);
+  });
+
+  async function google(email: string) {
+    const ctx = await auth.$context;
+    const provider = ctx.socialProviders.find((p) => p.id === "google")!;
+    Object.assign(provider, { verifyIdToken: async () => true });
+    vi.spyOn(provider, "getUserInfo").mockImplementation((async () => ({
+      user: { id: `g-${email}`, email, name: "G", emailVerified: true },
+      data: {},
+    })) as never);
+    return post("/sign-in/social", { provider: "google", idToken: { token: "t" } });
+  }
+
+  it("drops a password nobody proved when Google takes the account", async () => {
+    const email = address("hijack");
+    await signUp(email);
+    expect((await google(email)).status).toBe(200);
+    expect((await userOf(email))!.emailVerified).toBe(true);
+    expect((await signIn(email)).status).toBe(401);
+  });
+
+  it("keeps a proven password when Google is added", async () => {
+    const email = address("proven");
+    await signUp(email);
+    await verify(email, lastCode(email));
+    expect((await google(email)).status).toBe(200);
+    expect((await signIn(email)).status).toBe(200);
+  });
+
   it("leaves Google alone: verified, signed in, no code", async () => {
     const email = address("google");
     const ctx = await auth.$context;

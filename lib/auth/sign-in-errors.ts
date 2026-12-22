@@ -11,6 +11,7 @@ const SENTENCES: Record<string, string> = {
   BOT_CHECK_REQUIRED: "We could not check that you are not a bot. Try again.",
   BOT_CHECK_FAILED: "We could not check that you are not a bot. Try again.",
   EMAIL_NOT_VERIFIED: "Verify your email first. Enter the code we sent you.",
+  CODE_JUST_SENT: "We just sent a code. Wait 30 seconds, then ask again.",
   INVALID_OTP: "That code is not right. Check it and try again.",
   OTP_EXPIRED: "That code has expired. Request a new one.",
   TOO_MANY_ATTEMPTS: "Too many wrong codes. Request a new one.",
