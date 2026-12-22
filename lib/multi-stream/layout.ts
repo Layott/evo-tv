@@ -47,6 +47,17 @@ export function toggleBig(layout: Layout, id: string): Layout {
   return layout.bigId === id ? { ...layout, bigId: null } : { ...layout, bigId: id, soundId: id };
 }
 
+/**
+ * A stream asked for by name ("Watch several" on its page) joins with the sound.
+ * On a full screen it takes the last place rather than being silently ignored.
+ */
+export function bringIn(layout: Layout, id: string, limit: number): Layout {
+  if (layout.ids.includes(id)) return giveSound(layout, id);
+  if (layout.ids.length < limit) return giveSound(addStream(layout, id, limit), id);
+  const last = layout.ids[limit - 1];
+  return last ? giveSound(swapStream(layout, last, id), id) : layout;
+}
+
 /** Never more tiles than the device allows. */
 export function clampLayout(layout: Layout, limit: number): Layout {
   return layout.ids.slice(limit).reduce(removeStream, layout);

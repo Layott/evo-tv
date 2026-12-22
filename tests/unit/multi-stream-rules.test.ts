@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addStream,
+  bringIn,
   clampLayout,
   EMPTY_LAYOUT,
   giveSound,
@@ -63,6 +64,12 @@ describe("sound and focus", () => {
   it("carries sound and size over to a swapped in stream", () => {
     const l = swapStream(toggleBig(fill(["a", "b"]), "a"), "a", "c");
     expect(l).toEqual({ ids: ["c", "b"], soundId: "c", bigId: "c" });
+  });
+
+  it("brings in a stream asked for by name, even on a full screen", () => {
+    expect(bringIn(fill(["a"]), "b", 2)).toMatchObject({ ids: ["a", "b"], soundId: "b" });
+    expect(bringIn(fill(["a", "b"], 2), "c", 2)).toMatchObject({ ids: ["a", "c"], soundId: "c" });
+    expect(bringIn(fill(["a", "b"]), "b", 2)).toMatchObject({ ids: ["a", "b"], soundId: "b" });
   });
 
   it("remembers the layout but only brings back what is still live and fits", () => {

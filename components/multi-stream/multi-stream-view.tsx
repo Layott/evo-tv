@@ -11,6 +11,7 @@ import { Maximize, Minimize, Plus, Volume2, VolumeX, X } from "@/components/icon
 import { apiGet } from "@/lib/client/_fetch";
 import {
   addStream,
+  bringIn,
   clampLayout,
   EMPTY_LAYOUT,
   giveSound,
@@ -30,8 +31,9 @@ import { cn } from "@/lib/utils";
 const STORAGE_KEY = "evotv.multiStream";
 const REFRESH_MS = 30_000;
 
-function useDeviceClass(): DeviceClass {
-  const [device, setDevice] = React.useState<DeviceClass>("phone");
+/** Null until the screen has been measured, so nothing is trimmed to the phone limit by mistake. */
+function useDeviceClass(): DeviceClass | null {
+  const [device, setDevice] = React.useState<DeviceClass | null>(null);
   React.useEffect(() => {
     const wide = window.matchMedia("(min-width: 768px) and (min-height: 500px)");
     const apply = () => setDevice(wide.matches ? "desktop" : "phone");
@@ -52,7 +54,7 @@ export function MultiStreamView() {
     refetchInterval: REFRESH_MS,
   });
   const access = home.data?.access;
-  const limit = home.data?.limits[device] ?? 0;
+  const limit = device ? (home.data?.limits[device] ?? 0) : 0;
 
   // A stream going on or off air shows here without a refresh.
   React.useEffect(() => {
@@ -70,12 +72,18 @@ export function MultiStreamView() {
   const [swapping, setSwapping] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (restored || !home.data?.access.allowed) return;
+    if (restored || limit === 0 || !home.data?.access.allowed) return;
     const liveIds = home.data.live.map((s) => s.id);
     let next = restoreLayout(window.localStorage.getItem(STORAGE_KEY), liveIds, limit);
     // "Watch several" on a stream page brings that stream along.
-    const added = new URLSearchParams(window.location.search).get("add");
-    if (added && liveIds.includes(added)) next = giveSound(addStream(next, added, limit), added);
+    const url = new URL(window.location.href);
+    const added = url.searchParams.get("add");
+    if (added) {
+      if (liveIds.includes(added)) next = bringIn(next, added, limit);
+      // Used once: a reload must not bring back a stream the viewer removed.
+      url.searchParams.delete("add");
+      window.history.replaceState(window.history.state, "", url);
+    }
     setLayout(next);
     setRestored(true);
   }, [restored, home.data, limit]);
@@ -92,9 +100,9 @@ export function MultiStreamView() {
   const tiles = useQuery({
     queryKey: ["multi-stream", "tiles", [...ids].sort().join(","), device],
     queryFn: async () =>
-      (await apiGet<{ data: { tiles: Tile[] } }>("/api/multi-stream/tiles", { ids: ids.join(","), device }))!.data
+      (await apiGet<{ data: { tiles: Tile[] } }>("/api/multi-stream/tiles", { ids: ids.join(","), device: device! }))!.data
         .tiles,
-    enabled: Boolean(access?.allowed) && ids.length > 0,
+    enabled: Boolean(access?.allowed) && ids.length > 0 && device !== null,
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
   });
@@ -110,7 +118,8 @@ export function MultiStreamView() {
     );
   }
 
-  if (home.isError || !home.data) {
+  // A failed background refresh keeps what is playing; only a first load can fail here.
+  if (!home.data) {
     return (
       <Shell>
         <Notice title="Multi-stream did not load" text="Check your connection and try again.">
