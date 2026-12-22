@@ -1,3 +1,4 @@
+import { Notice } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { and, count, eq, sql } from "drizzle-orm";
 
@@ -89,11 +90,11 @@ async function BillingBody() {
       <HowTo page="billing" />
 
       {!takingRealMoney ? (
-        <p className="rounded-xl bg-amber-500/15 p-4 text-sm text-amber-100">
+        <Notice tone="warning">
           The payment processor is set to <strong>{provider}</strong>, not
           Paystack. Checkout refuses to run in production with anything else, so
           nobody can buy anything until this is corrected on the server.
-        </p>
+        </Notice>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">

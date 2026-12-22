@@ -291,7 +291,7 @@ export function StreamInfo({ stream, game }: StreamInfoProps) {
                 className={cn(
                   "rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
                   reason === r.value
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500 text-ink"
                     : "bg-card/60 text-foreground/80 hover:bg-card",
                 )}
               >

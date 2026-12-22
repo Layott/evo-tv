@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberResetEmail } from "@/lib/auth/reset-email";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,7 +61,11 @@ export default function ForgotPasswordPage() {
     });
     // Carry the address forward so the reset screen does not ask for it twice.
     setTimeout(
-      () => router.push(`/reset-password?email=${encodeURIComponent(values.email)}`),
+      () => {
+        // Carried in this tab only: an address in a URL ends up in history and logs.
+        rememberResetEmail(values.email);
+        router.push("/reset-password");
+      },
       1200,
     );
   };
@@ -68,7 +73,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-3 text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-sky-500/25 text-sky-100">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-sky-400">
           {sent ? (
             <CheckCircle2 className="size-6 text-sky-400" />
           ) : (

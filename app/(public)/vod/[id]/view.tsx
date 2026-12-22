@@ -259,7 +259,7 @@ export default function VodPage() {
                 </>
               ) : null}
               {vod.isPremium && (
-                <Badge className="bg-amber-500 text-ink">Premium</Badge>
+                <Badge className="bg-sky-500 text-ink">Premium</Badge>
               )}
             </div>
           </div>
@@ -450,7 +450,7 @@ function PaywallOverlay({
     <div className="relative aspect-video w-full">
       <MediaImage src={thumb} alt={title} className="absolute inset-0 size-full object-cover opacity-40" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center">
-        <Badge className="bg-amber-500 text-ink">
+        <Badge className="bg-sky-500 text-ink">
           <Lock className="size-3" />
           Premium VOD
         </Badge>
@@ -460,7 +460,7 @@ function PaywallOverlay({
         </p>
         <Button
           onClick={onUpgrade}
-          className="bg-amber-500 text-ink hover:bg-amber-400"
+          className="bg-sky-500 text-ink hover:bg-sky-400"
         >
           <Unlock className="size-4" />
           Upgrade with Paystack

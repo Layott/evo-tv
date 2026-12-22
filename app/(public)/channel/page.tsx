@@ -142,7 +142,7 @@ export default function ChannelPage() {
         </button>
       </div>
 
-      <section className="relative overflow-hidden rounded-2xl bg-sky-500/10">
+      <section className="relative overflow-hidden rounded-2xl bg-card">
         <div className="relative grid gap-6 p-6 md:grid-cols-[2fr,1fr] md:p-8">
           <div>
             <div className="mb-3 inline-flex items-center gap-2">
@@ -155,10 +155,10 @@ export default function ChannelPage() {
                   Off air
                 </span>
               )}
-              <span className="rounded-md bg-sky-500/25 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+              <span className="rounded-md bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-ink">
                 Flagship
               </span>
-              <span className="rounded-md bg-card/80 px-2 py-0.5 text-[10px] text-muted-foreground">
+              <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                 24 / 7
               </span>
             </div>
@@ -233,7 +233,7 @@ export default function ChannelPage() {
                    than weight, and the ring is banned besides. */
                 className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors ${
                   following
-                    ? "bg-sky-500/25 text-sky-100 hover:bg-sky-500/35"
+                    ? "bg-sky-500 text-ink hover:bg-sky-400"
                     : "bg-input/40 text-foreground hover:bg-input/60 hover:text-sky-300"
                 }`}
               >
@@ -336,7 +336,7 @@ export default function ChannelPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-80" />
                     {typeof s.viewerCount === "number" ? (
-                      <div className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-paper">
+                      <div className="absolute right-2 top-2 rounded-md bg-black px-1.5 py-0.5 text-[10px] text-paper">
                         {fmtViewers(s.viewerCount)}
                       </div>
                     ) : null}
@@ -391,7 +391,7 @@ export default function ChannelPage() {
               className="group rounded-xl bg-card/60 p-4 transition-colors hover:bg-card"
             >
               <div className="mb-2 flex items-center gap-2 text-[10px] text-muted-foreground">
-                <span className="rounded-md bg-sky-500/25 px-1.5 py-0.5 text-sky-100">
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-foreground">
                   Tier {e.tier.toUpperCase()}
                 </span>
                 {new Date(e.startsAt).toLocaleDateString()}

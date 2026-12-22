@@ -39,7 +39,7 @@ function Row({ team, score, win, played }: { team: Team | undefined; score: numb
   return (
     <div
       className={`flex items-center gap-2 px-3 py-2 text-sm ${
-        win ? "bg-sky-500/5 text-sky-300" : "text-foreground"
+        win ? "bg-muted text-sky-300" : "text-foreground"
       }`}
     >
       {team ? (

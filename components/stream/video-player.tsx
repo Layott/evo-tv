@@ -971,7 +971,7 @@ export function VideoPlayer({
            * badge row still starts at the left edge and a centred pill still
            * crowds it on a narrow screen.
            */
-          className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/80 px-4 py-2 text-sm font-medium text-white hover:bg-black sm:top-4"
+          className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black px-4 py-2 text-sm font-medium text-white hover:bg-black sm:top-4"
         >
           <VolumeX className="size-4" />
           Tap for sound
@@ -992,10 +992,10 @@ export function VideoPlayer({
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-6">
           <div
             key={captionLineIndex}
-            className="max-w-2xl rounded bg-black/80 px-3 py-1.5 text-center text-sm text-white animate-in fade-in slide-in-from-bottom-1 duration-300 sm:text-base"
+            className="max-w-2xl rounded bg-black px-3 py-1.5 text-center text-sm text-white animate-in fade-in slide-in-from-bottom-1 duration-300 sm:text-base"
           >
             {captionSelection === "auto" ? (
-              <span className="mr-2 rounded bg-amber-500/30 px-1 text-[10px] text-amber-200">
+              <span className="mr-2 rounded bg-neutral-700 px-1 text-[10px] text-white">
                 AUTO
               </span>
             ) : null}

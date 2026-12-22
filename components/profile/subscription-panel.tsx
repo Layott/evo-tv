@@ -22,9 +22,9 @@ export function SubscriptionPanel({ subscription }: Props) {
 
   if (!subscription) {
     return (
-      <div className="rounded-2xl bg-amber-500/15 p-6">
+      <div className="rounded-2xl bg-card p-6">
         <div className="flex items-start gap-3">
-          <Unlock className="mt-1 size-6 text-amber-400" />
+          <Unlock className="mt-1 size-6 text-sky-400" />
           <div className="flex-1">
             <h3 className="text-lg font-semibold text-foreground">
               Go Premium
@@ -34,7 +34,7 @@ export function SubscriptionPanel({ subscription }: Props) {
             </p>
             <Button
               asChild
-              className="mt-4 bg-amber-500 text-ink hover:bg-amber-600"
+              className="mt-4 bg-sky-500 text-ink hover:bg-sky-600"
             >
               <Link href="/upgrade">
                 Upgrade{premium ? ` for ${formatNgn(premium.priceNgn)}` : ""}
@@ -46,15 +46,15 @@ export function SubscriptionPanel({ subscription }: Props) {
     );
   }
   return (
-    <div className="rounded-2xl bg-sky-500/15 p-6">
+    <div className="rounded-2xl bg-card p-6">
       <div className="flex items-start gap-3">
-        <BadgeCheck className="mt-1 size-6 text-amber-400" />
+        <BadgeCheck className="mt-1 size-6 text-sky-400" />
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-foreground">
               {subscription.planName}
             </h3>
-            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-300">
+            <span className="rounded-full bg-sky-500 px-2 py-0.5 text-xs font-semibold text-ink">
               {subscription.status}
             </span>
           </div>

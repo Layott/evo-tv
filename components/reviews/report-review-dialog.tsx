@@ -60,7 +60,7 @@ export function ReportReviewDialog({
               onClick={() => setReason(r.value)}
               className={cn(
                 "min-h-11 rounded-lg px-3 py-2.5 text-left text-sm",
-                reason === r.value ? "bg-sky-500/25 text-sky-100" : "bg-muted hover:bg-accent",
+                reason === r.value ? "bg-sky-500 text-ink" : "bg-muted hover:bg-accent",
               )}
             >
               {r.label}

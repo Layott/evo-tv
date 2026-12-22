@@ -114,7 +114,7 @@ export function FillerScreen({
         playsInline
         onError={() => setFailed(true)}
       />
-      <span className="pointer-events-none absolute left-3 top-3 rounded bg-black/70 px-2 py-1 text-[0.7rem] text-white/80">
+      <span className="pointer-events-none absolute left-3 top-3 rounded bg-black px-2 py-1 text-[0.7rem] text-white/80">
         {label}
       </span>
       {overlay ? (

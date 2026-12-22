@@ -360,7 +360,7 @@ export function MainChannelHero() {
                 ) : null}
               </span>
               {i === 0 ? (
-                <span className="shrink-0 rounded-md bg-sky-400/20 px-2 py-1 text-xs font-medium text-sky-300">
+                <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground">
                   Up next
                 </span>
               ) : null}

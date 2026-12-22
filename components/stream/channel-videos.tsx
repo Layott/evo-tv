@@ -60,7 +60,7 @@ function VideoGrid({ vods }: { vods: Vod[] }) {
         <Link key={v.id} href={vodHref(v)} className="group min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
           <div className="relative aspect-video overflow-hidden rounded-lg bg-card">
             <MediaImage src={v.thumbnailUrl} alt="" seed={v.id} className="absolute inset-0 size-full object-cover" />
-            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-white">
+            <span className="absolute bottom-1.5 right-1.5 rounded bg-black px-1.5 py-0.5 font-mono text-[11px] text-white">
               {duration(v.durationSec)}
             </span>
             {v.isPremium ? (

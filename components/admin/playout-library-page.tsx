@@ -136,7 +136,7 @@ export function PlayoutLibraryPage() {
       {q.isLoading ? (
         <p className="rounded-lg bg-card p-4 text-sm text-muted-foreground">Loading the library</p>
       ) : !data ? (
-        <p className="rounded-lg bg-red-500/10 p-4 text-sm text-red-300">Could not load the library. {(q.error as Error | null)?.message ?? ""}</p>
+        <p className="rounded-lg bg-red-600 p-4 text-sm text-white">Could not load the library. {(q.error as Error | null)?.message ?? ""}</p>
       ) : all.length === 0 ? (
         <p className="rounded-lg bg-card p-6 text-sm text-muted-foreground">
           Nothing here yet. Once the plugin on the streaming PC is connected with a key that may share the media list, and the operator has picked the folders to share, the videos appear here.

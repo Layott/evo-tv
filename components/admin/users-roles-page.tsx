@@ -64,7 +64,7 @@ interface AdminProfile extends Profile {
 
 function roleTone(role: string): "emerald" | "amber" | "blue" | "neutral" {
   if (hasMinRole(role, "admin")) return "emerald";
-  if (role === "premium") return "amber";
+  if (role === "premium") return "neutral";
   if (role === "user") return "blue";
   return "neutral";
 }

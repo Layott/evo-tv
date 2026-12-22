@@ -95,6 +95,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   /* The solid fill of the LIVE label, the same red on both themes and in the app. */
   --color-live: #dc2626;
+  /* Review stars and bars. */
+  --color-rating: var(--evo-accent-strong);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -9,7 +9,7 @@ export function Stars({ value, className }: { value: number; className?: string 
         <RatingStar
           key={n}
           aria-hidden
-          className={cn("size-4", n <= Math.round(value) ? "text-amber-400" : "text-muted-foreground/30")}
+          className={cn("size-4", n <= Math.round(value) ? "text-rating" : "text-muted-foreground/30")}
         />
       ))}
     </span>
@@ -41,7 +41,7 @@ export function StarPicker({
         >
           <RatingStar
             aria-hidden
-            className={cn("size-7", n <= value ? "text-amber-400" : "text-muted-foreground/30")}
+            className={cn("size-7", n <= value ? "text-rating" : "text-muted-foreground/30")}
           />
         </button>
       ))}

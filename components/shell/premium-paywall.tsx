@@ -96,7 +96,7 @@ export function PremiumPaywallModal({
         <div className="relative p-6 pb-4">
           {/* The blurred sky-blue orb that used to sit behind the lock is gone.
               The icon tile carries the accent as a fill instead. */}
-          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/25 text-sky-100">
+          <div className="relative mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-sky-400">
             <Lock className="h-5 w-5" />
           </div>
           <div className="text-center">

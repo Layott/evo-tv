@@ -61,7 +61,7 @@ export function AdminGuard({
       return (
         <div className="flex min-h-[60vh] items-center justify-center p-8">
           <div className="w-full max-w-md rounded-xl bg-card/50 p-6 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-foreground">
               <ShieldAlert className="h-5 w-5" />
             </div>
             <h2 className="text-lg font-semibold text-foreground">
@@ -81,7 +81,7 @@ export function AdminGuard({
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-8">
         <div className="w-full max-w-md rounded-xl border border-border bg-card/50 p-6 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-foreground">
             <ShieldAlert className="h-5 w-5" />
           </div>
           <h2 className="text-lg font-semibold text-foreground">

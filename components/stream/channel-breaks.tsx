@@ -445,7 +445,7 @@ export function ChannelBreaks({ children, nowNext, streamId }: Props) {
           />
 
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-            <span className="rounded bg-black/70 px-2 py-1 text-[0.7rem] text-white/80">
+            <span className="rounded bg-black px-2 py-1 text-[0.7rem] text-white/80">
               {adKind === "live_filler" ? "Back shortly" : "Ad"}
             </span>
             {ad.clickUrl ? (

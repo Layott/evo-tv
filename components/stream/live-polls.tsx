@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveBadge } from "@/components/ui/live-dot";
 import * as React from "react";
 import type { Poll } from "@/lib/types";
 import { listActivePolls, listPollsForStream, votePoll } from "@/lib/client";
@@ -140,9 +141,7 @@ function PollCard({
             Closed
           </Badge>
         ) : (
-          <Badge className="bg-sky-500/20 text-sky-300 text-[10px]">
-            Live
-          </Badge>
+          <LiveBadge />
         )}
       </div>
       <div className="mt-3 space-y-2">
@@ -154,7 +153,7 @@ function PollCard({
               {showResults ? (
                 <div
                   className={cn( "rounded-md border border-border px-2.5 py-1.5",
-                    selected && "bg-sky-500/25"
+                    selected && "bg-muted"
                   )}
                 >
                   <div className="flex items-center justify-between text-xs">
@@ -174,7 +173,7 @@ function PollCard({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full justify-between hover:bg-sky-500/20"
+                  className="w-full justify-between hover:bg-muted"
                   onClick={() => onVote(poll, opt.id)}
                 >
                   <span>{opt.label}</span>

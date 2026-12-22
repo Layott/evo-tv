@@ -83,7 +83,7 @@ export function ReviewsPanel() {
               )}
               <span>{timeAgo(r.createdAt)}</span>
               {r.status === "hidden" ? (
-                <StatusBadge tone="amber" className="ml-auto">
+                <StatusBadge tone="neutral" className="ml-auto">
                   Hidden
                 </StatusBadge>
               ) : null}

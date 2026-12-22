@@ -444,7 +444,7 @@ export default function CheckoutPage() {
           <div className="mt-3 divide-y divide-border">
             {isSubscription ? (
               <div className="flex items-center gap-3 py-3">
-                <div className="relative size-14 overflow-hidden rounded-lg bg-amber-500/20">
+                <div className="relative size-14 overflow-hidden rounded-lg bg-muted">
                   <Image src="/premium-sub.jpg" alt="" fill className="object-cover" />
                 </div>
                 <div className="flex-1">

@@ -41,7 +41,7 @@ export function VodRelated({ vods }: { vods: Vod[] }) {
           >
             <div className="relative aspect-video bg-card">
               <MediaImage src={v.thumbnailUrl} alt={v.title} className="absolute inset-0 size-full object-cover" />
-              <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-mono text-white">
+              <span className="absolute bottom-1.5 right-1.5 rounded bg-black px-1.5 py-0.5 text-[10px] font-mono text-white">
                 {fmtDuration(v.durationSec)}
               </span>
               {v.isPremium && (

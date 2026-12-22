@@ -51,10 +51,10 @@ const KIND_LABEL: Record<CalendarEntry["kind"], string> = {
 const KIND_STYLE: Record<CalendarEntry["kind"], string> = {
   // The grid is the background rhythm, so it reads as surface rather than as
   // an event. Anything with its own colour is a thing that happens once.
-  grid: "bg-white/[0.06] text-foreground/70",
-  broadcast: "bg-red-500/15 text-red-200",
-  video: "bg-sky-400/15 text-sky-200",
-  episode: "bg-emerald-400/15 text-emerald-200",
+  grid: "bg-muted text-muted-foreground",
+  broadcast: "bg-red-600 text-white",
+  video: "bg-sky-500 text-ink",
+  episode: "bg-secondary text-secondary-foreground",
 };
 
 function startOfMonth(d: Date): Date {

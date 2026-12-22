@@ -90,7 +90,7 @@ export function PollResultOverlay({ streamId }: { streamId: string }) {
           {frame.winners.slice(1, 4).map((w) => (
             <span
               key={w.label}
-              className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70"
+              className="rounded-full bg-neutral-800 px-3 py-1 text-xs text-white"
             >
               {w.label} {w.percent}%
             </span>

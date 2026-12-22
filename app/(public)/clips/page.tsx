@@ -84,10 +84,6 @@ function ClipCard({ clip }: { clip: Clip }) {
       onMouseLeave={() => setHovered(false)}
     >
       <MediaImage src={clip.thumbnailUrl} alt={clip.title} className="absolute inset-0 size-full object-cover" />
-      {/* Hover state. A wash rather than the 2px sky ring it used to draw. */}
-      {hovered && (
-        <div className="pointer-events-none absolute inset-0 bg-sky-400/15" />
-      )}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-2">
         <p className="text-xs font-semibold text-white line-clamp-2">
           {clip.title}
@@ -98,12 +94,12 @@ function ClipCard({ clip }: { clip: Clip }) {
         </div>
       </div>
       {typeof clip.viewCount === "number" ? (
-        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
+        <div className="absolute top-2 left-2 flex items-center gap-1 rounded bg-black px-1.5 py-0.5 text-[10px] text-white">
           <Play className="size-3" />
           {clip.viewCount.toLocaleString()}
         </div>
       ) : null}
-      <div className="absolute top-2 right-2 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
+      <div className="absolute top-2 right-2 flex items-center gap-1 rounded bg-black px-1.5 py-0.5 text-[10px] text-white">
         <Heart className="size-3" />
         {clip.likeCount.toLocaleString()}
       </div>

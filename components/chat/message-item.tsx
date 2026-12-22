@@ -125,7 +125,7 @@ export function MessageItem({
         "group flex gap-2 px-3 py-1.5 hover:bg-accent/60 rounded-md transition-colors",
         // A pinned message is a deeper fill. It was a 10% wash with an amber
         // stripe down the left, which is the accent bar the rules name outright.
-        pinned && "bg-amber-500/25"
+        pinned && "bg-muted"
       )}
       title={fmtTime(msg.createdAt)}
     >
