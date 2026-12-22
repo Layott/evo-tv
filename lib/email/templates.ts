@@ -39,14 +39,15 @@ export function renderOtpEmail({
         : type === "forget-password"
           ? "reset your password"
           : "confirm your new email";
+  // No code in the subject: the sender logs subjects, production included.
   const subject =
     type === "email-verification"
-      ? `Your ${appName} verification code: ${otp}`
+      ? `Your ${appName} verification code`
       : type === "sign-in"
-        ? `Your ${appName} sign-in code: ${otp}`
+        ? `Your ${appName} sign-in code`
         : type === "forget-password"
-          ? `Reset your ${appName} password: code ${otp}`
-          : `Confirm your new ${appName} email: code ${otp}`;
+          ? `Reset your ${appName} password`
+          : `Confirm your new ${appName} email`;
 
   const text = [
     `Your 6-digit code to ${intent}: ${otp}`,

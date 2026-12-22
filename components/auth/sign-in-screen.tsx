@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/providers";
 import { CountrySelect } from "@/components/auth/country-select";
+import { EmailCodeStep } from "@/components/auth/email-code-step";
 import { FieldWrapper, TextField } from "@/components/auth/form-field";
 import { LastUsed } from "@/components/auth/last-used";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
@@ -45,7 +46,7 @@ const createSchema = z
   });
 
 /** `start` shows the two buttons; the rest happen under them on this screen. */
-type Step = "start" | "email" | "password" | "create";
+type Step = "start" | "email" | "password" | "create" | "code";
 
 const FIELD = "h-12 border-0 bg-muted/60";
 const PRIMARY =
@@ -128,6 +129,11 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
   async function doSignIn(): Promise<boolean> {
     if (!valid(passwordSchema, { password })) return false;
     const result = await signIn(email.trim(), password);
+    if (result.code === "EMAIL_NOT_VERIFIED") {
+      // The server has just sent a code.
+      setStep("code");
+      return false;
+    }
     if (result.error) {
       setFormError(signInErrorMessage(result));
       return false;
@@ -147,10 +153,19 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
       setFormError(signInErrorMessage(result));
       return false;
     }
+    setStep("code");
+    return false;
+  }
+
+  async function onVerified() {
     rememberMethod("email");
-    toast.success("Account created");
-    router.push(next ?? "/verify-email");
-    return true;
+    toast.success("Email verified");
+    if (next) return router.push(next);
+    // Somebody who only had to verify may have finished onboarding long ago.
+    const me = await fetch("/api/users/me", { credentials: "include" })
+      .then((res) => res.json())
+      .catch(() => null);
+    router.push(me?.user?.onboardedAt ? "/home" : "/onboarding");
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -188,6 +203,23 @@ export function SignInScreen({ next: rawNext }: { next?: string }) {
       : step === "create"
         ? "Create account"
         : "Continue";
+
+  if (step === "code") {
+    return (
+      <EmailCodeStep
+        email={email.trim()}
+        onVerified={onVerified}
+        onChangeEmail={() => {
+          setEmail("");
+          setPassword("");
+          setConfirmPassword("");
+          setCountry("NG");
+          setFormError(null);
+          setStep("email");
+        }}
+      />
+    );
+  }
 
   return (
     // On a phone the heading sits at the top and the buttons at the bottom, in

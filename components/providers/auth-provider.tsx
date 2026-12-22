@@ -48,6 +48,12 @@ interface AuthContextValue {
   signUp: (
     input: { email: string; password: string; name: string; country?: string },
   ) => Promise<{ error?: string; code?: string; status?: number }>;
+  /** Finishes sign-up: the right code signs the person in. */
+  verifyEmailCode: (
+    email: string,
+    otp: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
+  resendEmailCode: (email: string) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -178,6 +184,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password,
         name,
+        // Saved with the account by the server, so it survives a later verify.
+        ...{ country },
         fetchOptions: { headers: { [BOT_CHECK_HEADER]: botCheck } },
       });
       if (res.error) {
@@ -187,17 +195,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           status: res.error.status,
         };
       }
-      // Country lives on the profile. The account exists either way, so a
-      // failure here leaves the default rather than failing the sign-up.
-      if (country) {
-        await fetch("/api/users/me", {
-          method: "PATCH",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ country }),
-        }).catch(() => null);
+      // No session yet: the account is used once its code is entered.
+      return {};
+    },
+
+    async verifyEmailCode(email, otp) {
+      const res = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Verification failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
       }
       await invalidate();
+      return {};
+    },
+
+    async resendEmailCode(email) {
+      const res = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Could not send the code",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       return {};
     },
 

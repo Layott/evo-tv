@@ -64,6 +64,21 @@ export function verifyEmail(input: { url: string }): RenderedEmail {
   });
 }
 
+/** The code that finishes sign-up. Never in the subject: subjects are logged. */
+export function signupCodeEmail(input: { code: string; minutes: number }): RenderedEmail {
+  return render("Your EVO TV verification code", {
+    preheader: `Enter it to finish creating your account. It expires in ${input.minutes} minutes.`,
+    heading: "Your verification code",
+    blocks: [
+      {
+        text: `Enter this code to finish creating your account. It expires in ${input.minutes} minutes.`,
+      },
+      { code: input.code },
+    ],
+    footnote: "If you did not ask for this, ignore it.",
+  });
+}
+
 export function changeEmailRequested(input: {
   newEmail: string;
   url: string;
