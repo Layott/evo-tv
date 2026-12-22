@@ -208,6 +208,16 @@ run("role invitations (database)", () => {
     expect(await roleOf(email)).toBe("admin");
   });
 
+  it("gives it to whoever enters the sign-up code, with no link: the code proves the inbox", async () => {
+    const email = at("bycode");
+    await grant(email, "moderator");
+    expect((await signUp(email)).status).toBe(200);
+    expect(await roleOf(email)).toBe("user");
+    expect((await enterCode(email)).status).toBe(200);
+    expect(await roleOf(email)).toBe("moderator");
+    expect((await invitations(email))[0]!.acceptedAt).not.toBeNull();
+  });
+
   it("gives it to a Google sign-up with no link", async () => {
     const email = at("google");
     await grant(email, "programmer");

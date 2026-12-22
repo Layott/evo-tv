@@ -1,7 +1,7 @@
 /**
  * How the person in front of us got in.
  * `password`: they just typed this account's password.
- * `inbox_code_in_session`: already inside this account, they entered the code mailed to its address.
+ * `inbox_code_in_session`: they entered the code mailed to this account's address and are inside it.
  * `other`: Google, a sign-in code, or a session opened earlier.
  */
 export type Proof = "password" | "inbox_code_in_session" | "other";
@@ -27,7 +27,7 @@ export function mayApply(input: {
   if (!input.hasPassword) return input.tokenMatches || input.emailVerified;
   if (input.tokenMatches) {
     // Unverified with a password: the password is the only way in.
-    return input.proof === "password" || !input.emailVerified;
+    return input.proof !== "other" || !input.emailVerified;
   }
   return input.emailVerified && input.proof === "inbox_code_in_session";
 }

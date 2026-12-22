@@ -53,7 +53,8 @@ export async function applyInvitationAfter(ctx: HookContext): Promise<void> {
       const verified = (ctx.body as { email?: string } | undefined)?.email?.toLowerCase();
       // Only the account that is signed in and was just verified counts.
       if (!current || current.user.email !== verified) return;
-      if (!fresh) proof = "inbox_code_in_session";
+      // The code proves the inbox, whether it signed them in or they already were.
+      proof = "inbox_code_in_session";
     }
     if (!current) {
       await applyWithoutSession(ctx);
