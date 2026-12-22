@@ -18,3 +18,24 @@ export function summarize(counts: ReadonlyArray<{ rating: number; n: number }>):
   }
   return { average: count === 0 ? null : Math.round((total / count) * 10) / 10, count, distribution };
 }
+
+/** `summarize` for many things at once: the rows carry one count per thing per star. */
+export function summarizeByTarget(
+  rows: ReadonlyArray<{ targetId: string; rating: number; n: number }>,
+): Map<string, ReviewSummary> {
+  const byTarget = new Map<string, Array<{ rating: number; n: number }>>();
+  for (const row of rows) {
+    const counts = byTarget.get(row.targetId);
+    if (counts) counts.push(row);
+    else byTarget.set(row.targetId, [row]);
+  }
+  return new Map([...byTarget].map(([id, counts]) => [id, summarize(counts)]));
+}
+
+/** Sort order: best average first, more reviews first on a tie, nothing reviewed last. */
+export function byRating(
+  a: { rating: number | null; ratingCount: number },
+  b: { rating: number | null; ratingCount: number },
+): number {
+  return (b.rating ?? 0) - (a.rating ?? 0) || b.ratingCount - a.ratingCount;
+}

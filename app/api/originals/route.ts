@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { listShows } from "@/lib/api/shows";
+import { forApi, listShows } from "@/lib/api/shows";
 import { parseMaxRating, filterByMaxRating } from "@/lib/api/maturity";
 import { isPillar } from "@/lib/pillars";
 
@@ -28,5 +28,5 @@ export async function GET(req: NextRequest) {
 
   const maxRating = parseMaxRating(params.get("maxRating"));
   const shows = filterByMaxRating(await listShows(filter), maxRating);
-  return NextResponse.json({ shows });
+  return NextResponse.json({ shows: shows.map(forApi) });
 }

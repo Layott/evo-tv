@@ -302,7 +302,9 @@ export interface Show {
   primaryCreatorHandle: string;
   totalSeasons: number;
   totalEpisodes: number;
-  rating: number;
+  /** Average of the visible viewer reviews, from the Reviews model. Null when there are none. */
+  rating: number | null;
+  ratingCount: number;
   releasedAt: ISODate;
   tags: string[];
   /**

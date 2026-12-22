@@ -45,7 +45,6 @@ export interface AdminShow {
   socialLinks: SocialLink[];
   totalSeasons: number;
   totalEpisodes: number;
-  rating: number;
   releasedAt: string | null;
   tags: string[];
   isPremium: boolean;
@@ -155,7 +154,6 @@ export interface CreateShowInput {
   contentTags?: string[];
   releasedAt?: string | null;
   endedAt?: string | null;
-  rating?: number;
 }
 
 export async function adminCreateShow(input: CreateShowInput): Promise<AdminShow> {

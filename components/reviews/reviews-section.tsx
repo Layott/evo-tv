@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -48,15 +48,19 @@ export function ReviewsSection({
   targetId,
   title = "Reviews",
   initial,
+  refreshPage = false,
 }: {
   targetType: TargetType;
   targetId: string;
   title?: string;
   /** The first page, when a server component already has it, so it is in the HTML. */
   initial?: ReviewPage;
+  /** Set where the server page prints the rating too, so a change re-renders it. */
+  refreshPage?: boolean;
 }) {
   const { user, ready } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const key = React.useMemo(() => ["reviews", targetType, targetId] as const, [targetType, targetId]);
 
@@ -90,13 +94,14 @@ export function ReviewsSection({
     const nudge = (event: MessageEvent) => {
       if (typeof event.data === "string" && event.data.includes('"hello"')) return;
       refetch();
+      if (refreshPage) router.refresh();
     };
     source.addEventListener("message", nudge);
     return () => {
       source.removeEventListener("message", nudge);
       source.close();
     };
-  }, [targetType, targetId, refetch]);
+  }, [targetType, targetId, refetch, refreshPage, router]);
 
   const [editing, setEditing] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);

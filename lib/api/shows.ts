@@ -5,6 +5,9 @@ import { db, schema } from "@/lib/db";
 import { releasedCondition } from "@/lib/api/release";
 import { pillarsOf } from "@/lib/pillars";
 import { pillarFilter } from "@/lib/pillars-sql";
+import { getSummaries } from "@/lib/reviews/service";
+import { byRating } from "@/lib/reviews/summary";
+import type { ReviewSummary } from "@/lib/reviews/types";
 import type {
   ContentPillar,
   Episode,
@@ -15,7 +18,9 @@ import type {
   ShowStatus,
 } from "@/lib/types";
 
-function toShow(r: typeof schema.shows.$inferSelect): Show {
+type ShowRow = typeof schema.shows.$inferSelect;
+
+function toShow(r: ShowRow, reviews: ReviewSummary | undefined): Show {
   return {
     id: r.id,
     slug: r.slug,
@@ -30,13 +35,20 @@ function toShow(r: typeof schema.shows.$inferSelect): Show {
     primaryCreatorHandle: r.primaryCreatorHandle,
     totalSeasons: r.totalSeasons,
     totalEpisodes: r.totalEpisodes,
-    rating: r.rating,
+    rating: reviews?.average ?? null,
+    ratingCount: reviews?.count ?? 0,
     releasedAt: r.releasedAt ?? new Date(0).toISOString(),
     tags: r.tags,
     isPremium: r.isPremium ?? false,
     maturityRating: (r.maturityRating ?? "teen") as MaturityRating,
     contentTags: r.contentTags ?? [],
   };
+}
+
+/** Rows into shows, with every rating asked of the Reviews model in one query. */
+async function toShows(rows: ShowRow[]): Promise<Show[]> {
+  const reviews = await getSummaries("show", rows.map((r) => r.id));
+  return rows.map((r) => toShow(r, reviews.get(r.id)));
 }
 
 function toSeason(r: typeof schema.seasons.$inferSelect): Season {
@@ -87,8 +99,8 @@ export async function listShows(filter?: {
     .select()
     .from(schema.shows)
     .where(and(...conds))
-    .orderBy(desc(schema.shows.rating));
-  return rows.map(toShow);
+    .orderBy(asc(schema.shows.title));
+  return (await toShows(rows)).sort(byRating);
 }
 
 export async function getShowBySlug(slug: string): Promise<Show | null> {
@@ -99,7 +111,7 @@ export async function getShowBySlug(slug: string): Promise<Show | null> {
       .where(and(eq(schema.shows.slug, slug), isNull(schema.shows.deletedAt)))
       .limit(1)
   )[0];
-  return row ? toShow(row) : null;
+  return row ? (await toShows([row]))[0] : null;
 }
 
 export async function getShowById(id: string): Promise<Show | null> {
@@ -110,7 +122,16 @@ export async function getShowById(id: string): Promise<Show | null> {
       .where(and(eq(schema.shows.id, id), isNull(schema.shows.deletedAt)))
       .limit(1)
   )[0];
-  return row ? toShow(row) : null;
+  return row ? (await toShows([row]))[0] : null;
+}
+
+/**
+ * A show as the public JSON routes send it. Installed app builds call
+ * `rating.toFixed` with no check, so a show nobody has reviewed goes out as 0
+ * beside `ratingCount: 0`. Screens decide on `ratingCount`, never on the number.
+ */
+export function forApi(show: Show): Show & { rating: number } {
+  return { ...show, rating: show.rating ?? 0 };
 }
 
 export async function listSeasonsForShow(showId: string): Promise<Season[]> {
@@ -254,9 +275,10 @@ export async function listContinueWatching(
     )
     .orderBy(desc(schema.episodeProgress.updatedAt))
     .limit(limit);
-  return rows.map((r) => ({
+  const shows = await toShows(rows.map((r) => r.show));
+  return rows.map((r, i) => ({
     episode: toEpisode(r.episode),
-    show: toShow(r.show),
+    show: shows[i],
     positionSec: r.progress.positionSec,
     updatedAt: r.progress.updatedAt,
   }));

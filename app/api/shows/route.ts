@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { listShows } from "@/lib/api/shows";
+import { forApi, listShows } from "@/lib/api/shows";
 import { pillarSchema } from "@/lib/pillars";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 
   const shows = await listShows(parsed.data);
   return NextResponse.json(
-    { shows },
+    { shows: shows.map(forApi) },
     { headers: { "Cache-Control": "public, max-age=30, s-maxage=60" } },
   );
 }

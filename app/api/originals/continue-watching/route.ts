@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/guards";
-import { listContinueWatching } from "@/lib/api/shows";
+import { forApi, listContinueWatching } from "@/lib/api/shows";
 
 export const dynamic = "force-dynamic";
 
@@ -13,5 +13,5 @@ export async function GET(req: NextRequest) {
   const raw = Number(req.nextUrl.searchParams.get("limit") ?? "6");
   const limit = Math.max(1, Math.min(20, Number.isFinite(raw) ? raw : 6));
   const rows = await listContinueWatching(user.id, limit);
-  return NextResponse.json({ items: rows });
+  return NextResponse.json({ items: rows.map((r) => ({ ...r, show: forApi(r.show) })) });
 }
