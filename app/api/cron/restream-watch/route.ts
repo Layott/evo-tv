@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { log } from "@/lib/log";
 import { pruneActivity } from "@/lib/restream-watch/activity";
-import { runSourceAlarm } from "@/lib/restream-watch/alarm";
+import { pruneFlags, runSourceAlarm } from "@/lib/restream-watch/alarm";
 import { ingestEdgeLog } from "@/lib/restream-watch/edge-log";
 import { pruneFrames } from "@/lib/restream-watch/frames";
 import { pruneSuspects } from "@/lib/restream-watch/suspects";
@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
   const pictures = await step("picture_watch", () => runPictureWatcher());
   await step("prune", async () => {
     await pruneActivity();
+    await pruneFlags();
     await pruneFrames();
     await pruneSuspects();
   });

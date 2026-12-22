@@ -147,8 +147,17 @@
 		output file /var/log/edge/hls.log {
 			roll_size 20MiB
 			roll_keep 2
+			roll_keep_for 48h
 		}
-		format json
+		# Only what the alarm reads: no query strings, referrers or response headers.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*$" ""
+				request>headers>Referer delete
+				resp_headers delete
+			}
+		}
 	}
 	@notvideo not path /hls/*
 	log_skip @notvideo

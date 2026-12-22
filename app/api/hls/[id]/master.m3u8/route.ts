@@ -126,7 +126,7 @@ export async function GET(
   const ticket = readPlaybackTicket(req.nextUrl.searchParams.get("k"));
   let hd = ticket.hd;
   // Also who is asking, for the restream alarm: a ticket names nobody, a cookie or bearer does.
-  const user = await getCurrentUser();
+  const user = await getCurrentUser().catch(() => null);
   noteRequest(req.headers, user?.id ?? null, "master");
   if (!hd) {
     if (user) {

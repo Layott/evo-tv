@@ -85,6 +85,7 @@ export async function recordSighting(s: Sighting): Promise<void> {
 /** Sightings from a request are written at most once a minute per source, so a busy player costs one row write. */
 const WRITE_EVERY_MS = 60_000;
 const pending = new Map<string, { writtenAt: number; beats: number; masters: number }>();
+let prunedAt = 0;
 
 /**
  * Note a player beat or a master playlist request. Never throws and never delays the caller's answer: the alarm is
@@ -109,6 +110,11 @@ export function noteRequest(
     if (now - entry.writtenAt < WRITE_EVERY_MS) return;
     const { beats, masters } = entry;
     pending.set(id, { writtenAt: now, beats: 0, masters: 0 });
+    // Here as well as in the cron job, so the limit holds on a server without the cron line.
+    if (now - prunedAt > 3600_000) {
+      prunedAt = now;
+      await pruneActivity(now);
+    }
     if (!(await isFlagEnabled(SOURCE_ALARM_FLAG, true))) return;
     await recordSighting({ userId, ip, userAgent, playerBeats: beats, masterRequests: masters, at: now });
   })().catch((err) => console.warn("[restream-watch] sighting not recorded:", err instanceof Error ? err.message : err));
