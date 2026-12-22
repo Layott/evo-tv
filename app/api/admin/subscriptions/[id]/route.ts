@@ -7,6 +7,7 @@ import {
   getSubscriptionById,
   extendSubscriptionById,
 } from "@/lib/api/subscriptions";
+import { RenewalError } from "@/lib/subscriptions/renewal";
 
 /**
  * PATCH /api/admin/subscriptions/[id] - admin+.
@@ -38,7 +39,16 @@ export async function PATCH(
     // Read before the write, so the log can say what the period was before
     // somebody ended it.
     const wasCancel = await getSubscriptionById(id);
-    const sub = await cancelSubscriptionById(id);
+    let sub;
+    try {
+      sub = await cancelSubscriptionById(id);
+    } catch (err) {
+      if (!(err instanceof RenewalError)) throw err;
+      return NextResponse.json(
+        { error: `Not cancelled: ${err.message}`, code: err.code },
+        { status: 502 },
+      );
+    }
     if (!sub) return new NextResponse("Subscription not found", { status: 404 });
     // Best-effort audit - never fail a committed state change on a log write.
     await writeAudit({

@@ -179,7 +179,8 @@ export default function PrivacyPage() {
             <>
               <strong className="text-[var(--paper)]">Paystack</strong> processes
               payments. Card details go to Paystack directly and never reach our
-              servers, so we never hold them.
+              servers, so we never hold them. If you leave automatic renewal on,
+              Paystack keeps the card to charge it each month.
             </>,
             <>
               <strong className="text-[var(--paper)]">Google</strong> delivers

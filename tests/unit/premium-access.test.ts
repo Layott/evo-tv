@@ -83,12 +83,13 @@ run("premium access", () => {
     await subs.lapseEndedSubscriptions();
     expect(await role()).toBe("moderator");
 
-    await setRole("premium");
+    // Other test files run the same global lapse job, so no step may pass
+    // through a state that job would demote.
     await set({ status: "past_due" });
+    await setRole("premium");
     await subs.lapseEndedSubscriptions();
     expect(await role()).toBe("premium");
 
-    await set({ status: "canceled" });
     const { writeAudit } = await import("@/lib/api/audit");
     await writeAudit({
       actorId: null,
@@ -98,6 +99,7 @@ run("premium access", () => {
       before: { role: "user" },
       after: { role: "premium" },
     });
+    await set({ status: "canceled" });
     await subs.lapseEndedSubscriptions();
     expect(await role()).toBe("premium");
   });

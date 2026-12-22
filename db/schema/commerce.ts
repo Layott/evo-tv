@@ -96,6 +96,13 @@ export const subscriptions = pgTable(
     currentPeriodEnd: text("current_period_end").notNull(),
     priceNgn: integer("price_ngn").notNull().default(0),
     createdAt: text("created_at").notNull(),
+    /** The provider charges the card again each month until this is turned off. */
+    autoRenew: boolean("auto_renew").notNull().default(false),
+    providerSubscriptionCode: text("provider_subscription_code"),
+    /** Encrypted (R63). Never returned by any API, never logged. */
+    providerEmailTokenEnc: text("provider_email_token_enc"),
+    providerCustomerCode: text("provider_customer_code"),
+    nextChargeAt: text("next_charge_at"),
   },
   (t) => [index("subs_user_idx").on(t.userId)],
 );

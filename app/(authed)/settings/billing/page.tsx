@@ -6,7 +6,11 @@ import { Loader2, CreditCard, ArrowLeft, BadgeCheck } from "@/components/icons";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers";
-import { getActiveSubscription } from "@/lib/client";
+import {
+  cancelMySubscription,
+  getActiveSubscription,
+  getCardUpdateLink,
+} from "@/lib/client";
 import type { Subscription } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -99,7 +103,7 @@ export default function BillingPage() {
                 </h2>
                 {sub ? (
                   <Badge className="bg-sky-500/25 text-sky-100">
-                    Active
+                    {sub.status === "past_due" ? "Card declined" : "Active"}
                   </Badge>
                 ) : null}
               </div>
@@ -109,8 +113,13 @@ export default function BillingPage() {
                     {formatNgn(sub.priceNgn)} paid
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Ends {new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is
-                    charged automatically.
+                    {sub.status === "past_due"
+                      ? "Your last payment was declined. Update your card, or turn off automatic renewal."
+                      : sub.autoRenew
+                        ? `Renews automatically. Your card is charged ${formatNgn(sub.priceNgn)} on ${new Date(
+                            sub.nextChargeAt ?? sub.currentPeriodEnd,
+                          ).toLocaleDateString()}.`
+                        : `Ends ${new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is charged automatically. To have it renew, pay again with Renew automatically ticked.`}
                   </p>
                 </>
               ) : (
@@ -119,21 +128,39 @@ export default function BillingPage() {
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild className="bg-sky-500 text-ink hover:bg-sky-500/90">
+                <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-500/90">
                   <Link href="/upgrade">{sub ? "See Premium" : "Upgrade"}</Link>
                 </Button>
+                {sub?.autoRenew && sub.status === "past_due" ? (
+                  <Button
+                    variant="secondary"
+                    className="h-11"
+                    onClick={async () => {
+                      try {
+                        window.location.href = await getCardUpdateLink();
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      }
+                    }}
+                  >
+                    Update card
+                  </Button>
+                ) : null}
                 {sub && sub.status !== "canceled" ? (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="outline" className="border-border">
-                        Cancel subscription
+                      <Button variant="secondary" className="h-11">
+                        {sub.autoRenew ? "Turn off automatic renewal" : "Cancel subscription"}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Cancel Premium?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                          {sub.autoRenew ? "Turn off automatic renewal?" : "Cancel Premium?"}
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
-                          Your Premium benefits stay active until{" "}
+                          {sub.autoRenew ? "Your card is not charged again. " : ""}Your
+                          Premium benefits stay active until{" "}
                           {new Date(sub.currentPeriodEnd).toLocaleDateString()}.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
@@ -145,21 +172,17 @@ export default function BillingPage() {
                           className="bg-red-500 text-white hover:bg-red-500/90"
                           onClick={async () => {
                             try {
-                              const res = await fetch("/api/subscriptions/cancel", {
-                                method: "POST",
-                                credentials: "include",
-                              });
-                              if (!res.ok) throw new Error(await res.text());
-                              setSub({ ...sub, status: "canceled" });
+                              await cancelMySubscription();
+                              setSub({ ...sub, status: "canceled", autoRenew: false });
                               toast.success(
-                                "Subscription cancelled. Premium runs to the end of the period you paid for.",
+                                "Done. Premium runs to the end of the period you paid for.",
                               );
-                            } catch {
-                              toast.error("Could not cancel. Try again in a moment.");
+                            } catch (err) {
+                              toast.error((err as Error).message);
                             }
                           }}
                         >
-                          Confirm cancel
+                          {sub.autoRenew ? "Turn it off" : "Confirm cancel"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -196,8 +219,9 @@ export default function BillingPage() {
                     Charged through <span className="text-[#00C3F7]">Paystack</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    You are asked for your card each time you pay. Nothing is stored
-                    here.
+                    {sub.autoRenew
+                      ? "Paystack keeps your card for the monthly charge. EVO TV never sees the number."
+                      : "You are asked for your card each time you pay. Nothing is stored here."}
                   </p>
                 </>
               ) : (

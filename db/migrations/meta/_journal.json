@@ -435,6 +435,13 @@
       "when": 1787356800017,
       "tag": "0061_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1787356800019,
+      "tag": "0063_subscription_auto_renew",
+      "breakpoints": true
     }
   ]
 }

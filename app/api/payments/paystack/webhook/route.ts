@@ -1,36 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { paystack } from "@/lib/payments/provider";
-import { paidTier } from "@/lib/api/tiers";
-import { upsertFromPayment } from "@/lib/api/subscriptions";
-import { emit } from "@/lib/sse/bus";
+import { applyProviderEvent } from "@/lib/api/subscriptions";
+import type { WebhookEvent } from "@/lib/payments/provider";
 
 export async function POST(req: NextRequest) {
   const signature = req.headers.get("x-paystack-signature");
   const rawBody = await req.text();
 
+  // The signature first: nothing is read or written for an unsigned request.
+  let event: WebhookEvent;
   try {
-    const result = await paystack.handleWebhook(rawBody, signature);
+    event = await paystack.handleWebhook(rawBody, signature);
+  } catch (err) {
+    console.error("paystack webhook refused", (err as Error).message);
+    return new NextResponse("Webhook verify failed", { status: 400 });
+  }
 
+  try {
     // Shop orders arrive here too and buy no plan: their own callback settles them.
-    const tier = paidTier(result);
-    if (result.status === "success" && result.userId && tier) {
-      const sub = await upsertFromPayment({
-        userId: result.userId,
-        provider: "paystack",
-        providerSubId: result.reference,
-        priceNgn: result.amountNgn,
-        periodDays: tier.periodDays,
-        planName: tier.name,
-      });
-      emit(`user:${result.userId}:notification`, { type: "subscription", sub });
-    } else if (result.status === "success" && result.plan && !tier) {
-      // Money arrived for a plan we will not grant: it has to be refunded by hand.
-      console.error("paid plan not granted", result.reference, result.plan);
+    const outcome = await applyProviderEvent(event, "paystack");
+    if (outcome === "not_ready") {
+      // Paystack sends it again; by then the payment has landed.
+      return new NextResponse("Not ready", { status: 503 });
     }
-
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("paystack webhook failed", err);
-    return new NextResponse("Webhook verify failed", { status: 400 });
+    console.error("paystack webhook failed", event.event, (err as Error).message);
+    return new NextResponse("Webhook failed", { status: 500 });
   }
 }

@@ -42,7 +42,8 @@ export default function UpgradePage() {
           Watch EVO TV in HD with no ad breaks
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Premium is {formatNgn(premium.priceNgn)} for {premium.periodDays} days.
+          Premium is {formatNgn(premium.priceNgn)} a month, renewing until you
+          turn it off, or a single payment for {premium.periodDays} days.
           Watching stays free; this is what paying adds.
         </p>
         <div className="mt-4 space-y-1">

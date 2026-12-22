@@ -57,6 +57,15 @@ describe("premium ending reminder", () => {
     expect(f.sends).toEqual([]);
   });
 
+  it("tells a member who renews about the charge, not the end date", async () => {
+    const due = fakeStore([sub({ autoRenew: true, currentPeriodEnd: inDays(20), nextChargeAt: inDays(2) })]);
+    await sendPremiumEndingReminders(NOW, due.store);
+    expect(due.sends).toEqual(["viewer@example.com"]);
+    const notYet = fakeStore([sub({ autoRenew: true, currentPeriodEnd: inDays(2), nextChargeAt: inDays(20) })]);
+    await sendPremiumEndingReminders(NOW, notYet.store);
+    expect(notYet.sends).toEqual([]);
+  });
+
   it("releases the claim when the email fails, so the next run retries", async () => {
     const f = fakeStore([sub()], true);
     const result = await sendPremiumEndingReminders(NOW, f.store);

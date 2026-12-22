@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { log } from "@/lib/log";
 import { writeAudit } from "@/lib/api/audit";
+import { stopRenewal } from "@/lib/api/subscriptions";
 import { firstNonEmpty, resolveAvatarUrl } from "@/lib/avatar";
 import {
   LAST_ADMIN_MESSAGE,
@@ -290,6 +291,15 @@ export async function DELETE() {
   if (await wouldEmptyAdminRosterOnRemoval(user.id, currentRole)) {
     return NextResponse.json({ error: LAST_ADMIN_MESSAGE }, { status: 409 });
   }
+
+  // A deleted account must not go on being charged. If Paystack cannot be
+  // reached the deletion still happens and the reminders cron tries again.
+  await stopRenewal(user.id).catch((err) => {
+    log.error("user.delete.renewal_not_stopped", {
+      userId: user.id,
+      err: (err as Error)?.message,
+    });
+  });
 
   const now = new Date();
   await db

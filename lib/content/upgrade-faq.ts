@@ -10,11 +10,11 @@
 export const UPGRADE_FAQ = [
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Nothing renews on its own: one payment covers 30 days and you keep them all. Unless you have cancelled, we email you 3 days before Premium ends, so you can pay again if you want to.",
+    a: "Yes. Premium renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for. With it off, one payment covers 30 days and nothing else is charged.",
   },
   {
     q: "Which payment methods work?",
-    a: "Card and bank transfer through Paystack. Card details never touch EVO TV's servers.",
+    a: "Automatic renewal is card only. A single payment can also be a bank transfer or USSD. Paystack takes every payment, and card details never touch EVO TV's servers.",
   },
   {
     q: "What happens to my account if I stop paying?",

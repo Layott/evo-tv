@@ -30,13 +30,21 @@ export interface Tier {
   comparisons?: PriceComparison[];
   /** Premium only: what the buy button promises. */
   promises?: PremiumPromises;
+  /** Paid tiers: the words beside the "Renew automatically" box, ticked and not. */
+  renewal?: RenewalCopy;
+}
+
+export interface RenewalCopy {
+  label: string;
+  onNote: string;
+  offNote: string;
 }
 
 /**
  * Data-driven subscription tiers. Phase 1E only shipped a hardcoded Premium
  * tier; this exposes the full ladder so the UI / checkout can render them.
  */
-export const TIERS: Tier[] = [
+const LADDER: Tier[] = [
   {
     id: "free",
     name: "Free",
@@ -102,6 +110,21 @@ export const TIERS: Tier[] = [
   },
 ];
 
+const naira = (n: number) => `\u20A6${n.toLocaleString("en-NG")}`;
+
+export const TIERS: Tier[] = LADDER.map((t) =>
+  t.priceNgn > 0
+    ? {
+        ...t,
+        renewal: {
+          label: "Renew automatically",
+          onNote: `${naira(t.priceNgn)} is charged now and every month until you turn it off in Billing. Card only.`,
+          offNote: `One payment for ${t.periodDays} days. Card, bank transfer or USSD.`,
+        },
+      }
+    : t,
+);
+
 export function listTiers(): Tier[] {
   return TIERS;
 }
@@ -118,6 +141,33 @@ export function getTier(id: TierId): Tier | null {
 export function paidTier(payment: { plan?: string; amountNgn: number }): Tier | null {
   const tier = TIERS.find((t) => t.id === payment.plan && t.priceNgn > 0 && t.onSale);
   return tier && payment.amountNgn >= tier.priceNgn ? tier : null;
+}
+
+/** The provider plan for a tier at today's price. A new price is a new name. */
+export function planNameFor(tier: Tier): string {
+  return `EVO TV ${tier.name} monthly ${tier.priceNgn}`;
+}
+
+/** The tier and price a plan of ours was made for, or null for any other plan. */
+export function parsePlanName(name: string | undefined): { tier: Tier; priceNgn: number } | null {
+  const m = /^EVO TV (.+) monthly (\d+)$/.exec(name ?? "");
+  const tier = m && TIERS.find((t) => t.name === m[1] && t.priceNgn > 0);
+  return tier ? { tier, priceNgn: Number(m![2]) } : null;
+}
+
+/**
+ * What a charge grants. A charge on one of our plans is held to the price the
+ * plan was made for (a member keeps their price when ours changes, and keeps
+ * renewing if the tier leaves sale); anything else goes through `paidTier`.
+ */
+export function grantFor(payment: {
+  plan?: string;
+  planName?: string;
+  amountNgn: number;
+}): Tier | null {
+  const onPlan = parsePlanName(payment.planName);
+  if (!onPlan) return paidTier(payment);
+  return payment.amountNgn >= onPlan.priceNgn ? onPlan.tier : null;
 }
 
 /**

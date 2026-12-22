@@ -431,6 +431,9 @@ export interface Subscription {
   currentPeriodEnd: ISODate;
   priceNgn: number;
   createdAt: ISODate;
+  /** The card is charged again each month until this is turned off. */
+  autoRenew: boolean;
+  nextChargeAt: ISODate | null;
 }
 
 export interface ProductVariant {

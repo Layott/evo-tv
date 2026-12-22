@@ -202,6 +202,47 @@ export function premiumEndingEmail(input: {
   });
 }
 
+export function premiumRenewalEmail(input: {
+  chargeOn: string;
+  priceNgn: number;
+}): RenderedEmail {
+  return render(`EVO TV Premium renews on ${input.chargeOn}`, {
+    preheader: "Turn it off any time in Billing.",
+    heading: "Premium renews in a few days",
+    blocks: [
+      {
+        text: `We will charge your card ${formatNgn(input.priceNgn)} on <strong>${input.chargeOn}</strong>. Turn it off any time in Billing.`,
+      },
+      { cta: { label: "Open Billing", url: "https://evotv.co/settings/billing" } },
+    ],
+    footnote: "You are getting this because your EVO TV Premium renews automatically.",
+  });
+}
+
+export function premiumCardDeclinedEmail(input: {
+  /** Paystack's page for changing the card, when it gave one. */
+  updateUrl: string | null;
+}): RenderedEmail {
+  return render("Your card was declined", {
+    preheader: "EVO TV Premium did not renew.",
+    heading: "Your card was declined",
+    blocks: [
+      {
+        text: input.updateUrl
+          ? "We could not take your monthly Premium payment. Update your card and Premium carries on. You keep it for a few days while you do."
+          : "We could not take your monthly Premium payment. Open Billing to turn renewal off and subscribe again with another card. You keep Premium for a few days while you do.",
+      },
+      {
+        cta: {
+          label: input.updateUrl ? "Update your card" : "Open Billing",
+          url: input.updateUrl ?? "https://evotv.co/settings/billing",
+        },
+      },
+    ],
+    footnote: "You are getting this because your EVO TV Premium renews automatically.",
+  });
+}
+
 /* ── Moderation ───────────────────────────────────────────────────────── */
 
 export function reportReceivedEmail(input: {
