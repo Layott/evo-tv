@@ -166,6 +166,7 @@ const FIELD_LABELS: Record<string, string> = {
   pillars: "Pillars",
   role: "Role",
   invitation: "Invitation",
+  invitedBy: "Invited by",
   status: "Status",
   hiddenReason: "Reason hidden",
   title: "Title",

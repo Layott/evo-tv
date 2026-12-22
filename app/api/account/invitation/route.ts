@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     const result = await applyInvitation({ userId: session.user.id, token, proof: "other" });
     accepted = result.applied;
     if (result.applied) message = `Your account is now ${roleLabel(result.role)}.`;
+    else if (result.reason === "inviter_cannot_grant") message = MESSAGES.INVITE_INVALID;
     else if (session.user.email.toLowerCase() !== state.email) {
       message = `You are invited as ${label}, but this link was sent to a different address. Sign out, then open the link again.`;
     } else {

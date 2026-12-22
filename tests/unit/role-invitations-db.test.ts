@@ -66,8 +66,8 @@ run("role invitations (database)", () => {
     return { status: res.status, json: await res.json() };
   };
   const tokenFor = (email: string) => {
-    const message = [...mail.sent].reverse().find((m) => m.to === email && m.text.includes("?invite="));
-    return message!.text.match(/\?invite=([A-Za-z0-9_-]{43})/)![1]!;
+    const message = [...mail.sent].reverse().find((m) => m.to === email && m.text.includes("?invite=1#"));
+    return message!.text.match(/\?invite=1#([A-Za-z0-9_-]{43})/)![1]!;
   };
 
   const authCall = (path: string, body: unknown, cookie?: string) =>
@@ -295,6 +295,16 @@ run("role invitations (database)", () => {
     expect(json).toMatchObject({ outcome: "granted", role: "moderator", emailed: true });
     expect(mail.sent.at(-1)).toMatchObject({ to: email, subject: "Your EVO TV role is now Moderator" });
     expect((await invitations(email))[0]!.revokedAt).not.toBeNull();
+  });
+
+  it("does not let an admin replace a head admin's waiting invitation", async () => {
+    const email = at("senior");
+    who.role = "head_admin";
+    await grant(email, "head_admin");
+    who.role = "admin";
+    expect((await grant(email, "moderator")).status).toBe(403);
+    const [row] = await invitations(email);
+    expect(row).toMatchObject({ role: "head_admin", revokedAt: null });
   });
 
   it("refuses a role the admin cannot grant and limits how much mail one admin sends", async () => {

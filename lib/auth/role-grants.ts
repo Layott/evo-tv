@@ -69,7 +69,20 @@ export async function setUserRole(input: { userId: string; role: PlatformRole; a
   return row ?? null;
 }
 
+/** The role waiting for an address, so a route can refuse to touch one above the actor. */
+export async function pendingInvitationRole(email: string): Promise<PlatformRole | null> {
+  const [row] = await db
+    .select({ role: table.role })
+    .from(table)
+    .where(and(eq(table.email, normalise(email)), open()))
+    .limit(1);
+  return (row?.role as PlatformRole | undefined) ?? null;
+}
+
 async function revokeOpenFor(email: string, actor: Actor) {
+  // An invitation to a role the actor cannot grant is not theirs to withdraw.
+  const pending = await pendingInvitationRole(email);
+  if (!pending || !canGrantRole(actor.role, pending)) return;
   const revokedAt = nowIso();
   const gone = await db
     .update(table)
@@ -152,8 +165,12 @@ export async function resendInvitation(id: string, actor: Actor): Promise<Invita
     action: "role_invitation.resend",
     targetType: "role_invitation",
     targetId: id,
-    before: { email: row.email, expiresAt: new Date(row.expiresAt).toISOString() },
-    after: { email: row.email, expiresAt },
+    before: {
+      email: row.email,
+      invitedBy: row.invitedBy,
+      expiresAt: new Date(row.expiresAt).toISOString(),
+    },
+    after: { email: row.email, invitedBy: actor.id, expiresAt },
   });
   const emailed = await mailInvitation(row.email, role, token, actor);
   return { ok: true, invitation: { id, email: row.email, role, expiresAt }, emailed };
@@ -336,7 +353,9 @@ function mailInvitation(to: string, role: PlatformRole, token: string, actor: Ac
     to,
     roleInvitationEmail({
       ...describe(role, actor),
-      url: `${SITE_URL}/signup?invite=${token}`,
+      // The token rides in the fragment, which a browser never sends to a
+      // server, so it stays out of the access logs.
+      url: `${SITE_URL}/signup?invite=1#${token}`,
       days: INVITE_DAYS,
     }),
   );

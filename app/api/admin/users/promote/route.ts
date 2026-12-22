@@ -3,7 +3,14 @@ import { z } from "zod";
 import { sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { createInvitation, hitRoleMail, mailRoleGranted, setUserRole } from "@/lib/auth/role-grants";
+import { invitationError } from "@/lib/api/role-invitation-errors";
+import {
+  createInvitation,
+  hitRoleMail,
+  mailRoleGranted,
+  pendingInvitationRole,
+  setUserRole,
+} from "@/lib/auth/role-grants";
 import { requireMinRole } from "@/lib/auth/guards";
 import { PLATFORM_ROLES } from "@/lib/auth/role-catalog";
 import { writeAudit } from "@/lib/api/audit";
@@ -53,6 +60,10 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
+
+  // A grant replaces a waiting invitation, so it may not outrank the actor.
+  const pending = await pendingInvitationRole(email);
+  if (pending && !canGrantRole(guard.role, pending)) return invitationError("ROLE_NOT_GRANTABLE");
 
   const actor = { id: guard.user.id, role: guard.role, name: guard.user.name };
 

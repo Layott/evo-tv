@@ -6,16 +6,19 @@ import { authClient } from "@/lib/auth/client";
 
 const FAILED = "We could not check your invitation. Open the link again.";
 
-/** What an invitation link says on the sign-in screen. Reads `?invite=` and nothing else. */
+/** What an invitation link (`?invite=1#<token>`) says on the sign-in screen. */
 export function InviteNotice() {
-  const token = useSearchParams().get("invite");
+  const invited = useSearchParams().has("invite");
   const [message, setMessage] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (!invited) return;
+    const token = window.location.hash.slice(1);
     if (!token) return;
     // The token is a key to a role: keep it out of history and referrers.
     const url = new URL(window.location.href);
     url.searchParams.delete("invite");
+    url.hash = "";
     window.history.replaceState(window.history.state, "", url);
 
     void fetch("/api/account/invitation", {
@@ -32,7 +35,7 @@ export function InviteNotice() {
         }
       })
       .catch(() => setMessage(FAILED));
-  }, [token]);
+  }, [invited]);
 
   if (!message) return null;
   return (
