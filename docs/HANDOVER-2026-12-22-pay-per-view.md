@@ -34,6 +34,10 @@ files; `token.ts` signs them.
 
 ## Proven
 
+- 30 minutes of live playback on the dev server behind real Caddy and nginx-rtmp, token life cut to 4 minutes for
+  the run: 903 segments, 0 failures, 0 stalls, 720p refused to the free viewer, plain address 403, no token 401.
+- Seven gate rules (session, HD twice, signed out, premium live, renewal owner, expiry) were broken on purpose and
+  each broke a test.
 - `tests/unit/access-rules.test.ts`, `tests/unit/access-db.test.ts` (needs DATABASE_URL); six rules were broken on
   purpose and each broke a test.
 - The two `/hls` blocks of the Caddyfile were run in `caddy:2-alpine` against the dev server: raw files of a sold
