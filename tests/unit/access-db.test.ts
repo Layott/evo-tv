@@ -50,9 +50,9 @@ run("pay per view", () => {
   const rec = `rec_${crypto.createHash("sha256").update(stamp).digest("hex").slice(0, 20)}`;
   const iso = () => new Date().toISOString();
 
-  type Person = { id: string; email: string; role: string; session: string };
+  type Person = { id: string; email: string; role: "user" | "premium" | "head_admin"; session: string };
   let n = 0;
-  async function person(role = "user"): Promise<Person> {
+  async function person(role: "user" | "premium" | "head_admin" = "user"): Promise<Person> {
     const id = `${stamp}_u${++n}`;
     await db.db.insert(db.schema.user).values({ id, name: "Buyer", email: `${id}@x.test`, role });
     return { id, email: `${id}@x.test`, role, session: await signIn(id) };
