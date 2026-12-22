@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
-import { cannotGate, markStreamGated, protectItemMedia } from "@/lib/access/gate";
+import { cannotGate } from "@/lib/access/sale";
+import { protectItemMedia } from "@/lib/access/gate";
 import { fail, ok } from "@/lib/access/http";
 import { createOptionSchema, itemSchema, membersSchema } from "@/lib/access/schema";
 import {
@@ -52,7 +53,6 @@ export async function POST(req: NextRequest) {
   if (input.active) {
     const problem = await cannotGate(item);
     if (problem) return fail(409, "NOT_GATEABLE", problem);
-    if (itemType === "stream") await markStreamGated(itemId);
   }
   let option = await insertOption(item, input);
   await writeAudit({

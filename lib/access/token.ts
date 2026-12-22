@@ -4,26 +4,26 @@ import crypto from "node:crypto";
 import { redisClient } from "@/lib/sse/bus";
 
 /**
- * The pass a player carries for a paid item, in the address itself: the app's native player sends no header and no
+ * The pass a player carries for any video, in the address itself: the app's native player sends no header and no
  * cookie with a playlist or segment request.
  *
  * It names one resource and the session it was made for. The gate checks the signature, then that the session still
- * exists and may still play (lib/access/gate.ts), so signing out, a second device or an expired purchase ends it.
+ * exists and may still play (lib/access/check.ts), so signing out, a second device or an expired plan or purchase
+ * ends it.
  *
  * Minted in ten minute buckets like the live HD ticket, so a polling client is handed the same address and its
  * player does not reload. Past its expiry it keeps working only while it is in unbroken use, so a video that is
- * playing never stalls and a copied link that nobody is playing goes dead.
+ * playing renews itself and never stalls, and a copied link that nobody is playing goes dead. A player that was
+ * paused past that asks GET /api/playback/renew for a new one.
  */
 const SECRET = process.env.AUTH_SECRET ?? "dev_stream_key_secret";
 const KEY = crypto.createHmac("sha256", SECRET).update("evotv-media-token").digest();
 
 const BUCKET_MS = 10 * 60_000;
 export const MEDIA_TOKEN_TTL_MS = 45 * 60_000;
-/** The furthest past expiry an address in continuous use is still honoured. */
-const MAX_EXTENSION_MS = 6 * 3_600_000;
 const IN_USE_MS = 2 * 60_000;
 
-export type ResourceKind = "stream" | "vod" | "episode" | "replay";
+export type ResourceKind = "stream" | "vod" | "episode" | "replay" | "clip";
 
 export interface MediaClaims {
   kind: ResourceKind;
@@ -66,8 +66,8 @@ async function touch(token: string, now: number): Promise<void> {
   local.set(seenKey(token), now + IN_USE_MS);
 }
 
-/** The claims of a token that is genuine and still good, or null. */
-export async function readMediaToken(raw: string | null | undefined, now: number = Date.now()): Promise<MediaClaims | null> {
+/** What a genuine token says, expired or not. For renewal, never for playing. */
+export function decodeMediaToken(raw: string | null | undefined): (MediaClaims & { exp: number }) | null {
   if (!raw) return null;
   const [payload, signature, extra] = raw.split(".");
   if (!payload || !signature || extra !== undefined) return null;
@@ -83,9 +83,17 @@ export async function readMediaToken(raw: string | null | undefined, now: number
     number,
     number,
   ];
-  if (now >= exp && !(now < exp + MAX_EXTENSION_MS && (await inUse(raw, now)))) return null;
-  await touch(raw, now);
-  return { kind, id, userId, sessionId, hd: hd === 1 };
+  return { kind, id, userId, sessionId, hd: hd === 1, exp };
+}
+
+/** The claims of a token that is genuine and still good, or null. */
+export async function readMediaToken(raw: string | null | undefined, now: number = Date.now()): Promise<MediaClaims | null> {
+  const decoded = decodeMediaToken(raw);
+  if (!decoded) return null;
+  const { exp, ...claims } = decoded;
+  if (now >= exp && !(await inUse(raw!, now))) return null;
+  await touch(raw!, now);
+  return claims;
 }
 
 /** For tests. */

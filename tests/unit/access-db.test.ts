@@ -31,6 +31,9 @@ run("pay per view", () => {
   let db: typeof import("@/lib/db");
   let svc: typeof import("@/lib/access/service");
   let gate: typeof import("@/lib/access/gate");
+  let checks: typeof import("@/lib/access/check");
+  let renew: typeof import("@/app/api/playback/renew/route");
+  let liveMaster: typeof import("@/app/api/hls/[id]/master.m3u8/route");
   let token: typeof import("@/lib/access/token");
   let play: typeof import("@/lib/api/playback");
   let adminRoute: typeof import("@/app/api/admin/paywall/route");
@@ -106,7 +109,8 @@ run("pay per view", () => {
   const rowOf = (ref: string) => svc.purchaseByReference(ref);
   const liveFor = async (p: Person | null, id = stream) => {
     as(p);
-    return play.stripPlayback({ id, hlsUrl: `${BASE}/${id}.m3u8` }, await play.resolveViewer());
+    const [row] = await db.db.select().from(db.schema.streams).where(eq(db.schema.streams.id, id));
+    return play.stripPlayback({ id, hlsUrl: `${BASE}/${id}.m3u8`, isPremium: row!.isPremium }, await play.resolveViewer());
   };
   const vodFor = async (p: Person | null, id = vod) => {
     as(p);
@@ -118,7 +122,7 @@ run("pay per view", () => {
   };
   /** What the edge is asked for a file under /hls/t/<token>/. */
   const atEdge = async (tok: string, file: string) => {
-    gate.forgetGateChecks();
+    checks.forgetGateChecks();
     const res = await edge.GET(new NextRequest("http://test/api/edge/media-auth", { headers: { "x-forwarded-uri": `/hls/t/${tok}/${file}` } }));
     return res.status;
   };
@@ -130,11 +134,13 @@ run("pay per view", () => {
       PAYSTACK_SECRET_KEY: SECRET,
       RTMP_HLS_BASE_URL: BASE,
       BETTER_AUTH_URL: "http://api.test",
-      HLS_GATE_DIR: path.join(tmp, "gated"),
     });
     db = await import("@/lib/db");
     svc = await import("@/lib/access/service");
     gate = await import("@/lib/access/gate");
+    checks = await import("@/lib/access/check");
+    renew = await import("@/app/api/playback/renew/route");
+    liveMaster = await import("@/app/api/hls/[id]/master.m3u8/route");
     token = await import("@/lib/access/token");
     play = await import("@/lib/api/playback");
     adminRoute = await import("@/app/api/admin/paywall/route");
@@ -176,12 +182,9 @@ run("pay per view", () => {
   let forever: { id: string };
   let month: { id: string };
 
-  it("puts a stream on sale, closed first and audited with both sides", async () => {
+  it("puts a stream on sale, audited with both sides", async () => {
     forever = await addPrice("stream", stream, { includesReplay: true });
     month = await addPrice("stream", stream, { label: "Month", priceNgn: 500, accessDays: 30, sortOrder: 1 });
-    expect(fs.existsSync(path.join(tmp, "gated", stream))).toBe(true);
-    expect(fs.existsSync(path.join(tmp, "gated", freeStream))).toBe(false);
-
     as(admin);
     await optionRoute.PATCH(json("http://test/x", "PATCH", { priceNgn: 2000 }), { params: Promise.resolve({ optionId: forever.id }) });
     const logs = await db.db.select().from(db.schema.auditLog).where(eq(db.schema.auditLog.targetId, forever.id));
@@ -309,11 +312,90 @@ run("pay per view", () => {
     expect(await atEdge(t, `${stream}_mid.m3u8`)).toBe(403);
   });
 
-  it("leaves a free stream as it was", async () => {
-    const out = await liveFor(await person(), freeStream);
-    expect(out.hlsUrl).toContain(`/api/hls/${freeStream}/master.m3u8?k=`);
-    expect(out).not.toHaveProperty("paid");
-    expect(out).not.toHaveProperty("requiresPurchase");
+  describe("sign in to watch anything", () => {
+    const masterStatus = async (p: Person | null, query = "", id = freeStream) => {
+      as(p);
+      checks.forgetGateChecks();
+      const res = await liveMaster.GET(new NextRequest(`http://api.test/api/hls/${id}/master.m3u8${query}`), {
+        params: Promise.resolve({ id }),
+      });
+      return res.status;
+    };
+
+    it("gives a signed-out visitor no token and no master", async () => {
+      const out = await liveFor(null, freeStream);
+      expect(out).toMatchObject({ hlsUrl: "", requiresAuth: true });
+      expect(await masterStatus(null)).toBe(401);
+      expect(await masterStatus(null, "?t=made.up")).toBe(401);
+      expect(await atEdge("made.up", `${freeStream}_low.m3u8`)).toBe(403);
+    });
+
+    it("gives a free viewer SD and a Premium viewer HD on a free stream", async () => {
+      const free = await person();
+      const out = await liveFor(free, freeStream);
+      expect(out.hlsUrl).toContain(`/api/hls/${freeStream}/master.m3u8?t=`);
+      const sd = tokenIn(out.hlsUrl);
+      expect(await atEdge(sd, `${freeStream}_low.m3u8`)).toBe(200);
+      expect(await atEdge(sd, `${freeStream}_mid-4.ts`)).toBe(200);
+      expect(await atEdge(sd, `${freeStream}_hi.m3u8`)).toBe(403);
+      expect(await atEdge(sd, `${freeStream}_fhd-4.ts`)).toBe(403);
+      const hd = tokenIn((await liveFor(await person("premium"), freeStream)).hlsUrl);
+      expect(await atEdge(hd, `${freeStream}_hi-4.ts`)).toBe(200);
+      expect(await atEdge(hd, `${freeStream}_fhd.m3u8`)).toBe(200);
+    });
+
+    it("takes HD away when the plan ends, on the address already handed out", async () => {
+      const p = await person("premium");
+      const t = tokenIn((await liveFor(p, freeStream)).hlsUrl);
+      await db.db.update(db.schema.user).set({ role: "user" }).where(eq(db.schema.user.id, p.id));
+      expect(await atEdge(t, `${freeStream}_hi-1.ts`)).toBe(403);
+      expect(await atEdge(t, `${freeStream}_mid-1.ts`)).toBe(200);
+    });
+
+    it("closes a premium stream to a free viewer", async () => {
+      await db.db.update(db.schema.streams).set({ isPremium: true }).where(eq(db.schema.streams.id, freeStream));
+      const free = await person();
+      expect(await liveFor(free, freeStream)).toMatchObject({ hlsUrl: "" });
+      expect(await masterStatus(free)).toBe(403);
+      await db.db.update(db.schema.streams).set({ isPremium: false }).where(eq(db.schema.streams.id, freeStream));
+    });
+
+    it("refuses expired and revoked tokens, and another session's renewal", async () => {
+      const p = await person();
+      const claims = { kind: "stream" as const, id: freeStream, userId: p.id, sessionId: p.session, hd: false };
+      const old = token.mintMediaToken(claims, Date.now() - 60 * 60_000);
+      token.forgetMediaUse();
+      expect(await atEdge(old, `${freeStream}_low.m3u8`)).toBe(403);
+
+      const ask = async (who: Person | null, t: string) => {
+        as(who);
+        return renew.GET(new NextRequest(`http://api.test/api/playback/renew?t=${t}`));
+      };
+      const fresh = await ask(p, old);
+      expect(fresh.status).toBe(200);
+      expect(await atEdge((await fresh.json()).data.token, `${freeStream}_low.m3u8`)).toBe(200);
+      expect((await ask(null, old)).status).toBe(401);
+      expect((await ask(await person(), old)).status).toBe(404);
+      expect((await ask(p, `${old}x`)).status).toBe(404);
+
+      const live = token.mintMediaToken(claims);
+      await db.db.delete(db.schema.session).where(eq(db.schema.session.id, p.session));
+      expect(await atEdge(live, `${freeStream}_low.m3u8`)).toBe(403);
+    });
+
+    it("says whose token it is, and on which device", async () => {
+      const p = await person();
+      await db.db.update(db.schema.session).set({ userAgent: "Phone", ipAddress: "10.0.0.9" }).where(eq(db.schema.session.id, p.session));
+      const t = tokenIn((await liveFor(p, freeStream)).hlsUrl);
+      expect(await checks.describeMediaToken(t)).toMatchObject({
+        userId: p.id,
+        sessionId: p.session,
+        kind: "stream",
+        id: freeStream,
+        device: { userAgent: "Phone", ipAddress: "10.0.0.9" },
+      });
+      expect(await checks.describeMediaToken(`${t}x`)).toBeNull();
+    });
   });
 
   it("never hands out a paid video's file address", async () => {
@@ -326,7 +408,7 @@ run("pay per view", () => {
     expect(open.mp4Url).toBe("");
     expect(open.hlsUrl).toMatch(/^http:\/\/api\.test\/api\/media\/[^/]+\/video\.mp4$/);
     expect(JSON.stringify([locked.hlsUrl, open.hlsUrl])).not.toContain("uploads");
-    expect(await gate.isSoldFile(`videos/${stamp}.mp4`)).toBe(true);
+    expect(await gate.isVideoFile(`videos/${stamp}.mp4`)).toBe(true);
   });
 
   it("refuses to sell a file it cannot close", async () => {
@@ -351,7 +433,7 @@ run("pay per view", () => {
     });
     const master = async (p: Person | null, query = "") => {
       as(p);
-      gate.forgetGateChecks();
+      checks.forgetGateChecks();
       return replayMaster.GET(new NextRequest(`http://api.test/api/replays/${rec}/master.m3u8${query}`), { params: Promise.resolve({ id: rec }) });
     };
     const outsider = await person("premium");
@@ -378,28 +460,31 @@ run("pay per view", () => {
     expect(rung).not.toContain("/api/uploads/");
 
     const file = async (tok: string, parts: string[]) => {
-      gate.forgetGateChecks();
+      checks.forgetGateChecks();
       return (await media.GET(new NextRequest("http://test/x"), { params: Promise.resolve({ token: tok, path: parts }) })).status;
     };
     // Allowed (404 here only because no object was stored), then another folder, then no token.
     expect(await file(t, ["s", "recordings", rec, "_low", "0.ts"])).toBe(404);
     expect(await file(t, ["s", "videos", `${stamp}.mp4`])).toBe(403);
+    // The buyer is on a free plan: the 720p folder is not theirs, whatever the name typed.
+    expect(await file(t, ["s", "recordings", rec, "_hi", "0.ts"])).toBe(403);
     expect(await file("nothing", ["s", "recordings", rec, "_low", "0.ts"])).toBe(403);
   });
 
-  it("goes back to the ordinary rules when the last price is removed", async () => {
+  it("goes back to the ordinary rules when the last price is removed, still signed in only", async () => {
     for (const option of [forever, month]) {
       as(admin);
       await optionRoute.DELETE(json("http://test/x", "DELETE"), { params: Promise.resolve({ optionId: option.id }) });
     }
-    expect(fs.existsSync(path.join(tmp, "gated", stream))).toBe(false);
-    const out = await liveFor(await person());
-    expect(out.hlsUrl).toContain("?k=");
-    // Its replay is free again too: it plays from the address alone, as the app's player asks for it.
     const viewer = await person();
-    const replayUrl = (await vodFor(viewer, replayVod)).hlsUrl;
+    expect((await liveFor(viewer)).hlsUrl).toContain(`/api/hls/${stream}/master.m3u8?t=`);
+    // Its replay is free again, and plays from the address alone, as the app's player asks for it.
+    const url = (await vodFor(viewer, replayVod)).hlsUrl;
     as(null);
-    const res = await replayMaster.GET(new NextRequest(replayUrl), { params: Promise.resolve({ id: rec }) });
+    checks.forgetGateChecks();
+    const res = await replayMaster.GET(new NextRequest(url), { params: Promise.resolve({ id: rec }) });
     expect(res.status).toBe(200);
+    const bare = await replayMaster.GET(new NextRequest(url.split("?")[0]!), { params: Promise.resolve({ id: rec }) });
+    expect(bare.status).toBe(401);
   });
 });

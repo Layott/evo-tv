@@ -141,10 +141,10 @@
 	#   - the playlist must never be cached, or viewers sit on a stale segment
 	#     list and playback stalls a few seconds in;
 	#   - segments are immutable, so they should be cached hard.
-	# Pay per view. A paid live stream is served only under /hls/t/<token>/, and the
-	# app says for every request whether that token may still play (the session
-	# is alive and the purchase still runs). Segment URLs carry the token, so
-	# they are cached by the viewer's own player only, never shared.
+	# Live video is served only under /hls/t/<token>/, and the app says for every
+	# request whether that token may still play (the session is alive and the
+	# viewer may still watch). Segment URLs carry the token, so they are cached by
+	# the viewer's own player only, never shared.
 	#
 	# `route` keeps the order as written: the check must see the address with the
 	# token in it, before it is stripped for nginx.
@@ -153,10 +153,10 @@
 			Access-Control-Allow-Origin "*"
 			Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
 		}
-		@gated_playlist path *.m3u8
-		header @gated_playlist Cache-Control "private, no-store"
-		@gated_segment path *.ts
-		header @gated_segment Cache-Control "private, max-age=3600"
+		@hls_playlist path *.m3u8
+		header @hls_playlist Cache-Control "private, no-store"
+		@hls_segment path *.ts
+		header @hls_segment Cache-Control "private, max-age=3600"
 		route {
 			forward_auth api-1:3060 api-2:3060 {
 				uri /api/edge/media-auth
@@ -167,31 +167,10 @@
 		}
 	}
 
+	# Nothing else under /hls is served: nginx's own addresses are closed.
 	handle /hls/* {
-		# A stream on sale: its plain files are refused. The app writes a file
-		# named after the stream into /srv/gated before the price goes live, so
-		# free streams are served exactly as before, without asking the app.
-		# The stream a requested file belongs to. `map` runs first: a matcher that
-		# captured and looked up in one go would look up before it had captured.
-		# A path that is not a stream file gets "-", which is never a marker.
-		map {path} {sold_stream} {
-			~^/hls/(?:.*/)?([A-Za-z0-9_-]+?)(?:_low|_mid|_hi|_fhd)?(?:-[0-9]+)?\.(?:m3u8|ts)$ "${1}"
-			default "-"
-		}
-		@sold file {
-			root /srv/gated
-			try_files /{sold_stream}
-		}
-		respond @sold 403
-		header {
-			Access-Control-Allow-Origin "*"
-			Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
-		}
-		@playlist path *.m3u8
-		header @playlist Cache-Control "no-cache, no-store, must-revalidate"
-		@segment path *.ts
-		header @segment Cache-Control "public, max-age=31536000, immutable"
-		reverse_proxy nginx-rtmp:8080
+		header Access-Control-Allow-Origin "*"
+		respond 403
 	}
 
 	import evotv_next

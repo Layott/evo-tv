@@ -2,13 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { gateableKey, mayStillPlay } from "@/lib/access/gate";
+import { mayStillPlay } from "@/lib/access/check";
+import { gateableKey } from "@/lib/access/gate";
 import { readMediaToken } from "@/lib/access/token";
 import { storage, usingSpaces } from "@/lib/storage";
+import { RUNGS } from "@/lib/video/rungs";
 import { presignGet } from "@/lib/storage/spaces";
 
 /**
- * GET /api/media/<token>/video.mp4            a paid uploaded video
+ * GET /api/media/<token>/video.mp4            an uploaded video
  * GET /api/media/<token>/s/<storage key>      one segment of a recording stored closed
  *
  * The object itself is private. After the token and the viewer are checked this answers with a link signed for a
@@ -18,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 const CORS = { "access-control-allow-origin": "*", "cache-control": "private, no-store" };
 const refused = () => new NextResponse("Forbidden", { status: 403, headers: CORS });
+const HD_FOLDERS = RUNGS.filter((r) => r.premiumOnly).map((r) => `/${r.suffix}/`);
 const SEGMENT_LINK_SECONDS = 5 * 60;
 const FILE_LINK_SECONDS = 3 * 3600;
 
@@ -43,6 +46,10 @@ async function keyFor(claims: { kind: string; id: string }, path: string[]): Pro
     if (!e || e.deletedAt) return null;
     return gateableKey(e.hlsUrl);
   }
+  if (claims.kind === "clip") {
+    const [c] = await db.select().from(schema.clips).where(eq(schema.clips.id, claims.id)).limit(1);
+    return c ? gateableKey(c.mp4Path) : null;
+  }
   return null;
 }
 
@@ -53,9 +60,12 @@ export async function GET(
   const { token, path } = await params;
   const claims = await readMediaToken(token);
   if (!claims || claims.sessionId === "internal") return refused();
-  if (!(await mayStillPlay(claims))) return refused();
+  const still = await mayStillPlay(claims);
+  if (!still) return refused();
   const key = await keyFor(claims, path);
   if (!key) return refused();
+  // A recording's segments sit in one folder per rung: naming the 720p folder needs HD.
+  if (claims.kind === "replay" && !still.hd && HD_FOLDERS.some((f) => key.includes(f))) return refused();
 
   if (usingSpaces) {
     const ttl = claims.kind === "replay" ? SEGMENT_LINK_SECONDS : FILE_LINK_SECONDS;

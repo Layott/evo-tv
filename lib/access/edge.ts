@@ -1,7 +1,7 @@
 import "server-only";
 
 import { RUNGS } from "@/lib/video/rungs";
-import { mayStillPlay } from "./gate";
+import { mayStillPlay } from "./check";
 import { readMediaToken } from "./token";
 
 const HD_SUFFIXES = RUNGS.filter((r) => r.premiumOnly).map((r) => r.suffix as string);
@@ -16,6 +16,7 @@ export async function gatedFileAllowed(uri: string): Promise<boolean> {
   if (!claims || claims.kind !== "stream" || !file) return false;
   // One token, one stream: it opens that channel's files and no other's.
   if (file[1] !== claims.id) return false;
-  if (file[2] && HD_SUFFIXES.includes(file[2]) && !claims.hd) return false;
-  return mayStillPlay(claims);
+  const still = await mayStillPlay(claims);
+  if (!still) return false;
+  return !file[2] || !HD_SUFFIXES.includes(file[2]) || still.hd;
 }

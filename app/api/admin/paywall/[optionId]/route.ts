@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 
 import { requireCapability } from "@/lib/api/admin";
 import { writeAudit } from "@/lib/api/audit";
-import { cannotGate, markStreamGated, protectItemMedia, releaseItemMedia } from "@/lib/access/gate";
+import { cannotGate } from "@/lib/access/sale";
+import { protectItemMedia } from "@/lib/access/gate";
 import { fail, ok } from "@/lib/access/http";
 import { patchOptionSchema } from "@/lib/access/schema";
 import { markOptionRemoved, optionById, patchOption } from "@/lib/access/service";
@@ -24,13 +25,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ op
   if (goingOnSale) {
     const problem = await cannotGate(item);
     if (problem) return fail(409, "NOT_GATEABLE", problem);
-    if (item.type === "stream") await markStreamGated(item.id);
     await protectItemMedia(item);
   }
   const after = await patchOption(before, parsed.data);
-  // Again once it is on sale: a channel's replays are chosen by when it went on sale.
-  if (goingOnSale) await protectItemMedia(item);
-  if (before.active && !after.active) await releaseItemMedia(item);
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,
@@ -50,7 +47,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const before = await optionById(optionId);
   if (!before) return fail(404, "OPTION_NOT_FOUND", "That option was not found.");
   await markOptionRemoved(before);
-  await releaseItemMedia({ type: before.itemType, id: before.itemId });
   await writeAudit({
     actorId: guard.user.id,
     actorRole: guard.role,

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { usePlaybackSrc } from "@/hooks/use-playback-src";
 import { useWatchHeartbeat } from "@/hooks/use-watch-heartbeat";
 import { reportRung, forgetRung, rungFromUrl } from "@/lib/video/current-rung";
 import {
@@ -162,7 +163,7 @@ function maxHeightForViewer(): Promise<number | null> {
 }
 
 export function VideoPlayer({
-  src,
+  src: incomingSrc,
   poster,
   autoPlay,
   isLive,
@@ -176,6 +177,17 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const [src, renew] = usePlaybackSrc(incomingSrc);
+  /** Where a recording was when its address had to be renewed. */
+  const resumeAtRef = React.useRef<number | null>(null);
+  /** Ask for a new address. False when there is none to be had. */
+  const renewSrc = React.useCallback(() => {
+    const at = videoRef.current?.currentTime ?? 0;
+    if (!isLive && at > 0) resumeAtRef.current = at;
+    return renew();
+  }, [renew, isLive]);
+  const renewSrcRef = React.useRef(renewSrc);
+  renewSrcRef.current = renewSrc;
   /**
    * The same element as `videoRef`, held in state as well.
    *
@@ -214,9 +226,13 @@ export function VideoPlayer({
 
     const isHls = src.includes(".m3u8");
 
+    const resumeAt = resumeAtRef.current;
+    resumeAtRef.current = null;
+
     // A plain progressive file needs nothing.
     if (!isHls) {
       video.src = src;
+      if (resumeAt) video.addEventListener("loadedmetadata", () => (video.currentTime = resumeAt), { once: true });
       return;
     }
 
@@ -252,11 +268,12 @@ export function VideoPlayer({
       if (!Hls.isSupported()) {
         if (videoRef.current.canPlayType("application/vnd.apple.mpegurl")) {
           const el = videoRef.current;
-          if (startPosition && startPosition > 0) {
+          const from = resumeAt ?? startPosition;
+          if (from && from > 0) {
             el.addEventListener(
               "loadedmetadata",
               () => {
-                el.currentTime = startPosition;
+                el.currentTime = from;
               },
               { once: true },
             );
@@ -320,7 +337,7 @@ export function VideoPlayer({
          */
         liveMaxLatencyDurationCount: isLive ? 30 : Number.MAX_SAFE_INTEGER,
         // Where live rewind opens the recording; -1 is hls.js's own default.
-        startPosition: startPosition ?? -1,
+        startPosition: resumeAt ?? startPosition ?? -1,
         // Buffer ahead aggressively when bandwidth allows.
         maxBufferLength: 60,
         maxMaxBufferLength: 120,
@@ -443,6 +460,8 @@ export function VideoPlayer({
         // Network and media errors are usually a dropped segment rather than a
         // dead stream, so recover in place before giving up on it.
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          const code = data.response?.code;
+          if (code === 401 || code === 403) void renewSrcRef.current();
           instance.startLoad();
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           instance.recoverMediaError();
@@ -642,8 +661,12 @@ export function VideoPlayer({
       onReady?.(v);
     };
     const onErr = () => {
-      setError(true);
-      setLoading(false);
+      // A refused address is renewed before anything is called broken.
+      void renewSrcRef.current().then((renewed) => {
+        if (renewed) return;
+        setError(true);
+        setLoading(false);
+      });
     };
     const onVol = () => {
       setMuted(v.muted);

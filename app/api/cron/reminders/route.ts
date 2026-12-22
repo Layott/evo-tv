@@ -11,7 +11,7 @@ import {
   stopRenewalsForDeletedUsers,
 } from "@/lib/api/subscriptions";
 import { sendPremiumEndingReminders } from "@/lib/subscriptions/premium-ending";
-import { protectEverythingOnSale } from "@/lib/access/gate";
+import { protectAllVideo } from "@/lib/access/gate";
 
 /**
  * EPG reminder fan-out.
@@ -182,13 +182,14 @@ export async function GET(req: NextRequest) {
   const deletedRenewals = await stopRenewalsForDeletedUsers();
   const premiumEnding = await sendPremiumEndingReminders();
   const lapsed = await lapseEndedSubscriptions();
-  // Closes anything on sale that a restart or a replaced file left open.
-  const paidMedia = await protectEverythingOnSale();
+  // Closes any video file still open. Not awaited: the first sweep of a long back catalogue outlasts the request.
+  void protectAllVideo()
+    .then((r) => r.failed && console.error("video files left open", r.failed))
+    .catch((err) => console.error("video sweep failed", (err as Error).message));
 
   return NextResponse.json({
     ok: true,
     premiumEnding,
-    paidMedia,
     deletedRenewals,
     lapsed,
     candidates: candidates.length,

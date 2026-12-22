@@ -5,16 +5,32 @@ and either access forever or for like a month. editable options". Branch `featur
 
 ## Model
 
-`lib/access/` owns `price_options`, `paid_items`, `item_purchases`. `rules.ts` decides who may play; `lib/api/playback.ts`
-asks it. `gate.ts` closes delivery, `token.ts` makes the addresses a buyer is handed.
+`lib/access/` owns `price_options`, `paid_items`, `item_purchases`. `rules.ts` decides paid items; `lib/api/playback.ts`
+is the access function for every video; `check.ts` asks it again at delivery; `gate.ts` builds addresses and closes
+files; `token.ts` signs them.
+
+## Sign in to watch anything (owner, 22 December 2026, later the same day)
+
+- Every live playlist and segment is served only under `/hls/t/<token>/`; Caddy answers 403 to every other `/hls`
+  address. The marker folder, `HLS_GATE_DIR` and the `gated_data` volume are gone.
+- Every replay, episode, video and clip is played through `/api/replays` or `/api/media` with a token; recorder
+  segments are uploaded private; the reminders job closes every video file still public (ad creatives excluded).
+- A token is bound to a session, re-checked every 30 s, never lapses while it is being played, and can be renewed at
+  `GET /api/playback/renew?t=` by the same session. Players keep the address they have while only the token differs.
+- `describeMediaToken(token)` in `lib/access/check.ts` gives account, session and device for the screens limit and
+  the account code.
+- Relay and transcoder read RTMP from nginx inside Docker; the recorder reads the `hls_data` volume. None use public
+  HLS.
 
 ## Before and during the deploy
 
-- Migration `0066_pay_per_view` must merge AFTER `0064` and `0065`. Drizzle skips a migration whose `when` is older
-  than the last one applied, so merging 0066 first would silently skip the other two.
-- Compose adds the volume `gated_data` and `HLS_GATE_DIR`; the Caddyfile adds the `/hls/t/*` and `@sold` rules.
-  `deploy.sh` copies both and recreates Caddy because compose changed.
-- The recorder image must rebuild (it uploads a sold broadcast's segments closed).
+- Migration `0066_pay_per_view` must merge AFTER `0064` and `0065` (Drizzle skips a `when` older than the last one
+  applied).
+- Caddyfile and compose change: recreate Caddy and both api containers together. Old `/hls` addresses stop working
+  the moment Caddy reloads, so api and edge must not be deployed apart.
+- Rebuild the recorder image (`--profile rtmp --profile record`).
+- Run `node deploy/spaces-cors.mjs` on the droplet: segment redirects send `Origin: null` and need the GET rule.
+- After deploy, run the reminders cron once; the first sweep sets a private ACL on every past video and segment.
 
 ## Proven
 
@@ -27,11 +43,12 @@ asks it. `gate.ts` closes delivery, `token.ts` makes the addresses a buyer is ha
 ## Not proven, and limits
 
 - No browser walk and no phone run: the screens are typechecked and built only.
-- Closing and reopening files on real Spaces (ACL calls, signed links) has not run. A file that was public before
-  can stay in the CDN cache until it expires.
-- A buyer can pass their address on: it works while their session lives and somebody is playing it (or for 45
-  minutes). Screen recording is untouched.
-- A clip cut from a sold video has its address withheld; the clip file itself is still a public object.
+- Trailers on show pages, the landing loop, the off-air filler and ads stay public: they are not the programme.
+- A pasted outside manifest or link cannot be closed; it is only withheld from signed-out viewers.
+- A file that was public before can stay in the CDN cache until it expires.
+- Closing files on real Spaces (ACL calls, signed links, CORS) has not run.
+- An address can be passed on: it works while that session lives and somebody is playing it (or for 45 minutes).
+  Screen recording is untouched.
 - Refunds are by hand. A wrong-amount payment is logged `refund by hand` and grants nothing.
 - Price comparisons (the R93 step used on Premium) are not on the buy block.
 

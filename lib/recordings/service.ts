@@ -5,10 +5,8 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
 import { storage, usingSpaces } from "@/lib/storage";
-import { makePrivate, reopen } from "@/lib/storage/spaces";
+import { makePrivate } from "@/lib/storage/spaces";
 import { slugForVod } from "@/lib/api/slugs";
-import { itemKey } from "@/lib/access/rules";
-import { itemsOnSale } from "@/lib/access/service";
 import { pillarColumns, pillarsOf } from "@/lib/pillars";
 import { HLS_VARIANT_SUFFIXES, type RungSuffix } from "@/lib/video/rungs";
 import { emit } from "@/lib/sse/bus";
@@ -50,8 +48,6 @@ export interface PlanRecording {
   endedAt: string | null;
   storagePrefix: string;
   hasThumbnail: boolean;
-  /** Segments are stored unreadable to the public (a paid broadcast). */
-  private: boolean;
   rungs: Record<string, PlanRung>;
 }
 
@@ -95,15 +91,12 @@ export async function recorderPlan(now = new Date()): Promise<RecorderPlan> {
   }
 
   if (wanted.size > 0) {
-    // A broadcast of a channel that is on sale is stored closed from its first segment.
-    const onSale = await itemsOnSale();
     await db
       .insert(schema.streamRecordings)
       .values(
         [...wanted].map(([streamId, sessionStartedAt]) => {
           const id = newRecordingId(streamId, sessionStartedAt);
-          const privateSegments = onSale.has(itemKey("stream", streamId));
-          return { id, streamId, sessionStartedAt, privateSegments, storagePrefix: recordingStoragePrefix(id) };
+          return { id, streamId, sessionStartedAt, storagePrefix: recordingStoragePrefix(id) };
         }),
       )
       .onConflictDoNothing();
@@ -159,7 +152,6 @@ export async function recorderPlan(now = new Date()): Promise<RecorderPlan> {
       endedAt: r.endedAt ? new Date(r.endedAt).toISOString() : null,
       storagePrefix: r.storagePrefix,
       hasThumbnail: Boolean(r.thumbnailKey),
-      private: r.privateSegments,
       rungs: resume.get(r.id) ?? {},
     })),
   };
@@ -308,44 +300,20 @@ export async function rungSegmentsFor(recordingId: string, rung: RungSuffix) {
     .orderBy(asc(t.seq));
 }
 
-/**
- * Store this recording's segments unreadable to the public, from now on and for those already there. The flag goes
- * first, so the recorder uploads the next ones closed while the earlier ones are being closed.
- */
+/** Close this recording's segments to the public. The mark goes last, so a failure part way is tried again. */
 export async function setRecordingPrivate(recordingId: string): Promise<void> {
-  const rec = await getRecording(recordingId);
-  if (!rec) return;
-  await db
-    .update(schema.streamRecordings)
-    .set({ privateSegments: true })
-    .where(eq(schema.streamRecordings.id, recordingId));
-  if (!usingSpaces) return;
-  const rows = await db
-    .select({ key: schema.streamRecordingSegments.storageKey })
-    .from(schema.streamRecordingSegments)
-    .where(eq(schema.streamRecordingSegments.recordingId, recordingId));
-  for (let i = 0; i < rows.length; i += 8) {
-    await Promise.all(rows.slice(i, i + 8).map((r) => makePrivate(r.key)));
-  }
-}
-
-/**
- * Store a recording publicly again, once nothing about it is sold. The files are reopened before the flag is
- * cleared, so a playlist never names a file that still refuses the public.
- */
-export async function setRecordingPublic(recordingId: string): Promise<void> {
   if (usingSpaces) {
     const rows = await db
       .select({ key: schema.streamRecordingSegments.storageKey })
       .from(schema.streamRecordingSegments)
       .where(eq(schema.streamRecordingSegments.recordingId, recordingId));
     for (let i = 0; i < rows.length; i += 8) {
-      await Promise.all(rows.slice(i, i + 8).map((r) => reopen(r.key)));
+      await Promise.all(rows.slice(i, i + 8).map((r) => makePrivate(r.key)));
     }
   }
   await db
     .update(schema.streamRecordings)
-    .set({ privateSegments: false })
+    .set({ privateSegments: true })
     .where(eq(schema.streamRecordings.id, recordingId));
 }
 
