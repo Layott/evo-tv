@@ -2,7 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/guards";
+import { getCurrentUser, getSession } from "@/lib/auth/guards";
+import { decide } from "@/lib/access/rules";
+import { loadPaidBook } from "@/lib/access/service";
+import { gatedHlsPath, internalHlsPath, isStreamOnSale, mayStillPlay } from "@/lib/access/gate";
+import { mintMediaToken, readMediaToken } from "@/lib/access/token";
 import { getEntitlements } from "@/lib/api/entitlements";
 import { filterMaster } from "@/lib/video/master-playlist";
 import { readPlaybackTicket } from "@/lib/video/playback-ticket";
@@ -96,6 +100,21 @@ function playlistResponse(body: string, status = 200) {
   });
 }
 
+/** The token the rung addresses carry: the one presented if still good, or one minted for a signed-in buyer. */
+async function liveProof(streamId: string, raw: string | null): Promise<{ token: string; hd: boolean } | null> {
+  const claims = await readMediaToken(raw);
+  if (claims && claims.kind === "stream" && claims.id === streamId && (await mayStillPlay(claims))) {
+    return { token: raw!, hd: claims.hd };
+  }
+  const session = await getSession();
+  if (!session?.user) return null;
+  const sale = decide(await loadPaidBook(session.user), { type: "stream", id: streamId });
+  if (sale.paid && !sale.allowed) return null;
+  const { hdPlayback: hd } = await getEntitlements(session.user.id, session.user.role);
+  const who = { userId: session.user.id, sessionId: session.session.id, hd };
+  return { token: mintMediaToken({ kind: "stream", id: streamId, ...who }), hd };
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -122,19 +141,40 @@ export async function GET(
    * present means the free rungs, not a refusal: a stale ticket should cost
    * somebody their HD, not their broadcast.
    */
-  const ticket = readPlaybackTicket(req.nextUrl.searchParams.get("k"));
-  let hd = ticket.hd;
-  if (!hd) {
-    const user = await getCurrentUser();
-    if (user) {
-      const entitlements = await getEntitlements(user.id, user.role);
-      hd = entitlements.hdPlayback;
+  // A stream sold on its own is served only to a session that may watch it; a free one is served as before.
+  let paidToken: string | null = null;
+  let hd: boolean;
+  if (await isStreamOnSale(id)) {
+    const proof = await liveProof(id, req.nextUrl.searchParams.get("t"));
+    if (!proof) {
+      return NextResponse.json(
+        { status: "error", code: "PURCHASE_REQUIRED", message: "Buy access to watch this stream." },
+        { status: 403, headers: { "access-control-allow-origin": "*", "cache-control": "no-store" } },
+      );
+    }
+    paidToken = proof.token;
+    hd = proof.hd;
+  } else {
+    const ticket = readPlaybackTicket(req.nextUrl.searchParams.get("k"));
+    hd = ticket.hd;
+    if (!hd) {
+      const user = await getCurrentUser();
+      if (user) {
+        const entitlements = await getEntitlements(user.id, user.role);
+        hd = entitlements.hdPlayback;
+      }
     }
   }
 
+  // Our own reads of a sold stream pass the edge with a token of the server's own.
+  const originUrl = paidToken ? internalHlsPath(id, row.hlsPath) : row.hlsPath;
+  const internalFolder = paidToken ? originUrl.slice(0, originUrl.lastIndexOf("/") + 1) : "";
+  const viewerFolder = paidToken ? (gatedHlsPath(row.hlsPath, paidToken) ?? "").replace(/[^/]*$/, "") : "";
+  const forViewer = (body: string) => (paidToken ? body.replaceAll(internalFolder, viewerFolder) : body);
+
   let master: string;
   try {
-    const upstream = await fetch(row.hlsPath, { cache: "no-store" });
+    const upstream = await fetch(originUrl, { cache: "no-store" });
     if (!upstream.ok) {
       return new NextResponse(`Upstream ${upstream.status}`, { status: 502 });
     }
@@ -145,19 +185,21 @@ export async function GET(
 
   // A single-rung broadcast has no ladder to filter. Hand it back as it came.
   if (!master.includes("#EXT-X-STREAM-INF")) {
+    // A sold single-rung playlist names its segments relatively, so the player is sent to the gated folder itself.
+    if (paidToken) return NextResponse.redirect(gatedHlsPath(row.hlsPath, paidToken)!, 302);
     return playlistResponse(master);
   }
 
   const absolutes = master
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "" && !line.startsWith("#"))
-    .map((uri) => new URL(uri.trim(), row.hlsPath!).toString());
+    .map((uri) => new URL(uri.trim(), originUrl).toString());
 
   const publishing = (await probePublishing(absolutes)) ?? undefined;
 
   const filtered = filterMaster({
     master,
-    originUrl: row.hlsPath,
+    originUrl,
     hd,
     publishing,
   });
@@ -180,5 +222,5 @@ export async function GET(
     );
   }
 
-  return playlistResponse(filtered.playlist);
+  return playlistResponse(forViewer(filtered.playlist));
 }

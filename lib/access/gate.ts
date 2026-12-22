@@ -259,3 +259,8 @@ export async function isSoldFile(key: string): Promise<boolean> {
 export async function isStreamOnSale(streamId: string): Promise<boolean> {
   return (await itemsOnSale()).has(itemKey("stream", streamId));
 }
+
+/** The address the server reads a stream's manifest at: through the gate when it is sold, as before when not. */
+export async function serverHlsPath(streamId: string, hlsPath: string): Promise<string> {
+  return (await isStreamOnSale(streamId)) ? internalHlsPath(streamId, hlsPath) : hlsPath;
+}

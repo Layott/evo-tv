@@ -1,3 +1,4 @@
+import { serverHlsPath } from "@/lib/access/gate";
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { and, eq, isNotNull, or } from "drizzle-orm";
@@ -108,7 +109,7 @@ export async function GET(req: NextRequest) {
       continue;
     }
 
-    const freshness = await manifestFreshness(row.hlsPath);
+    const freshness = await manifestFreshness(await serverHlsPath(row.id, row.hlsPath));
     if (!freshness) continue; // unanswerable; leave it alone
     if (freshness.fresh) {
       /*
@@ -208,7 +209,7 @@ export async function GET(req: NextRequest) {
 
   for (const row of offlineRtmp) {
     if (!row.hlsPath) continue;
-    const freshness = await manifestFreshness(row.hlsPath);
+    const freshness = await manifestFreshness(await serverHlsPath(row.id, row.hlsPath));
     if (!freshness?.fresh) continue;
 
     await db

@@ -13,11 +13,11 @@ import {
   listEpisodesForSeason,
 } from "@/lib/api/shows";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { getEntitlements } from "@/lib/api/entitlements";
-import { episodeAccess } from "@/lib/api/episode-access";
+import { resolveViewer, stripEpisodePlayback, type EpisodeLock } from "@/lib/api/playback";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { LocalTime } from "@/components/ui/local-time";
 import { BackButton } from "@/components/shell/back-button";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 
 /**
  * One episode, at the address the schedule has been pointing at all along.
@@ -26,9 +26,10 @@ import { BackButton } from "@/components/shell/back-button";
  * links since episodes could be scheduled, and that route did not exist: every
  * scheduled episode on the site linked to a 404.
  *
- * Access is decided on the server by `episodeAccess`, which is where early
- * access becomes real: an episode that has aired but is not yet released plays
- * for a paid viewer and shows everyone else the date it opens.
+ * Access is decided on the server by `stripEpisodePlayback`, the same answer the
+ * app gets from the season list. Watching needs an account; an episode that has
+ * aired but is not yet released plays for a paid viewer and shows everyone else
+ * the date it opens.
  */
 
 /**
@@ -107,8 +108,7 @@ export default async function EpisodePage({ params }: RouteParams) {
   if (!ep) notFound();
 
   const user = await getCurrentUser();
-  const entitlements = await getEntitlements(user?.id, user?.role);
-  const access = episodeAccess(ep, show, entitlements);
+  const playable = stripEpisodePlayback(ep, show, await resolveViewer());
   // A failed reviews read leaves the section to load itself; it never takes the episode down.
   const reviewPage = await getReviewPage({
     targetType: "episode",
@@ -171,21 +171,26 @@ export default async function EpisodePage({ params }: RouteParams) {
       </nav>
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-black">
-          {access.canWatch && ep.hlsUrl ? (
+          {playable.requiresPurchase && !playable.requiresAuth ? (
+            <LockedForSale poster={ep.thumbnailUrl || show.heroUrl || show.posterUrl} />
+          ) : playable.hlsUrl ? (
             <VideoPlayer
               analytics={{ type: "episode", id: ep.id }}
-              src={ep.hlsUrl}
+              src={playable.hlsUrl}
               poster={ep.thumbnailUrl || show.heroUrl}
               mediaId={ep.id}
             />
           ) : (
             <LockedFrame
               posterUrl={ep.thumbnailUrl || show.heroUrl || show.posterUrl}
-              reason={access.reason}
-              availableAt={access.availableAt}
+              lock={playable}
               hasVideo={Boolean(ep.hlsUrl)}
             />
           )}
+        </div>
+
+        <div className="mt-4 empty:hidden">
+          <BuyAccess itemType="episode" itemId={ep.id} title={ep.title} />
         </div>
 
         <header className="mt-6">
@@ -259,37 +264,32 @@ export default async function EpisodePage({ params }: RouteParams) {
 /**
  * What stands in for the player when this viewer cannot watch.
  *
- * Says which of the four reasons it is, in words, with the date where a date
+ * Says which of the reasons it is, in words, with the date where a date
  * is the answer. "Unavailable" tells somebody nothing and reads as a fault.
  */
 function LockedFrame({
   posterUrl,
-  reason,
-  availableAt,
+  lock,
   hasVideo,
 }: {
   posterUrl: string;
-  reason: "early_access" | "premium_only" | "unaired" | "ok";
-  availableAt: string | null;
+  lock: EpisodeLock;
   hasVideo: boolean;
 }) {
+  const paid = Boolean(lock.requiresPremium);
   const copy =
     !hasVideo
       ? { title: "Not up yet", body: "This episode has no video on it yet." }
-      : reason === "premium_only"
-        ? {
-            title: "Part of a paid show",
-            body: "A subscription opens this episode and everything else behind it.",
-          }
-        : reason === "unaired"
-          ? {
-              title: "Has not aired",
-              body: "It airs on the channel first. Nobody has it early.",
-            }
-          : {
-              title: "Early on a subscription",
-              body: "It has aired and is not on demand for everyone yet.",
-            };
+      : lock.comingSoon
+        ? { title: "Has not aired", body: "It airs on the channel first. Nobody has it early." }
+        : lock.requiresAuth
+          ? { title: "Sign in to watch", body: "Watching on EVO TV needs a free account." }
+          : lock.availableAt
+            ? { title: "Early on a subscription", body: "It has aired and is not on demand for everyone yet." }
+            : {
+                title: "Part of a paid show",
+                body: "A subscription opens this episode and everything else behind it.",
+              };
 
   return (
     <div className="relative flex aspect-video w-full items-center justify-center">
@@ -299,12 +299,20 @@ function LockedFrame({
       <div className="relative z-10 max-w-[38ch] px-6 text-center">
         <p className="text-lg font-semibold text-white">{copy.title}</p>
         <p className="mt-2 text-[0.92rem] text-white/70">{copy.body}</p>
-        {availableAt ? (
+        {lock.availableAt ? (
           <p className="mt-2 text-[0.92rem] text-white/70">
-            Opens <LocalTime iso={availableAt} />.
+            Opens <LocalTime iso={lock.availableAt} />.
           </p>
         ) : null}
-        {reason === "early_access" || reason === "premium_only" ? (
+        {hasVideo && lock.requiresAuth ? (
+          <Link
+            href="/login"
+            className="mt-5 inline-block rounded-lg bg-sky-500 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-sky-400"
+          >
+            Sign in
+          </Link>
+        ) : null}
+        {paid ? (
           <Link
             href="/upgrade"
             className="mt-5 inline-block rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sky-400"
