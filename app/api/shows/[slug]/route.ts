@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getShowBySlug, listSeasonsForShow } from "@/lib/api/shows";
+import { forApi, getShowBySlug, listSeasonsForShow } from "@/lib/api/shows";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export async function GET(
   }
   const seasons = await listSeasonsForShow(show.id);
   return NextResponse.json(
-    { show, seasons },
+    { show: forApi(show), seasons },
     { headers: { "Cache-Control": "public, max-age=30, s-maxage=60" } },
   );
 }

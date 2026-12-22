@@ -1,12 +1,14 @@
 "use client";
 
+import { toast } from "sonner";
+import type { TierId } from "@/lib/plans/model";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Profile, Role } from "@/lib/types";
 import { authClient } from "@/lib/auth/client";
-import { isPremiumViewer, isStaff } from "@/lib/auth/entitlements";
+import { BOT_CHECK_HEADER, solveBotCheck } from "@/lib/bot-check/client";
 import {
-  getActiveSubscription,
+  getMyEntitlements,
   getCurrentUser,
   listFollows,
   toggleFollow as apiToggleFollow,
@@ -38,12 +40,29 @@ interface AuthContextValue {
    * paying admin with none of what they bought. See `lib/auth/entitlements.ts`.
    */
   isPremium: boolean;
+  /** No ads anywhere, the live channel included. */
+  adFree: boolean;
+  /** The plan the account carries without paying. See `lib/api/entitlements`. */
+  includedTier: TierId;
+  /** May start a watch party (Premium Plus). */
+  canHostParty: boolean;
+  /** May watch several live streams at once (Premium Plus). */
+  multiStream: boolean;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
   signUp: (
-    input: { email: string; password: string; name: string },
-  ) => Promise<{ error?: string }>;
+    input: { email: string; password: string; name: string; country?: string },
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
+  /** Finishes sign-up: the right code signs the person in. */
+  verifyEmailCode: (
+    email: string,
+    otp: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
+  resendEmailCode: (email: string) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -113,22 +132,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * that was guarded, a paying admin got none of what they had bought. See
    * `lib/auth/entitlements.ts`.
    *
-   * Staff are entitled without a subscription, so the query only runs for
-   * everyone else. It is deliberately not gating the first paint: `isPremium`
-   * is false while it loads, which shows an ad for a moment rather than briefly
-   * handing a non-subscriber a premium VOD.
+   * The server decides what each plan unlocks. It is deliberately not gating
+   * the first paint: both are false while it loads, which shows an ad for a
+   * moment rather than briefly handing a non-subscriber a premium VOD.
    */
-  const subQuery = useQuery({
-    queryKey: ["auth", "subscription"],
-    queryFn: () => getActiveSubscription(),
-    enabled: signedIn && !isStaff(role),
+  const entitlementsQuery = useQuery({
+    queryKey: ["auth", "entitlements", session?.user?.id ?? null],
+    queryFn: () => getMyEntitlements(),
+    enabled: signedIn,
     staleTime: 60_000,
   });
 
-  const isPremium = isPremiumViewer({
-    role,
-    hasActiveSubscription: Boolean(subQuery.data),
-  });
+  const isPremium = entitlementsQuery.data?.premiumContent ?? false;
+  const adFree = entitlementsQuery.data?.adFree ?? false;
+  const includedTier = entitlementsQuery.data?.includedByAccount ?? "free";
+  const canHostParty = entitlementsQuery.data?.hostWatchParty ?? false;
+  const multiStream = entitlementsQuery.data?.multiStream ?? false;
 
   const followKeys = React.useMemo(
     () => new Set(follows.map((f) => `${f.targetType}:${f.targetId}`)),
@@ -143,21 +162,81 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     role,
     isPremium,
+    adFree,
+    includedTier,
+    canHostParty,
+    multiStream,
     // Ready as soon as the session resolves. The profile is extra detail for
     // the UI; it must not hold up an access decision.
     ready: !sessionPending,
 
     async signIn(email, password) {
       const res = await authClient.signIn.email({ email, password });
-      if (res.error) return { error: res.error.message ?? "Sign in failed" };
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Sign in failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       await invalidate();
       return {};
     },
 
-    async signUp({ email, password, name }) {
-      const res = await authClient.signUp.email({ email, password, name });
-      if (res.error) return { error: res.error.message ?? "Sign up failed" };
+    async signUp({ email, password, name, country }) {
+      let botCheck: string;
+      try {
+        botCheck = await solveBotCheck();
+      } catch {
+        return {
+          error: "We could not check that you are not a bot. Try again.",
+          code: "BOT_CHECK_FAILED",
+        };
+      }
+      const res = await authClient.signUp.email({
+        email,
+        password,
+        name,
+        // Saved with the account by the server, so it survives a later verify.
+        ...{ country },
+        fetchOptions: { headers: { [BOT_CHECK_HEADER]: botCheck } },
+      });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Sign up failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
+      // No session yet: the account is used once its code is entered.
+      return {};
+    },
+
+    async verifyEmailCode(email, otp) {
+      const res = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Verification failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       await invalidate();
+      return {};
+    },
+
+    async resendEmailCode(email) {
+      const res = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Could not send the code",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       return {};
     },
 
@@ -175,9 +254,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
 
     toggleFollow(targetType, targetId) {
-      void apiToggleFollow("", targetId, targetType).then(() =>
-        queryClient.invalidateQueries({ queryKey: ["auth", "follows"] }),
+      // The button changes at once; a refusal puts it back.
+      const key = ["auth", "follows", session?.user?.id ?? null];
+      void queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<Awaited<ReturnType<typeof listFollows>>>(key);
+      const rest = (before ?? []).filter(
+        (f) => !(f.targetType === targetType && f.targetId === targetId),
       );
+      queryClient.setQueryData(
+        key,
+        rest.length === (before ?? []).length ? [...rest, { targetType, targetId }] : rest,
+      );
+      void apiToggleFollow("", targetId, targetType)
+        .catch(() => {
+          queryClient.setQueryData(key, before);
+          toast.error("Could not update your follow. Try again.");
+        })
+        .finally(() => queryClient.invalidateQueries({ queryKey: key }));
     },
 
     updateProfile(patch) {

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { LiveBadge } from "@/components/ui/live-dot";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -42,11 +43,13 @@ export function LiveRewindPlayer({
   liveSrc,
   poster,
   mediaId,
+  premium,
 }: {
   streamId: string;
   liveSrc: string;
   poster?: string;
   mediaId?: string;
+  premium?: boolean;
 }) {
   const [mode, setMode] = React.useState<Mode>({ kind: "live" });
   const [opening, setOpening] = React.useState(false);
@@ -95,7 +98,7 @@ export function LiveRewindPlayer({
   return (
     <>
       {mode.kind === "live" ? (
-        <VideoPlayer key="live" src={liveSrc} poster={poster} autoPlay isLive mediaId={mediaId} />
+        <VideoPlayer key="live" src={liveSrc} poster={poster} autoPlay isLive mediaId={mediaId} premium={premium} />
       ) : (
         <VideoPlayer
           key={`rewound-${mode.url}-${mode.start}`}
@@ -105,6 +108,7 @@ export function LiveRewindPlayer({
           isLive={false}
           startPosition={mode.start}
           mediaId={mediaId}
+          premium={premium}
           onTimeUpdate={setPositionSec}
         />
       )}
@@ -161,7 +165,8 @@ export function LiveRewindPlayer({
                   </>
                 ) : (
                   <>
-                    <span className="font-semibold text-red-400">Live</span> · on air {clock(recordedSec)}
+                    <LiveBadge className="mr-2" />
+                    on air {clock(recordedSec)}
                   </>
                 )}
               </p>

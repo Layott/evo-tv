@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -32,18 +33,20 @@ export function CountrySelect({
   onValueChange,
   id,
   "aria-invalid": ariaInvalid,
+  className,
 }: {
   value: string;
   onValueChange: (v: string) => void;
   id?: string;
   "aria-invalid"?: boolean;
+  className?: string;
 }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
       <SelectTrigger
         id={id}
         aria-invalid={ariaInvalid}
-        className="w-full border-border bg-card/50 text-foreground"
+        className={cn("w-full border-border bg-card/50 text-foreground", className)}
       >
         <SelectValue placeholder="Select country" />
       </SelectTrigger>

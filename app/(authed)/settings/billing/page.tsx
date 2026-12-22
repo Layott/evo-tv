@@ -1,12 +1,14 @@
 "use client";
 
+import { accountIncludes } from "@/lib/plans/model";
 import * as React from "react";
 import Link from "next/link";
 import { Loader2, CreditCard, ArrowLeft, BadgeCheck } from "@/components/icons";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers";
-import { getActiveSubscription } from "@/lib/client";
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+import { cancelMySubscription, getPlanState } from "@/lib/client";
 import type { Subscription } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,15 +34,17 @@ import { formatNgn } from "@/components/profile/ngn";
 import { Badge } from "@/components/ui/badge";
 
 export default function BillingPage() {
-  const { user } = useAuth();
+  const { user, includedTier } = useAuth();
   const [sub, setSub] = React.useState<Subscription | null>(null);
+  const [state, setState] = React.useState<Awaited<ReturnType<typeof getPlanState>>>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     if (!user) return;
     (async () => {
-      const s = await getActiveSubscription(user.id);
-      setSub(s);
+      const s = await getPlanState();
+      setState(s);
+      setSub(s?.subscription ?? null);
       setLoading(false);
     })();
   }, [user]);
@@ -91,26 +95,38 @@ export default function BillingPage() {
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card/40 p-5">
           <div className="flex items-start gap-3">
-            <BadgeCheck className={sub ? "size-6 text-amber-400" : "size-6 text-muted-foreground"} />
+            <BadgeCheck className={sub ? "size-6 text-sky-400" : "size-6 text-muted-foreground"} />
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-foreground">
-                  {sub ? "Premium" : "Free plan"}
+                  {sub ? sub.planName : "Free plan"}
                 </h2>
                 {sub ? (
-                  <Badge className="bg-sky-500/25 text-sky-100">
-                    Active
+                  <Badge className="bg-sky-500 text-ink">
+                    {sub.status === "past_due" ? "Card declined" : "Active"}
                   </Badge>
                 ) : null}
               </div>
               {sub ? (
                 <>
                   <p className="mt-1 text-sm text-foreground/80">
-                    {formatNgn(sub.priceNgn)}/mo
+                    {formatNgn(sub.priceNgn)} paid
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Next charge {new Date(sub.currentPeriodEnd).toLocaleDateString()}
+                    {sub.status === "past_due"
+                      ? `Your last payment was declined. ${FAILED_CHARGE_SENTENCE} Pay again with another card to carry on.`
+                      : sub.autoRenew
+                        ? `${state?.renewing?.planName ?? sub.planName} renews automatically. Your card is charged ${formatNgn(sub.priceNgn)} on ${new Date(
+                            sub.nextChargeAt ?? sub.currentPeriodEnd,
+                          ).toLocaleDateString()}.`
+                        : `Ends ${new Date(sub.currentPeriodEnd).toLocaleDateString()}. Nothing is charged automatically. To have it renew, pay again with Renew automatically ticked.`}
                   </p>
+                  {state?.then ? (
+                    <p className="text-xs text-muted-foreground">
+                      {sub.planName} until {new Date(state.then.from).toLocaleDateString()}, then{" "}
+                      {state.then.planName} until {new Date(state.then.until).toLocaleDateString()}.
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <p className="mt-1 text-sm text-foreground/80">
@@ -118,47 +134,57 @@ export default function BillingPage() {
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild className="bg-sky-500 text-ink hover:bg-sky-500/90">
-                  <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
-                </Button>
-                {sub ? (
+                {!sub && accountIncludes(includedTier, "premium") ? (
+                  <p className="text-sm text-muted-foreground">Premium comes with your account.</p>
+                ) : accountIncludes(includedTier, "plus") ? null : (
+                  <Button asChild className="h-11 bg-sky-500 text-ink hover:bg-sky-400">
+                    <Link href="/upgrade">{sub ? "Change plan" : "Upgrade"}</Link>
+                  </Button>
+                )}
+                {sub && sub.status !== "canceled" && (sub.autoRenew || sub.status === "active") ? (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="outline" className="border-border">
-                        Cancel subscription
+                      <Button variant="secondary" className="h-11">
+                        {sub.autoRenew ? "Turn off automatic renewal" : "Cancel subscription"}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Cancel Premium?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                          {sub.autoRenew ? "Turn off automatic renewal?" : `Cancel ${sub.planName}?`}
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
-                          Your Premium benefits stay active until{" "}
-                          {new Date(sub.currentPeriodEnd).toLocaleDateString()}.
+                          {sub.autoRenew ? "Your card is not charged again. " : ""}
+                          {sub.status === "past_due"
+                            ? FAILED_CHARGE_SENTENCE
+                            : `Your ${sub.planName} benefits stay active until ${new Date(
+                                sub.currentPeriodEnd,
+                              ).toLocaleDateString()}.`}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Keep Premium</AlertDialogCancel>
+                        <AlertDialogCancel>Keep {sub.planName}</AlertDialogCancel>
                         {/* This showed a success toast and cancelled nothing.
                             The endpoint has always existed. */}
                         <AlertDialogAction
                           className="bg-red-500 text-white hover:bg-red-500/90"
                           onClick={async () => {
                             try {
-                              const res = await fetch("/api/subscriptions/cancel", {
-                                method: "POST",
-                                credentials: "include",
+                              await cancelMySubscription();
+                              setSub({
+                                ...sub,
+                                status: sub.status === "past_due" ? "past_due" : "canceled",
+                                autoRenew: false,
                               });
-                              if (!res.ok) throw new Error(await res.text());
-                              setSub(null);
                               toast.success(
-                                "Subscription cancelled. Premium runs to the end of the period you paid for.",
+                                "Done. Your plan runs to the end of the period you paid for.",
                               );
-                            } catch {
-                              toast.error("Could not cancel. Try again in a moment.");
+                            } catch (err) {
+                              toast.error((err as Error).message);
                             }
                           }}
                         >
-                          Confirm cancel
+                          {sub.autoRenew ? "Turn it off" : "Confirm cancel"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -183,7 +209,7 @@ export default function BillingPage() {
 
             The platform does not store card details at all: Paystack charges
             per transaction and we keep the subscription, not the instrument. So
-            the honest answer is what happens at renewal, and that is what this
+            the honest answer is what happens at the next payment, and that is what this
             now says.
           */}
           <div className="mt-4 flex items-center gap-3 rounded-xl bg-background p-4">
@@ -195,8 +221,9 @@ export default function BillingPage() {
                     Charged through <span className="text-[#00C3F7]">Paystack</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    You are asked for your card each renewal. Nothing is stored
-                    here.
+                    {sub.autoRenew
+                      ? "Paystack keeps your card for the monthly charge. EVO TV never sees the number."
+                      : "You are asked for your card each time you pay. Nothing is stored here."}
                   </p>
                 </>
               ) : (
@@ -240,7 +267,7 @@ export default function BillingPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">{h.ref}</TableCell>
                   <TableCell>{formatNgn(h.amount)}</TableCell>
                   <TableCell className="text-right">
-                    <Badge className="bg-sky-500/25 text-sky-100">
+                    <Badge className="bg-sky-500 text-ink">
                       Paid
                     </Badge>
                   </TableCell>

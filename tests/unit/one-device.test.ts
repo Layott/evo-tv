@@ -9,7 +9,8 @@ import { endOtherSessions } from "@/lib/auth/one-device";
 
 const state = {
   enabled: true as boolean,
-  deleted: [] as { userId: string; keep: string }[],
+  devices: 1,
+  deleted: [] as string[][],
 };
 
 vi.mock("server-only", () => ({}));
@@ -18,16 +19,25 @@ vi.mock("@/lib/api/flags", () => ({
   isFlagEnabled: async (_key: string, fallback: boolean) => state.enabled ?? fallback,
 }));
 
+vi.mock("@/lib/api/entitlements", () => ({
+  getEntitlements: async () => ({ devices: state.devices }),
+}));
+
 vi.mock("@/lib/db", () => {
-  const rows = [{ id: "s_old_1" }, { id: "s_old_2" }];
+  const older = [{ id: "s_old_1" }, { id: "s_old_2" }, { id: "s_old_3" }];
   return {
-    schema: { session: { userId: "user_id", id: "id" } },
+    schema: { session: {}, user: {} },
     db: {
+      select: () => ({
+        from: () => ({
+          where: () => Object.assign(Promise.resolve([{ role: "user" }]), { orderBy: async () => older }),
+        }),
+      }),
       delete: () => ({
-        where: (clause: { userId: string; keep: string }) => ({
+        where: (clause: { ids: string[] }) => ({
           returning: async () => {
-            state.deleted.push(clause);
-            return rows;
+            state.deleted.push(clause.ids);
+            return clause.ids;
           },
         }),
       }),
@@ -36,9 +46,11 @@ vi.mock("@/lib/db", () => {
 });
 
 vi.mock("drizzle-orm", () => ({
-  and: (...parts: unknown[]) => Object.assign({}, ...(parts as object[])),
-  eq: (_col: unknown, value: string) => ({ userId: value }),
-  ne: (_col: unknown, value: string) => ({ keep: value }),
+  and: () => ({}),
+  desc: () => ({}),
+  eq: () => ({}),
+  ne: () => ({}),
+  inArray: (_col: unknown, ids: string[]) => ({ ids }),
 }));
 
 
@@ -46,12 +58,18 @@ describe("endOtherSessions", () => {
   beforeEach(() => {
     state.deleted = [];
     state.enabled = true;
+    state.devices = 1;
   });
 
-  it("removes the other sessions and keeps the new one", async () => {
-    const count = await endOtherSessions("user_1", "s_new");
-    expect(count).toBe(2);
-    expect(state.deleted).toEqual([{ userId: "user_1", keep: "s_new" }]);
+  it("ends every older session on a one device plan", async () => {
+    expect(await endOtherSessions("user_1", "s_new")).toBe(3);
+    expect(state.deleted).toEqual([["s_old_1", "s_old_2", "s_old_3"]]);
+  });
+
+  it("keeps the two newest besides this one on a three device plan", async () => {
+    state.devices = 3;
+    expect(await endOtherSessions("user_1", "s_new")).toBe(1);
+    expect(state.deleted).toEqual([["s_old_3"]]);
   });
 
   it("does nothing when an operator has switched it off", async () => {

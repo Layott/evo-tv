@@ -138,7 +138,7 @@ export function SubscriptionsPage() {
       header: "Tier",
       sortable: true,
       accessor: (row) => row.tier,
-      cell: (row) => <span className="capitalize">{row.tier}</span>,
+      cell: (row) => <span>{row.planName ?? row.tier}</span>,
     },
     {
       key: "status",
@@ -175,6 +175,21 @@ export function SubscriptionsPage() {
       ),
     },
     {
+      key: "renewal",
+      header: "Renews",
+      sortable: true,
+      accessor: (row) => (row.autoRenew ? 1 : 0),
+      cell: (row) => (
+        <span className="text-xs text-muted-foreground">
+          {!row.autoRenew
+            ? "Off"
+            : row.nextChargeAt
+              ? `Auto, next ${formatDate(row.nextChargeAt)}`
+              : "Auto"}
+        </span>
+      ),
+    },
+    {
       key: "provider",
       header: "Via",
       cell: (row) => (
@@ -204,7 +219,10 @@ export function SubscriptionsPage() {
               type="button"
               size="sm"
               variant="ghost"
-              disabled={row.status === "canceled"}
+              // A viewer's cancel still runs to its end date, so it can be ended.
+              disabled={
+                row.status === "canceled" && new Date(row.currentPeriodEnd ?? 0) <= new Date()
+              }
               onClick={() => setCancelling(row)}
             >
               <XCircle className="h-3.5 w-3.5" />
@@ -314,7 +332,7 @@ export function SubscriptionsPage() {
             <DialogTitle>Cancel this subscription?</DialogTitle>
             <DialogDescription>
               {cancelling
-                ? `${cancelling.userEmail} loses premium access, and the account drops back to a normal user unless another subscription keeps it. No money moves: refund in Paystack if one is owed.`
+                ? `${cancelling.userEmail} loses premium access${cancelling.autoRenew ? " and their card is no longer charged" : ""}, and the account drops back to a normal user unless another subscription keeps it. No money moves: refund in Paystack if one is owed.`
                 : ""}
             </DialogDescription>
           </DialogHeader>

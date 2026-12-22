@@ -400,7 +400,7 @@ function Breakdown({
                     {formatMinutes(row.minutes)} · {pct}%
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${pct}%`, backgroundColor: MINT }}

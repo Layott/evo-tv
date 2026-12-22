@@ -165,3 +165,11 @@ I told the owner to restore the deleted main channel "from the deleted streams".
 ## 8 December 2026: Git Bash rewrites slash switches into paths
 
 Running an installer from Git Bash with `/DRYRUN=1` turned the switch into a file path, so a dry run became a real Microsoft VC++ runtime install on the owner's PC (14.50 to 14.52; harmless, but a limit was broken). Any Windows program given `/SWITCH` arguments from Git Bash runs with `MSYS_NO_PATHCONV=1`, or from PowerShell. Same trap hit `/home,/channel` earlier the same day.
+
+## 22 December 2026: the pulse and background blur bans were lifted
+
+The owner lifted two parts of the design law on 22 December 2026 ("remove the no pulse rule", "remove the no blur background rule"). A flat dot may now pulse (once to confirm, or repeating on a live dot) and modals, sheets, menus and sticky bars may sit on a backdrop blur, stopping under `prefers-reduced-motion`. Glow, halos, neon, coloured shadows, shimmer, sparkle and blurred decorative orbs stay banned. The 17 August sweep that removed all 58 `animate-pulse` and 15 `backdrop-blur` panels was right for its day; it is not undone wholesale, the pulse and blur come back only where they help (allowed, not required). Rule copies in CLAUDE.md updated the same day (rollout row 7, W1).
+
+## 22 December 2026: translucent badges over the video read as AI generated
+
+The step 3 pulse work kept the card badges as they were: a translucent red "LIVE" chip with a red dot and light pink text, and a translucent yellow "Teen" chip, both stamped in the thumbnail corner. The owner: "these colors are what i dont like the red transparent box and the red circle and the glowing text, even the yellow teen, make it fill and put it somewhere not above the video, it look AI generated". A tinted chip with light text reads as glow even with no shadow, so the bans on glow cover it. Rule from now: badges are solid fills (LIVE opaque red with white text and no dot, maturity an opaque neutral surface), and they sit in the text row under the image, never over a video, thumbnail or player.

@@ -4,6 +4,7 @@ import * as React from "react";
 
 import type { OverlayStyle, UpNextStyle } from "@/lib/channel-breaks-shape";
 import { pillarsLabel, pillarsOf } from "@/lib/pillars";
+import { LiveDot } from "@/components/ui/live-dot";
 
 /**
  * The channel's on-air furniture: a lower third while a programme runs, and a
@@ -159,7 +160,7 @@ export function LowerThird({
       <div className="ovl-stack pointer-events-none absolute bottom-5 left-5 z-10 flex max-w-[76%] flex-col items-start gap-2">
         {copy.nowTitle ? (
           <span className="inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-white">
-            <span className="h-2 w-2 rounded-full bg-white" />
+            <LiveDot className="size-2 bg-white" />
             On now · {copy.nowTitle}
           </span>
         ) : null}

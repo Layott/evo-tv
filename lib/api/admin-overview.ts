@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { PAID_TIERS } from "@/lib/plans/model";
 
 /**
  * Everything the admin landing page shows, in one round trip.
@@ -14,7 +15,7 @@ import { db, schema } from "@/lib/db";
  * there is no "total users" tile and there is a "needs attention" list.
  */
 
-const PREMIUM_TIERS = ["premium", "pro", "supporter"] as const;
+const PREMIUM_TIERS = PAID_TIERS;
 
 export interface AdminOverview {
   liveStreams: number;

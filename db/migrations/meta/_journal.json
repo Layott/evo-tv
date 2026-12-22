@@ -428,6 +428,62 @@
       "when": 1787356800016,
       "tag": "0060_stream_replays",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1787356800017,
+      "tag": "0061_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1787356800018,
+      "tag": "0062_role_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1787356800019,
+      "tag": "0063_subscription_auto_renew",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1787356800020,
+      "tag": "0064_discount_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1787356800021,
+      "tag": "0065_watch_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1787356800022,
+      "tag": "0066_pay_per_view",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1787356800023,
+      "tag": "0067_viewer_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1787356800024,
+      "tag": "0068_restream_watch",
+      "breakpoints": true
     }
   ]
 }

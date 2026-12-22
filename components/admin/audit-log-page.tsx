@@ -57,6 +57,9 @@ const VERBS: Record<string, string> = {
   delete: "Deleted",
   restore: "Restored",
   grant: "Granted",
+  resend: "Sent again",
+  revoke: "Revoked",
+  accept: "Accepted",
   approve: "Approved",
   ban: "Banned",
   remove: "Removed",
@@ -73,6 +76,7 @@ const SUBJECTS: Record<string, string> = {
   clip: "clip",
   episode: "episode",
   role: "role",
+  role_invitation: "role invitation",
   ad: "ad",
   report: "report",
   order: "order",
@@ -144,6 +148,13 @@ function timeLabel(iso: string): string {
 const FIELD_LABELS: Record<string, string> = {
   reconnectWindowSec: "If the feed drops",
   replaysEnabled: "Save replays",
+  autoRenew: "Renews automatically",
+  accessDays: "Days of access (blank is forever)",
+  includesReplay: "Includes the replay",
+  includedFor: "Members who watch without buying",
+  sortOrder: "Order",
+  label: "Name",
+  nextChargeAt: "Next charge",
   streamId: "Channel",
   maturityRating: "Maturity rating",
   isPremium: "Behind the paywall",
@@ -161,7 +172,10 @@ const FIELD_LABELS: Record<string, string> = {
   pillar: "Pillar",
   pillars: "Pillars",
   role: "Role",
+  invitation: "Invitation",
+  invitedBy: "Invited by",
   status: "Status",
+  hiddenReason: "Reason hidden",
   title: "Title",
   slug: "Address",
   weight: "Weight",
@@ -217,9 +231,19 @@ const FIELD_LABELS: Record<string, string> = {
   sessionsRevoked: "Sessions kicked",
   reason: "Reason",
 
+  // Discount codes.
+  code: "Code",
+  kind: "Discount type",
+  value: "Amount (percent or naira)",
+  minOrderNgn: "Smallest order",
+  startsAt: "Starts",
+  endsAt: "Ends",
+  maxUses: "Total uses allowed",
+  maxUsesPerUser: "Uses per person",
+
   // Money.
   currentPeriodEnd: "Paid until",
-  priceNgn: "Price",
+  priceNgn: "Price in naira",
   tier: "Plan",
 
   // What a job did.

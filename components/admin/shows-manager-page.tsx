@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import {
   Select,
   SelectContent,
@@ -476,9 +476,9 @@ export function ShowsManagerPage({ embedded = false }: { embedded?: boolean } = 
       sortable: true,
       accessor: (row) => (row.isPremium ? "paid" : "free"),
       cell: (row) => (
-        <Badge variant={row.isPremium ? "default" : "secondary"}>
+        <StatusChip tone={row.isPremium ? "positive" : "neutral"}>
           {row.isPremium ? "Paid" : "Free"}
-        </Badge>
+        </StatusChip>
       ),
     },
     {

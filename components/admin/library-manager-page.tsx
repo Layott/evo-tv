@@ -28,11 +28,12 @@ import {
 import type { Vod } from "@/lib/types";
 import { hasMinRole } from "@/lib/auth/role-catalog";
 import { useAuth } from "@/components/providers";
+import { SellAccessPanel } from "./sell-access-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DurationField } from "@/components/admin/duration-field";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -489,9 +490,9 @@ export function LibraryManagerPage({
             {row.isReplay || row.streamId ? (
               <p className="truncate text-xs text-muted-foreground">
                 {row.isReplay ? (
-                  <span className="mr-1.5 rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-300">
+                  <StatusChip className="mr-1.5">
                     Replay
-                  </span>
+                  </StatusChip>
                 ) : null}
                 {row.streamId ? channelName.get(row.streamId) ?? "A channel" : null}
               </p>
@@ -548,9 +549,9 @@ export function LibraryManagerPage({
       key: "access",
       header: "Access",
       cell: (row) => (
-        <Badge variant={row.isPremium ? "default" : "secondary"}>
+        <StatusChip tone={row.isPremium ? "positive" : "neutral"}>
           {row.isPremium ? "Paid" : "Free"}
-        </Badge>
+        </StatusChip>
       ),
     },
     {
@@ -1124,6 +1125,11 @@ export function LibraryManagerPage({
                   onCheckedChange={(v) => setVodDraft({ ...vodDraft, isPremium: v })}
                 />
               </div>
+
+              {/* A price needs a video that already exists. */}
+              {vodDraft.id ? (
+                <SellAccessPanel key={vodDraft.id} itemType="vod" itemId={vodDraft.id} />
+              ) : null}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="ghost" onClick={() => setVodDraft(null)}>

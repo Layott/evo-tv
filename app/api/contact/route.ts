@@ -2,11 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { log } from "@/lib/log";
+import { BOT_CHECK_HEADER, BOT_CHECK_MESSAGES, verifyBotCheck } from "@/lib/bot-check";
 
 /**
  * Public contact form for the marketing site.
  *
  *   POST /api/contact { name, email, message } -> emails the EVO TV inbox
+ *
+ * A solved bot check travels in the `x-bot-check` header (R68), verified before
+ * anything is read or sent.
  *
  * No auth, no DB. Cross-origin (the marketing website is a separate origin),
  * so CORS is allowed for this public, credential-free endpoint.
@@ -18,7 +22,7 @@ const TO = process.env.CONTACT_TO ?? "evotvng@gmail.com";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": `Content-Type, ${BOT_CHECK_HEADER}`,
 };
 
 function esc(s: string): string {
@@ -32,6 +36,14 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
+  const bot = await verifyBotCheck(req.headers.get(BOT_CHECK_HEADER));
+  if (!bot.ok) {
+    return NextResponse.json(
+      { status: "error", code: bot.code, message: BOT_CHECK_MESSAGES[bot.code], error: BOT_CHECK_MESSAGES[bot.code] },
+      { status: 403, headers: CORS },
+    );
+  }
+
   const body = (await req.json().catch(() => null)) as {
     name?: unknown;
     email?: unknown;

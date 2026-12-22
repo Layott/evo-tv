@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { JsonLd, breadcrumbs, videoObject } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, videoObject, withReviews } from "@/lib/seo/json-ld";
+import { reviewsForSeo } from "@/lib/reviews/service";
 import { permanentRedirect } from "next/navigation";
 
 import { getVodBySlugOrId } from "@/lib/api/vods";
@@ -81,6 +82,8 @@ export default async function VodPage({
 
   if (looksLikeId(id) && vod?.slug) permanentRedirect(`/vod/${vod.slug}`);
 
+  const seoReviews = vod ? await reviewsForSeo("vod", vod.id) : null;
+
   return (
     <>
       {/*
@@ -95,14 +98,17 @@ export default async function VodPage({
       {vod ? (
         <JsonLd
           data={[
-            videoObject({
-              name: vod.title,
-              description: vod.description,
-              path: `/vod/${vod.slug ?? vod.id}`,
-              thumbnail: vod.thumbnailUrl,
-              uploadDate: vod.publishedAt,
-              duration: vod.durationSec,
-            }),
+            withReviews(
+              videoObject({
+                name: vod.title,
+                description: vod.description,
+                path: `/vod/${vod.slug ?? vod.id}`,
+                thumbnail: vod.thumbnailUrl,
+                uploadDate: vod.publishedAt,
+                duration: vod.durationSec,
+              }),
+              seoReviews,
+            ),
             breadcrumbs([
               { name: "EVO TV", path: "/" },
               { name: "Library", path: "/shows" },

@@ -20,9 +20,9 @@ export function playlistResponse(body: string, cacheable: boolean): NextResponse
   });
 }
 
-export function refused(access: { status: number; code: string }): NextResponse {
+export function refused(access: { status: number; code: string; message?: string }): NextResponse {
   return NextResponse.json(
-    { status: "error", code: access.code, message: "You cannot play this video" },
+    { status: "error", code: access.code, message: access.message ?? "You cannot play this video" },
     { status: access.status, headers: { "access-control-allow-origin": "*", "cache-control": "no-store" } },
   );
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useAuth } from "@/components/providers";
+import { NeedsAccount } from "@/components/auth/needs-account";
 import { Button } from "@/components/ui/button";
 import { Heart, HeartOff } from "@/components/icons";
 import { toast } from "sonner";
@@ -20,21 +21,18 @@ export function FollowButton({
   className?: string;
   size?: "sm" | "default" | "lg";
 }) {
-  const { isFollowing, toggleFollow, user } = useAuth();
+  const { isFollowing, toggleFollow } = useAuth();
   const following = isFollowing(targetType, targetId);
   const label = targetLabel ?? targetType;
 
   const onClick = () => {
-    if (!user) {
-      toast.error("Sign in to follow");
-      return;
-    }
     toggleFollow(targetType, targetId);
     if (following) toast.message(`Unfollowed ${label}`);
     else toast.success(`Following ${label}`);
   };
 
   return (
+    <NeedsAccount action="follow" className={className}>
     <Button
       size={size}
       variant={following ? "outline" : "default"}
@@ -58,5 +56,6 @@ export function FollowButton({
         </>
       )}
     </Button>
+    </NeedsAccount>
   );
 }

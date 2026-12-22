@@ -3,14 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, ShoppingBag, Trash2, Tag } from "@/components/icons";
+import { Loader2, ShoppingBag, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { BackButton } from "@/components/shell/back-button";
 
 import { getProductById } from "@/lib/client";
 import type { Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DiscountField } from "@/components/shop/discount-field";
+import { useCartQuote } from "@/components/shop/use-cart-quote";
 import { QtyStepper } from "@/components/shop/qty-stepper";
 import { MediaImage } from "@/components/ui/media-image";
 import {
@@ -29,16 +30,11 @@ interface ResolvedLine extends CartLine {
   variantLabel: string | null;
 }
 
-const SHIPPING = 2500;
-const FREE_SHIPPING_MIN = 50_000;
-
 export default function CartPage() {
   const router = useRouter();
   const [lines, setLines] = React.useState<CartLine[]>([]);
   const [products, setProducts] = React.useState<Record<string, Product>>({});
   const [loading, setLoading] = React.useState(true);
-  const [promo, setPromo] = React.useState("");
-  const [discount, setDiscount] = React.useState(0);
 
   const refresh = React.useCallback(() => setLines(getCart()), []);
 
@@ -85,20 +81,8 @@ export default function CartPage() {
     })
     .filter((r): r is ResolvedLine => r !== null);
 
-  const subtotal = resolved.reduce((sum, r) => sum + r.subtotal, 0);
-  const shipping = subtotal === 0 ? 0 : subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING;
-  const promoAmount = Math.round(subtotal * discount);
-  const total = Math.max(0, subtotal - promoAmount + shipping);
-
-  function applyPromo() {
-    if (promo.trim().toUpperCase() === "EVO10") {
-      setDiscount(0.1);
-      toast.success("Promo EVO10 applied - 10% off");
-    } else {
-      setDiscount(0);
-      toast.error("Invalid promo code");
-    }
-  }
+  const cart = useCartQuote(resolved);
+  const { quote } = cart;
 
   if (loading && lines.length > 0) {
     return (
@@ -191,43 +175,40 @@ export default function CartPage() {
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Subtotal</dt>
-                <dd>{formatNgn(subtotal)}</dd>
+                <dd>{quote ? formatNgn(quote.subtotalNgn) : "..."}</dd>
               </div>
-              {promoAmount > 0 ? (
+              {quote?.discountNgn ? (
                 <div className="flex justify-between text-sky-400">
-                  <dt>Promo EVO10</dt>
-                  <dd>-{formatNgn(promoAmount)}</dd>
+                  <dt>Discount</dt>
+                  <dd>-{formatNgn(quote.discountNgn)}</dd>
                 </div>
               ) : null}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Shipping</dt>
                 <dd>
-                  {shipping === 0 && subtotal >= FREE_SHIPPING_MIN ? (
+                  {!quote ? (
+                    "..."
+                  ) : quote.shippingNgn === 0 ? (
                     <span className="text-sky-400">Free</span>
                   ) : (
-                    formatNgn(shipping)
+                    formatNgn(quote.shippingNgn)
                   )}
                 </dd>
               </div>
-              <div className="flex justify-between border-t border-border pt-3 text-base font-bold">
+              <div className="flex justify-between pt-3 text-base font-bold">
                 <dt>Total</dt>
-                <dd>{formatNgn(total)}</dd>
+                <dd>{quote ? formatNgn(quote.totalNgn) : "..."}</dd>
               </div>
             </dl>
-            <div className="mt-4 flex gap-2">
-              <div className="relative flex-1">
-                <Tag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Promo code"
-                  value={promo}
-                  onChange={(e) => setPromo(e.target.value)}
-                  className="pl-9"
-                />
+            {cart.error ? (
+              <div role="alert" className="mt-2 flex items-center justify-between gap-3 text-sm text-red-400">
+                <p>{cart.error}</p>
+                <Button variant="ghost" className="min-h-11" onClick={() => cart.apply(cart.code)}>
+                  Retry
+                </Button>
               </div>
-              <Button variant="outline" className="border-border" onClick={applyPromo}>
-                Apply
-              </Button>
-            </div>
+            ) : null}
+            <DiscountField cart={cart} />
             <PaystackButton
               className="mt-5"
               onClick={() => router.push("/checkout")}

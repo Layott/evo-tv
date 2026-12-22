@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import Link from "next/link";
 import { Calendar, Trophy } from "@/components/icons";
 import type { EsportsEvent, Game } from "@/lib/types";
@@ -17,19 +18,6 @@ function formatNgn(n: number): string {
   }
   if (n >= 1_000) return `₦${Math.round(n / 1_000)}K`;
   return `₦${n.toLocaleString()}`;
-}
-
-function tierColor(t: string): string {
-  switch (t) {
-    case "s":
-      return "bg-amber-500/25 text-amber-100";
-    case "a":
-      return "bg-sky-500/25 text-sky-100";
-    case "b":
-      return "bg-sky-500/25 text-sky-100";
-    default:
-      return "bg-muted text-foreground/80";
-  }
 }
 
 function SkeletonCard() {
@@ -79,14 +67,6 @@ export function UpcomingEvents({ events, games, loading }: UpcomingEventsProps) 
                     alt={ev.title}
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                  <span
-                    className={`absolute left-2 top-2 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${tierColor(
-                      ev.tier
-                    )}`}
-                  >
-                    Tier {ev.tier}
-                  </span>
                 </div>
                 <div className="flex flex-1 flex-col gap-2 p-3">
                   <h3 className="line-clamp-2 text-sm font-semibold text-foreground">
@@ -98,6 +78,7 @@ export function UpcomingEvents({ events, games, loading }: UpcomingEventsProps) 
                       month: "short",
                       day: "numeric",
                     })}
+                    <StatusChip tone={ev.tier === "s" ? "positive" : "neutral"}>Tier {ev.tier.toUpperCase()}</StatusChip>
                     <span className="ml-auto text-sky-400">
                       {game?.shortName}
                     </span>

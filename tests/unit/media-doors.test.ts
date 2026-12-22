@@ -7,14 +7,17 @@ import { NextRequest } from "next/server";
 const state = vi.hoisted(() => ({
   viewer: "out" as "out" | "free" | "premium",
   vodPremium: false,
+  sessionAlive: true,
 }));
 
 vi.mock("@/lib/auth/guards", () => ({
   getCurrentUser: async () => (state.viewer === "out" ? null : { id: state.viewer, role: "user" }),
+  getSession: async () =>
+    state.viewer === "out" ? null : { user: { id: state.viewer, role: "user" }, session: { id: `s_${state.viewer}` } },
 }));
 vi.mock("@/lib/api/entitlements", () => {
-  const none = { adFree: false, earlyAccess: false, chatPerks: false, premiumContent: false, hdPlayback: false };
-  const all = { adFree: true, earlyAccess: true, chatPerks: true, premiumContent: true, hdPlayback: true };
+  const none = { adFree: false, earlyAccess: false, chatPerks: false, premiumContent: false, hdPlayback: false, devices: 1 };
+  const all = { adFree: true, earlyAccess: true, chatPerks: true, premiumContent: true, hdPlayback: true, devices: 2 };
   return { NO_ENTITLEMENTS: none, getEntitlements: async (id: string) => (id === "premium" ? all : none) };
 });
 
@@ -31,7 +34,11 @@ vi.mock("@/lib/db", async () => {
         { id: "clip_early", episodeId: "e2", episode: false, show: false, releasedAt: "2999-01-01T00:00:00Z" },
       ];
     }
-    if (table === schema.vods) return [{ isPremium: state.vodPremium, publishAt: null }];
+    if (table === schema.vods) {
+      return [{ id: "vod", isPremium: state.vodPremium, publishAt: null, recordingId: null, durationSec: 60, publishedAt: "2026-01-01T00:00:00Z" }];
+    }
+    if (table === schema.streamRecordings) return [{ vodId: "vod", streamId: "s1" }];
+    if (table === schema.session) return state.sessionAlive ? [{ role: "user" }] : [];
     return [];
   };
   const select = () => ({
@@ -39,7 +46,7 @@ vi.mock("@/lib/db", async () => {
       const chain: Record<string, unknown> = {
         then: (resolve: (v: unknown) => unknown) => resolve(rowsFor(table)),
       };
-      for (const m of ["leftJoin", "where", "limit"]) chain[m] = () => chain;
+      for (const m of ["leftJoin", "innerJoin", "where", "limit"]) chain[m] = () => chain;
       return chain;
     },
   });
@@ -78,19 +85,21 @@ vi.mock("@/lib/api/trending", () => ({ listTrendingClips: async () => ["clip_fre
 
 const REC = "rec_0123456789abcdef0123";
 vi.mock("@/lib/recordings/service", () => ({
+  recordingIdFromPath: () => null,
   playableRecording: async () => ({ id: REC, vodId: "vod", streamId: "s1", status: "ready" }),
   rungStatsFor: async () =>
     ["_low", "_hi"].map((rung) => ({ rung, segments: 1, durationMs: 2000, bytes: 1000, peakBps: 4000 })),
   rungSegmentsFor: async () => [{ seq: 0, durationMs: 2000, discontinuity: false, programDateTime: null, storageKey: "k" }],
 }));
-vi.mock("@/lib/storage", () => ({ storage: { url: (k: string) => `https://cdn.example/${k}` } }));
+vi.mock("@/lib/storage", () => ({ ownedKeyFromUrl: () => null, usingSpaces: false, storage: { url: (k: string) => `https://cdn.example/${k}` } }));
 
+import { forgetGateChecks } from "@/lib/access/check";
+import { mintMediaToken } from "@/lib/access/token";
 import { GET as search } from "@/app/api/search/route";
 import { GET as episodes } from "@/app/api/seasons/[id]/episodes/route";
 import { GET as clips } from "@/app/api/trending/clips/route";
 import { GET as master } from "@/app/api/replays/[id]/master.m3u8/route";
 import { GET as rung } from "@/app/api/replays/[id]/[playlist]/route";
-import { mintReplayTicket } from "@/lib/video/playback-ticket";
 
 const req = (path: string) => new NextRequest(`https://api.example${path}`);
 const by = <T extends { id: string }>(rows: T[]) => Object.fromEntries(rows.map((r) => [r.id, r]));
@@ -98,6 +107,8 @@ const by = <T extends { id: string }>(rows: T[]) => Object.fromEntries(rows.map(
 beforeEach(() => {
   state.viewer = "out";
   state.vodPremium = false;
+  state.sessionAlive = true;
+  forgetGateChecks();
 });
 
 describe("search", () => {
@@ -131,13 +142,13 @@ describe("season episodes", () => {
 
 describe("trending clips", () => {
   it.each([
-    ["out", false],
-    ["free", false],
-    ["premium", true],
-  ] as const)("%s", async (viewer, paid) => {
+    ["out", false, false],
+    ["free", true, false],
+    ["premium", true, true],
+  ] as const)("%s", async (viewer, free, paid) => {
     state.viewer = viewer;
     const rows = by<{ id: string; mp4Url: string }>((await (await clips(req("/api/trending/clips"))).json()).clips);
-    expect(rows.clip_free!.mp4Url).toBe(url);
+    expect(rows.clip_free!.mp4Url).toBe(free ? url : "");
     expect(rows.clip_paid!.mp4Url !== "").toBe(paid);
     // Not out yet is nobody's; aired and early is the paying viewer's.
     expect([rows.clip_unreleased!.mp4Url, rows.clip_unaired!.mp4Url]).toEqual(["", ""]);
@@ -146,21 +157,23 @@ describe("trending clips", () => {
 });
 
 describe("replay playlists", () => {
-  const getMaster = (k = "") => master(req(`/m?k=${k}`), { params: Promise.resolve({ id: REC }) });
-  const getRung = (name: string, k = "") =>
-    rung(req(`/r?k=${k}`), { params: Promise.resolve({ id: REC, playlist: `${name}.m3u8` }) });
+  const getMaster = (t = "") => master(req(`/m?t=${t}`), { params: Promise.resolve({ id: REC }) });
+  const getRung = (name: string, t = "") =>
+    rung(req(`/r?t=${t}`), { params: Promise.resolve({ id: REC, playlist: `${name}.m3u8` }) });
+  const tokenFor = (user: string, hd = false, id = REC) =>
+    mintMediaToken({ kind: "replay", id, userId: user, sessionId: `s_${user}`, hd });
 
-  it("signed out with no ticket gets nothing", async () => {
+  it("signed out with no token gets nothing", async () => {
     expect((await getMaster()).status).toBe(401);
     expect((await getRung("_low")).status).toBe(401);
     expect((await getRung("_hi")).status).toBe(401);
-    expect((await getRung("_low", "1-9999999999999.forged")).status).toBe(401);
+    expect((await getRung("_low", "forged.token")).status).toBe(401);
   });
 
   it("a free viewer gets the free rungs of a free replay and not 720p", async () => {
     state.viewer = "free";
     const text = await (await getMaster()).text();
-    expect(text).toContain("_low.m3u8?k=");
+    expect(text).toContain("_low.m3u8?t=");
     expect(text).not.toContain("_hi.m3u8");
     expect((await getRung("_low")).status).toBe(200);
     expect((await getRung("_hi")).status).toBe(403);
@@ -172,21 +185,27 @@ describe("replay playlists", () => {
     expect((await getMaster()).status).toBe(403);
     expect((await getRung("_low")).status).toBe(403);
     state.viewer = "premium";
-    expect(await (await getMaster()).text()).toContain("_hi.m3u8?k=");
+    expect(await (await getMaster()).text()).toContain("_hi.m3u8?t=");
     expect((await getRung("_hi")).status).toBe(200);
   });
 
-  it("the app's player, with only the URL, plays through the ticket it was handed", async () => {
-    const free = mintReplayTicket(REC, { hd: false, premium: false });
-    const text = await (await getMaster(free)).text();
-    const k = /_low\.m3u8\?k=(\S+)/.exec(text)![1]!;
-    expect((await getRung("_low", k)).status).toBe(200);
-    expect((await getRung("_hi", k)).status).toBe(403);
+  it("the app's player, with only the URL, plays through the token it was handed", async () => {
+    const free = tokenFor("free");
+    expect((await getRung("_low", free)).status).toBe(200);
+    expect((await getRung("_hi", free)).status).toBe(403);
+    // A token cannot give HD the plan does not.
+    expect((await getRung("_hi", tokenFor("free", true))).status).toBe(403);
+    expect((await getRung("_hi", tokenFor("premium", true))).status).toBe(200);
+    expect((await getRung("_low", tokenFor("free", false, "rec_ffffffffffffffffffff"))).status).toBe(401);
 
     state.vodPremium = true;
-    expect((await getRung("_low", free)).status).toBe(403);
-    expect((await getRung("_low", mintReplayTicket(REC, { hd: true, premium: true }))).status).toBe(200);
-    const other = mintReplayTicket("rec_ffffffffffffffffffff", { hd: true, premium: true });
-    expect((await getRung("_low", other)).status).toBe(401);
+    forgetGateChecks();
+    expect((await getRung("_low", free)).status).toBe(401);
+  });
+
+  it("stops when the session is gone", async () => {
+    const free = tokenFor("free");
+    state.sessionAlive = false;
+    expect((await getRung("_low", free)).status).toBe(401);
   });
 });

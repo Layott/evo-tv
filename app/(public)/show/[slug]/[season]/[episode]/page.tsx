@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { JsonLd, breadcrumbs, tvEpisode } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, tvEpisode, withReviews } from "@/lib/seo/json-ld";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { getReviewPage, reviewsForSeo } from "@/lib/reviews/service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MediaImage } from "@/components/ui/media-image";
@@ -10,10 +12,13 @@ import {
   listSeasonsForShow,
   listEpisodesForSeason,
 } from "@/lib/api/shows";
+import { getCurrentUser } from "@/lib/auth/guards";
 import { resolveViewer, stripEpisodePlayback, type EpisodeLock } from "@/lib/api/playback";
 import { VideoPlayer } from "@/components/stream/video-player";
 import { LocalTime } from "@/components/ui/local-time";
+import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { BackButton } from "@/components/shell/back-button";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 
 /**
  * One episode, at the address the schedule has been pointing at all along.
@@ -103,7 +108,15 @@ export default async function EpisodePage({ params }: RouteParams) {
   const ep = await getEpisodeByLookup(show.id, seasonNumber, episodeNumber);
   if (!ep) notFound();
 
+  const user = await getCurrentUser();
   const playable = stripEpisodePlayback(ep, show, await resolveViewer());
+  // A failed reviews read leaves the section to load itself; it never takes the episode down.
+  const reviewPage = await getReviewPage({
+    targetType: "episode",
+    targetId: ep.id,
+    viewerId: user?.id ?? null,
+  }).catch(() => undefined);
+  const seoReviews = await reviewsForSeo("episode", ep.id);
 
   const seasons = await listSeasonsForShow(show.id);
   const thisSeason = seasons.find((s) => s.seasonNumber === seasonNumber);
@@ -122,18 +135,21 @@ export default async function EpisodePage({ params }: RouteParams) {
       */}
       <JsonLd
         data={[
-          tvEpisode({
-            name: ep.title,
-            description: ep.synopsis,
-            path: episodePath,
-            image: ep.thumbnailUrl,
-            episodeNumber: ep.episodeNumber,
-            seasonNumber: ep.seasonNumber,
-            seriesName: show.title,
-            seriesPath: `/show/${show.slug}`,
-            duration: ep.runtimeSec,
-            released: ep.releasedAt,
-          }),
+          withReviews(
+            tvEpisode({
+              name: ep.title,
+              description: ep.synopsis,
+              path: episodePath,
+              image: ep.thumbnailUrl,
+              episodeNumber: ep.episodeNumber,
+              seasonNumber: ep.seasonNumber,
+              seriesName: show.title,
+              seriesPath: `/show/${show.slug}`,
+              duration: ep.runtimeSec,
+              released: ep.releasedAt,
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Shows", path: "/shows" },
@@ -156,12 +172,16 @@ export default async function EpisodePage({ params }: RouteParams) {
       </nav>
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-black">
-          {playable.hlsUrl ? (
+          {playable.requiresPurchase && !playable.requiresAuth ? (
+            <LockedForSale poster={ep.thumbnailUrl || show.heroUrl || show.posterUrl} />
+          ) : playable.hlsUrl ? (
             <VideoPlayer
               analytics={{ type: "episode", id: ep.id }}
               src={playable.hlsUrl}
               poster={ep.thumbnailUrl || show.heroUrl}
               mediaId={ep.id}
+              // Early access is a paid window, so it is treated as premium until the release date.
+              premium={(ep.isPremium ?? show.isPremium) || Date.parse(ep.releasedAt ?? "") > Date.now()}
             />
           ) : (
             <LockedFrame
@@ -170,6 +190,10 @@ export default async function EpisodePage({ params }: RouteParams) {
               hasVideo={Boolean(ep.hlsUrl)}
             />
           )}
+        </div>
+
+        <div className="mt-4 empty:hidden">
+          <BuyAccess itemType="episode" itemId={ep.id} title={ep.title} />
         </div>
 
         <header className="mt-6">
@@ -194,7 +218,14 @@ export default async function EpisodePage({ params }: RouteParams) {
               {ep.synopsis}
             </p>
           ) : null}
+          {playable.hlsUrl ? (
+            <div className="mt-4">
+              <WatchTogetherButton targetType="episode" targetId={ep.id} />
+            </div>
+          ) : null}
         </header>
+
+        <ReviewsSection targetType="episode" targetId={ep.id} initial={reviewPage} />
 
         {siblings.length > 1 ? (
           <section className="mt-10">
@@ -292,7 +323,7 @@ function LockedFrame({
         {paid ? (
           <Link
             href="/upgrade"
-            className="mt-5 inline-block rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sky-400"
+            className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-sky-500 px-6 text-sm font-semibold text-ink transition-colors hover:bg-sky-400"
           >
             See the plans
           </Link>

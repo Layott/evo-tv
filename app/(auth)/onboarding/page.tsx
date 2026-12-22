@@ -319,7 +319,7 @@ function StepGames({
             aria-pressed={isSelected}
             className={cn( "group relative overflow-hidden rounded-xl border bg-background text-left transition",
               isSelected
-                ? "bg-sky-500/25"
+                ? "bg-muted"
                 : "border-border hover:bg-card",
             )}
           >
@@ -391,7 +391,7 @@ function StepTeams({
             aria-pressed={isSelected}
             className={cn( "flex items-center gap-3 rounded-lg border bg-background p-3 text-left transition",
               isSelected
-                ? "bg-sky-500/25"
+                ? "bg-muted"
                 : "border-border hover:bg-card",
             )}
           >
@@ -496,7 +496,7 @@ function StepPreferences({
                 htmlFor={`theme-${opt}`}
                 className={cn( "flex cursor-pointer items-center justify-center gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm capitalize transition",
                   active
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500 text-ink"
                     : "border-border text-foreground/80 hover:bg-card",
                 )}
               >
@@ -546,7 +546,7 @@ function StepPreferences({
                 onClick={() => onQualityChange(q)}
                 className={cn( "rounded-lg border bg-background px-2 py-2 text-xs font-semibold transition",
                   active
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500 text-ink"
                     : "border-border text-muted-foreground hover:bg-card",
                 )}
               >
@@ -557,7 +557,7 @@ function StepPreferences({
         </div>
       </div>
 
-      <div className="flex items-start gap-2 rounded-lg bg-sky-500/25 p-3">
+      <div className="flex items-start gap-2 rounded-lg bg-muted p-3">
         <Checkbox checked disabled className="mt-0.5 bg-sky-500 text-ink opacity-100 disabled:opacity-100" />
         <p className="text-xs text-foreground/80">
           Your preferences save to this device. Sign in anywhere to sync them across EVO TV.

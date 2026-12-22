@@ -16,6 +16,7 @@ import type { Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProductCard } from "@/components/shop/product-card";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { VariantPicker } from "@/components/shop/variant-picker";
 import { MediaImage } from "@/components/ui/media-image";
 import { QtyStepper } from "@/components/shop/qty-stepper";
@@ -185,6 +186,8 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <ReviewsSection targetType="product" targetId={product.id} />
 
       {related.length > 0 ? (
         <section className="mt-12">

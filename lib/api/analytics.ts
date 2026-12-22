@@ -1,9 +1,10 @@
 import "server-only";
 import { and, desc, eq, gte, isNotNull, lt, sql, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { PAID_TIERS } from "@/lib/plans/model";
 import { daysInRange, resolveRange, type RangeInput } from "@/lib/analytics/range";
 
-const PREMIUM_TIERS = ["premium", "pro", "supporter"] as const;
+const PREMIUM_TIERS = PAID_TIERS;
 
 /* ------------------------------------------------------------------ */
 /* Overview                                                           */

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/status-chip";
 import * as React from "react";
 
 import { PageHeader } from "@/components/admin/page-header";
@@ -51,7 +52,7 @@ export function EncoderSetupPage() {
               <span className="text-sm font-medium text-foreground">
                 {rung.label}
                 {rung.premiumOnly ? (
-                  <span className="ml-2 rounded bg-sky-400/20 px-1.5 py-0.5 text-[10px] text-sky-200">
+                  <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] text-foreground">
                     Premium viewers only
                   </span>
                 ) : null}
@@ -211,9 +212,9 @@ function Bullet({ children }: { children: React.ReactNode }) {
 
 function Warned({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-100/90">
+    <Notice tone="warning" className="rounded-lg px-3 py-2">
       {children}
-    </p>
+    </Notice>
   );
 }
 

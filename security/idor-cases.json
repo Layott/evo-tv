@@ -1,0 +1,60 @@
+{
+  "$comment": "Owner rules R58 and R88, runtime proof for the reviews addresses, on a LOCAL server only. Seed first: node --env-file=.env.local security/idor-seed.mjs (the keys below exist only where that ran). Run: node ~/.claude/skills/security-rules/scripts/check-security.mjs --idor http://localhost:3060",
+  "baseUrl": "http://localhost:3060",
+  "users": {
+    "a": {
+      "headers": {
+        "X-API-Key": "evo_local_idor_a"
+      }
+    },
+    "b": {
+      "headers": {
+        "X-API-Key": "evo_local_idor_b"
+      }
+    },
+    "c": {
+      "headers": {
+        "X-API-Key": "evo_local_idor_c"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "B cannot edit A's review",
+      "setup": {
+        "as": "a",
+        "method": "GET",
+        "path": "/api/reviews?targetType=show&targetId=show_idor_seed",
+        "capture": "data.viewer.mine.id"
+      },
+      "attempt": {
+        "as": "b",
+        "method": "PATCH",
+        "path": "/api/reviews/{id}",
+        "body": {
+          "rating": 1
+        },
+        "expect": [
+          404
+        ]
+      }
+    },
+    {
+      "name": "C cannot delete A's review",
+      "setup": {
+        "as": "a",
+        "method": "GET",
+        "path": "/api/reviews?targetType=show&targetId=show_idor_seed",
+        "capture": "data.viewer.mine.id"
+      },
+      "attempt": {
+        "as": "c",
+        "method": "DELETE",
+        "path": "/api/reviews/{id}",
+        "expect": [
+          404
+        ]
+      }
+    }
+  ]
+}

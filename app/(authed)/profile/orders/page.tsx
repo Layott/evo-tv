@@ -1,5 +1,6 @@
 "use client";
 
+import { CHIP_TONES } from "@/components/ui/status-chip";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Package } from "@/components/icons";
@@ -32,13 +33,13 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_TONE: Record<OrderStatus, string> = {
-  pending: "bg-muted text-foreground/80",
-  paid: "bg-sky-500/25 text-sky-100",
-  processing: "bg-sky-500/25 text-sky-100",
-  shipped: "bg-amber-500/25 text-amber-100",
-  delivered: "bg-sky-500/25 text-sky-100",
-  cancelled: "bg-red-500/25 text-red-400",
-  refunded: "bg-muted text-foreground/80",
+  pending: CHIP_TONES.neutral,
+  paid: CHIP_TONES.positive,
+  processing: CHIP_TONES.neutral,
+  shipped: CHIP_TONES.neutral,
+  delivered: CHIP_TONES.positive,
+  cancelled: CHIP_TONES.danger,
+  refunded: CHIP_TONES.neutral,
 };
 
 function readLocalOrders(): Order[] {

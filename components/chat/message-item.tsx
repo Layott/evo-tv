@@ -19,6 +19,8 @@ function fmtTime(iso: string) {
   }
 }
 
+const PLAN_BADGES = { free: "", supporter: "supporter", premium: "prem", plus: "plus" } as const;
+
 function roleColor(role: ChatMessage["userRole"]) {
   if (hasMinRole(role, "admin")) return "text-sky-300";
   if (role === "premium") return "text-amber-300";
@@ -123,7 +125,7 @@ export function MessageItem({
         "group flex gap-2 px-3 py-1.5 hover:bg-accent/60 rounded-md transition-colors",
         // A pinned message is a deeper fill. It was a 10% wash with an amber
         // stripe down the left, which is the accent bar the rules name outright.
-        pinned && "bg-amber-500/25"
+        pinned && "bg-muted"
       )}
       title={fmtTime(msg.createdAt)}
     >
@@ -151,11 +153,11 @@ export function MessageItem({
         ) : null}
         <span className={cn("text-xs font-semibold mr-1.5", roleColor(msg.userRole))}>
           {displayHandle(msg.userHandle)}
-          {msg.userRole === "premium" && (
+          {msg.memberPlan ? (
             <span className="ml-1 text-[9px] text-amber-400">
-              prem
+              {PLAN_BADGES[msg.memberPlan]}
             </span>
-          )}
+          ) : null}
           {hasMinRole(msg.userRole, "admin") && (
             <span className="ml-1 text-[9px] text-sky-400">
               admin

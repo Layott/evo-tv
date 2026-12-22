@@ -2,5 +2,12 @@
   "$comment": "How this project meets owner rules R55 to R88, read by ~/.claude/skills/security-rules/scripts/check-security.mjs. Every key is optional; only what differs from the defaults is here.",
   "rls": {
     "na": "Postgres (DigitalOcean managed) is reached only by this server's API containers over the private network, as the database owner role. There is no anon key, no Supabase or PostgREST, and no client-side database access, so row-level security has no caller to apply to. Ownership is enforced in the route handlers (R58). Owner sign-off, 22 December 2026: \"you have my sign off\"."
-  }
+  },
+  "allow": [
+    {
+      "rule": "R64",
+      "path": "app/api/account/email-status/route.ts",
+      "reason": "Public, before sign-in: the address is the thing being asked about, not the caller's identity. Zod parsed, answers only exists true or false, rate limited 10 per minute per IP."
+    }
+  ]
 }
