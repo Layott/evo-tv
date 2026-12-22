@@ -160,6 +160,8 @@ export async function GET(
     originUrl: row.hlsPath,
     hd,
     publishing,
+    // `max` only removes rungs, so anybody may ask for it: a multi-stream tile without the sound does.
+    maxHeight: Number(req.nextUrl.searchParams.get("max")) || undefined,
   });
 
   /*

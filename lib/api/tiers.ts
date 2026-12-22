@@ -15,6 +15,7 @@ import {
   type Capability,
   type TierId,
 } from "@/lib/plans/model";
+import { TILE_LIMIT } from "@/lib/multi-stream/rules";
 
 export type { TierId };
 
@@ -50,9 +51,8 @@ export interface RenewalCopy {
 }
 
 /**
- * The ladder. A feature is listed only when it works today: watch party hosting
- * and the multi-stream view are Premium Plus capabilities but are not built yet,
- * so nothing here sells them.
+ * The ladder. A feature is listed only when it works today: watch party hosting is a
+ * Premium Plus capability but is not built yet, so nothing here sells it.
  */
 const LADDER: Omit<Tier, "name" | "capabilities">[] = [
   {
@@ -102,7 +102,11 @@ const LADDER: Omit<Tier, "name" | "capabilities">[] = [
     id: "plus",
     priceNgn: 10_000,
     periodDays: 30,
-    features: ["Everything in Premium", `Stay signed in on ${PLAN_DEVICES.plus} devices at once`],
+    features: [
+      "Everything in Premium",
+      `Watch ${TILE_LIMIT.desktop} live streams at once on a computer, ${TILE_LIMIT.phone} on a phone`,
+      `Stay signed in on ${PLAN_DEVICES.plus} devices at once`,
+    ],
     tagline: `Premium on ${PLAN_DEVICES.plus} devices at once`,
     cta: "Get Premium Plus",
     onSale: true,

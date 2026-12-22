@@ -25,6 +25,8 @@ const PREMIUM_SUFFIXES = new Set(
   RUNGS.filter((r) => r.premiumOnly).map((r) => r.suffix),
 );
 
+const HEIGHTS = new Map<string, number>(RUNGS.map((r) => [r.suffix, Number(r.resolution.split("x")[1])]));
+
 /** The rung a variant URI belongs to, or null if it carries no suffix. */
 export function suffixOf(uri: string): string | null {
   const name = uri.split("?")[0]!.split("/").pop() ?? uri;
@@ -48,6 +50,8 @@ export interface FilterOptions {
    * cannot reach nginx should not be able to empty somebody's playlist.
    */
   publishing?: Set<string>;
+  /** Drop rungs taller than this (a background multi-stream tile). Only ever removes. */
+  maxHeight?: number;
 }
 
 export interface FilterResult {
@@ -63,6 +67,7 @@ export function filterMaster({
   originUrl,
   hd,
   publishing,
+  maxHeight,
 }: FilterOptions): FilterResult {
   const lines = master.split(/\r?\n/);
   const out: string[] = [];
@@ -100,6 +105,10 @@ export function filterMaster({
       i = j;
       continue;
     }
+    if (maxHeight && suffix !== null && (HEIGHTS.get(suffix) ?? 0) > maxHeight) {
+      i = j;
+      continue;
+    }
     if (publishing && !publishing.has(absolute)) {
       droppedNotPublishing += 1;
       i = j;
@@ -110,6 +119,9 @@ export function filterMaster({
     keptVariants += 1;
     i = j;
   }
+
+  // A cap that would leave nothing to play is ignored: a taller picture beats a black tile.
+  if (maxHeight && keptVariants === 0) return filterMaster({ master, originUrl, hd, publishing });
 
   return {
     playlist: out.join("\n"),

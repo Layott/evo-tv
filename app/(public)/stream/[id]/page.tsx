@@ -40,7 +40,7 @@ import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 export default function StreamPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, isPremium, adFree } = useAuth();
+  const { role, isPremium, adFree, multiStream } = useAuth();
   const streamId = params?.id ?? "";
 
   const [stream, setStream] = React.useState<Stream | null | undefined>(undefined);
@@ -273,6 +273,11 @@ export default function StreamPage() {
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between">
             <BackButton fallbackHref="/discover" />
+            {multiStream && stream.isLive ? (
+              <Button asChild variant="secondary" className="h-11 px-5">
+                <Link href={`/multi-stream?add=${encodeURIComponent(stream.id)}`}>Watch several</Link>
+              </Button>
+            ) : null}
           </div>
           <div className="relative overflow-hidden rounded-xl border border-border bg-black">
             {showPaywall ? (
