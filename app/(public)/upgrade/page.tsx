@@ -3,6 +3,7 @@ import Link from "next/link";
 import { listTiers, type Tier } from "@/lib/api/tiers";
 import { UPGRADE_FAQ } from "@/lib/content/upgrade-faq";
 import { BackButton } from "@/components/shell/back-button";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -63,6 +64,11 @@ export default function UpgradePage() {
         </div>
         <Buy tier={premium} />
       </section>
+
+      <div className="mt-14">
+        <ReviewsSection targetType="plan" targetId="premium" />
+        <Buy tier={premium} />
+      </div>
 
       <section className="mt-14">
         <h2 className="mb-3 text-lg font-semibold text-foreground">Before you pay</h2>
