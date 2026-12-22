@@ -185,6 +185,9 @@ function OpenInApp({ token }: { token: string }) {
 }
 
 function Room({ data, refetch }: { data: PartyRoom; refetch: () => void }) {
+  // Guests the host just removed, hidden before the server answers.
+  const [removing, setRemoving] = React.useState<readonly string[]>([]);
+  const members = data.members.filter((m) => !removing.includes(m.userId));
   const router = useRouter();
   const { adFree, ready } = useAuth();
   const { token, media, viewer } = data;
@@ -261,11 +264,13 @@ function Room({ data, refetch }: { data: PartyRoom; refetch: () => void }) {
   };
 
   const remove = async (userId: string) => {
+    setRemoving((ids) => [...ids, userId]);
     try {
       await removeGuest(token, userId);
       refetch();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "That did not work. Try again.");
+      setRemoving((ids) => ids.filter((id) => id !== userId));
+      toast.error(err instanceof Error ? err.message : "Could not remove them. Try again.");
     }
   };
 
@@ -321,10 +326,10 @@ function Room({ data, refetch }: { data: PartyRoom; refetch: () => void }) {
 
         <section aria-label="People watching">
           <h2 className="text-sm font-semibold">
-            Watching, {data.members.length} of {data.maxMembers}
+            Watching, {members.length} of {data.maxMembers}
           </h2>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {data.members.map((m) => (
+            {members.map((m) => (
               <li key={m.userId} className="flex h-11 items-center gap-2 rounded-full bg-card pl-2 pr-3">
                 <UserAvatar name={m.name} src={m.avatarUrl} seed={m.userId} className="size-7" decorative />
                 <span className="text-sm">
