@@ -127,6 +127,13 @@ export async function seatAllows(owner: SeatOwner, now: number = Date.now()): Pr
   return seats.length < (await limitFor(owner));
 }
 
+/** Frees every screen of an account, when its sign-ins are ended. */
+export async function releaseAllSeats(userId: string): Promise<void> {
+  const redis = redisClient();
+  if (redis) await redis.del(keyFor(userId)).catch(() => 0);
+  else local.delete(userId);
+}
+
 /** For tests. */
 export function forgetSeats(): void {
   local.clear();

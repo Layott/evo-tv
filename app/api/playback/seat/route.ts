@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth/guards";
 import { claimSeat, releaseSeat } from "@/lib/playback/seats";
 import { rememberViewerCode } from "@/lib/playback/viewer-code";
+import { noteRequest } from "@/lib/restream-watch/activity";
 import { SCREEN_LIMIT, screenLimitMessage } from "@/lib/playback/model";
 
 /**
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
   const { owner, deviceId } = request;
   if (!owner) return NextResponse.json({ status: "ok", data: { code: null } });
 
+  noteRequest(req.headers, owner.userId, "beat");
   const seat = await claimSeat(owner, deviceId);
   if (!seat.ok) {
     return NextResponse.json(

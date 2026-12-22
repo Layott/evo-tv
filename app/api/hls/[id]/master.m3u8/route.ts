@@ -5,9 +5,10 @@ import { db, schema } from "@/lib/db";
 import { getSession } from "@/lib/auth/guards";
 import { accessFor, mayStillPlay, type AccessAnswer } from "@/lib/access/check";
 import { gatedHlsPath, internalHlsPath } from "@/lib/access/gate";
-import { mintMediaToken, readMediaToken } from "@/lib/access/token";
+import { decodeMediaToken, mintMediaToken, readMediaToken } from "@/lib/access/token";
 import { viewerFor } from "@/lib/api/playback";
 import { filterMaster } from "@/lib/video/master-playlist";
+import { noteRequest } from "@/lib/restream-watch/activity";
 
 /**
  * GET /api/hls/[id]/master.m3u8
@@ -139,6 +140,8 @@ export async function GET(
       { status: proof.status, headers: { "access-control-allow-origin": "*", "cache-control": "no-store" } },
     );
   }
+  // Who is asking, for the restream alarm: the token the player carries names the account.
+  noteRequest(req.headers, decodeMediaToken(proof.token)?.userId || null, "master");
   const viewerUrl = gatedHlsPath(row.hlsPath, proof.token);
   // Not our ingest, so there is nothing of ours to serve.
   if (!viewerUrl) return new NextResponse("Not found", { status: 404 });

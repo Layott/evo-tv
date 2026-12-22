@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Eye,
   Fingerprint,
   Key,
   Landmark,
@@ -149,6 +150,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     ],
   },
   { href: "/admin/forensic", label: "Sign-in forensics", Icon: Fingerprint, capability: "broadcast" },
+  { href: "/admin/restream-watch", label: "Restream watch", Icon: Eye, capability: "broadcast" },
   { href: "/admin/audit", label: "Audit log", Icon: ClipboardText, capability: "roster" },
   { href: "/admin/settings", label: "Settings", Icon: Settings },
 ];

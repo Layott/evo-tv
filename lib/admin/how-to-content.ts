@@ -293,6 +293,18 @@ export const HOW_TO = {
     ],
   },
 
+  restreamWatch: {
+    title: "How this page works",
+    intro:
+      "Three watchers for copies of our picture. The alarm looks at how our own video is being fetched; YouTube and Twitch are searched while a watch window is open; Telegram is put aside for now.",
+    points: [
+      { term: "Restream alarm", detail: "Scores what is pulling our video: video tools, rented servers, hours without a break, one account on several networks, fetching with no player. A person decides; nothing is blocked on its own." },
+      { term: "Picture match", detail: "Their live preview picture compared with frames of our feed from the last few minutes. It still matches when cropped, shrunk, framed or covered in places." },
+      { term: "Watch", detail: "Searching happens only inside a watch window, about every 10 minutes, to stay within YouTube's daily allowance." },
+      { term: "It is ours", detail: "Keeps the entry and writes the takedown notice for that platform. A person signs and sends it." },
+    ],
+  },
+
   audit: {
     title: "How this page works",
     intro:

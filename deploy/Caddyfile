@@ -141,6 +141,27 @@
 	#   - the playlist must never be cached, or viewers sit on a stale segment
 	#     list and playback stalls a few seconds in;
 	#   - segments are immutable, so they should be cached hard.
+	# Video requests only, written down for the restream alarm (lib/restream-watch):
+	# segments never reach the app. Small and short lived: 2 files of 20 MB.
+	log {
+		output file /var/log/edge/hls.log {
+			roll_size 20MiB
+			roll_keep 2
+			roll_keep_for 48h
+		}
+		# Only what the alarm reads: no query strings, referrers or response headers.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*$" ""
+				request>headers>Referer delete
+				resp_headers delete
+			}
+		}
+	}
+	@notvideo not path /hls/*
+	log_skip @notvideo
+
 	# Live video is served only under /hls/t/<token>/, and the app says for every
 	# request whether that token may still play (the session is alive and the
 	# viewer may still watch). Segment URLs carry the token, so they are cached by

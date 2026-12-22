@@ -89,3 +89,16 @@ fi
 
 mv "$TMP" "$DEST"
 echo "wrote $DEST ($(( SIZE / 1024 / 1024 )) MB)"
+
+# The network database (whose network an address is on), read by lib/geo/ip-network.ts for the restream alarm.
+# DB-IP ASN Lite: a public monthly file, no account. A failure here leaves the city database as it is.
+ASN_DEST="$(dirname "$DEST")/asn.mmdb"
+for STAMP in "$(date -u +%Y-%m)" "$(date -u -d '1 month ago' +%Y-%m 2>/dev/null || date -u -v-1m +%Y-%m)"; do
+	if curl -fsSL "https://download.db-ip.com/free/dbip-asn-lite-${STAMP}.mmdb.gz" | gzip -dc > "${ASN_DEST}.partial" 2>/dev/null \
+		&& [ "$(wc -c < "${ASN_DEST}.partial")" -gt 1000000 ]; then
+		mv "${ASN_DEST}.partial" "$ASN_DEST"
+		echo "wrote $ASN_DEST"
+		break
+	fi
+	rm -f "${ASN_DEST}.partial"
+done

@@ -27,3 +27,4 @@ export * from "./role_invitations";
 export * from "./discounts";
 export * from "./paid_access";
 export * from "./viewer_codes";
+export * from "./restream_watch";
