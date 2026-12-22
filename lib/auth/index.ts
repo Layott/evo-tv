@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { db } from "@/lib/db";
 import * as schema from "@/db/schema";
@@ -10,7 +11,13 @@ import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
 import { SESSION_MAX_AGE_SEC, SESSION_UPDATE_AGE_SEC } from "./idle";
-import { closeUnverifiedPassword } from "./social-link";
+import {
+  claimOnEmailCode,
+  claimOnPasswordReset,
+  claimOnSocialLink,
+  isFromBeforeClaim,
+  sessionCacheVersion,
+} from "./account-claim";
 
 /**
  * Origins allowed to drive auth from a browser.
@@ -86,6 +93,10 @@ export const auth = betterAuth({
     requireEmailVerification: false,
     minPasswordLength: 8,
     autoSignIn: true,
+    // Runs before the address is marked verified: see account-claim.ts.
+    onPasswordReset: async ({ user }) => {
+      await claimOnPasswordReset(user.id);
+    },
   },
   // Phase 8.1 SSO providers. Each block activates only when both env vars
   // are present - keeps the auth instance bootable without creds in dev.
@@ -118,7 +129,7 @@ export const auth = betterAuth({
     // Kept at or below `updateAge`: a request served from the cached cookie
     // never reaches the database, so it neither slides the session nor lets
     // the idle check see it.
-    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC },
+    cookieCache: { enabled: true, maxAge: SESSION_UPDATE_AGE_SEC, version: sessionCacheVersion },
   },
   rateLimit: {
     enabled: true,
@@ -266,6 +277,17 @@ export const auth = betterAuth({
     }),
   ],
 
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // A change-of-address link from before the account was claimed.
+      if (ctx.path !== "/verify-email") return;
+      const token = (ctx.query as { token?: string } | undefined)?.token;
+      if (token && (await isFromBeforeClaim(token))) {
+        throw new APIError("UNAUTHORIZED", { code: "INVALID_TOKEN", message: "Invalid token" });
+      }
+    }),
+  },
+
   /**
    * Block sign-in for users with an active `suspended` or `banned` sanction.
    * Better-Auth fires `session.create.before` right before a row is written
@@ -274,11 +296,18 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
-    // Social sign-in onto an unverified password account: see social-link.ts.
+    // An inbox proof on an unverified password account: see account-claim.ts.
     account: {
       create: {
         before: async (account, context) => {
-          await closeUnverifiedPassword(account, context?.path);
+          await claimOnSocialLink(account, context?.path);
+        },
+      },
+    },
+    user: {
+      update: {
+        before: async (change, context) => {
+          await claimOnEmailCode(change, context);
         },
       },
     },
