@@ -5,12 +5,14 @@ import { writeAudit } from "@/lib/api/audit";
 import { addMonth, endedBy, endsAfter, nextMonthlyCharge } from "@/lib/subscriptions/period";
 import {
   anotherCharging,
+  isChargingStatus,
   providerFor,
   RenewalError,
   sealToken,
   stopAtProvider,
 } from "@/lib/subscriptions/renewal";
 import { grantFor, parsePlanName } from "@/lib/api/tiers";
+import { releaseCheckout } from "@/lib/payments/pending";
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import type { VerificationResult, WebhookEvent } from "@/lib/payments/provider";
 import { sendEmail } from "@/lib/email";
@@ -429,6 +431,7 @@ export async function settlePayment(
       ? { customerCode: payment.customerCode, paidAt: payment.paidAt }
       : undefined,
   });
+  if (onPlan) await releaseCheckout(userId);
   emit(`user:${userId}:notification`, { type: "subscription", sub });
   return sub;
 }
@@ -510,11 +513,23 @@ async function subscriptionCreated(
     )[0];
   if (!row) return "not_ready";
 
+  // Two first payments made at once leave two subscriptions on one row: the
+  // later one is switched off before it can charge a second time.
+  const kept = row.providerSubscriptionCode;
+  if (row.autoRenew && kept && kept !== sent.code && (await isCharging(providerId, kept))) {
+    await disableDuplicate(providerId, row, {
+      code: sent.code,
+      emailToken: now.emailToken ?? sent.emailToken,
+    });
+    return "done";
+  }
+
   const next = now.nextChargeAt ?? sent.nextChargeAt ?? row.nextChargeAt;
   if (row.providerSubscriptionCode === sent.code && row.autoRenew && row.nextChargeAt === next) {
     return "done";
   }
-  await db
+  // Written only if nobody else has put a code on the row meanwhile.
+  const written = await db
     .update(schema.subscriptions)
     .set({
       autoRenew: true,
@@ -526,8 +541,43 @@ async function subscriptionCreated(
       providerCustomerCode: sent.customerCode ?? row.providerCustomerCode,
       nextChargeAt: next,
     })
-    .where(eq(schema.subscriptions.id, row.id));
-  return "done";
+    .where(
+      and(
+        eq(schema.subscriptions.id, row.id),
+        kept
+          ? eq(schema.subscriptions.providerSubscriptionCode, kept)
+          : isNull(schema.subscriptions.providerSubscriptionCode),
+      ),
+    )
+    .returning({ id: schema.subscriptions.id });
+  // Lost the race: decide again against what is there now.
+  return written.length > 0 ? "done" : subscriptionCreated(event, providerId);
+}
+
+async function isCharging(providerId: "paystack" | "mock", code: string): Promise<boolean> {
+  const sub = await providerFor(providerId).getSubscription(code);
+  return isChargingStatus(sub.status);
+}
+
+/** A failure throws, so the webhook answers 500 and the provider sends it again. */
+async function disableDuplicate(
+  providerId: "paystack" | "mock",
+  row: Row,
+  extra: { code: string; emailToken?: string },
+): Promise<void> {
+  if (!extra.emailToken) throw new Error("no email token for a duplicate subscription");
+  await providerFor(providerId).disableSubscription({
+    code: extra.code,
+    emailToken: extra.emailToken,
+  });
+  await writeAudit({
+    actorId: null,
+    action: "subscription.duplicate_off",
+    targetType: "subscription",
+    targetId: row.id,
+    before: { secondSubscriptionCharging: true },
+    after: { secondSubscriptionCharging: false },
+  });
 }
 
 async function renewalDeclined(

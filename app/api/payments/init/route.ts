@@ -4,6 +4,7 @@ import { getProvider } from "@/lib/payments/provider";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { planNameFor, TIERS } from "@/lib/api/tiers";
 import { isRenewing, stopRenewal } from "@/lib/api/subscriptions";
+import { claimCheckout, releaseCheckout } from "@/lib/payments/pending";
 import { RenewalError } from "@/lib/subscriptions/renewal";
 
 /**
@@ -75,12 +76,25 @@ export async function POST(req: NextRequest) {
 
   const { autoRenew } = parsed.data;
   const renewing = await isRenewing(user.id);
-  if (autoRenew && renewing) {
+  // Nor may somebody already renewing pay a one-off on top: they would be
+  // charged for the month twice.
+  if (renewing) {
     return NextResponse.json(
       {
         status: "error",
         code: "ALREADY_RENEWING",
-        message: "Premium already renews automatically. See Billing.",
+        message: "You already renew every month. Turn it off in Billing first.",
+      },
+      { status: 409 },
+    );
+  }
+  if (autoRenew && !(await claimCheckout(user.id))) {
+    return NextResponse.json(
+      {
+        status: "error",
+        code: "CHECKOUT_PENDING",
+        message:
+          "A payment page for automatic renewal is already open. Finish it, or try again in 10 minutes.",
       },
       { status: 409 },
     );
@@ -93,11 +107,9 @@ export async function POST(req: NextRequest) {
     // A declined or lapsed subscription may still be live at the provider and
     // would charge again next month, whatever this payment is. It goes first,
     // and if it cannot be stopped nothing new is started.
-    if (!renewing) {
-      await stopRenewal(user.id, user.id).catch((err) => {
-        if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
-      });
-    }
+    await stopRenewal(user.id, user.id).catch((err) => {
+      if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) throw err;
+    });
     if (autoRenew) {
       planCode = await provider.ensurePlan({ name: planNameFor(tier), amountNgn: tier.priceNgn });
     }
@@ -112,6 +124,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("payment init failed", (err as Error).message);
+    if (autoRenew) await releaseCheckout(user.id);
     return NextResponse.json(
       {
         status: "error",

@@ -54,7 +54,10 @@ function paystackStandIn() {
       remote.status = "non-renewing";
       return Response.json({ status: true });
     }
-    if (pathname.startsWith("/subscription/")) return Response.json({ data: subscription });
+    if (pathname.startsWith("/subscription/")) {
+      const subscription_code = decodeURIComponent(pathname.split("/")[2]!);
+      return Response.json({ data: { ...subscription, subscription_code } });
+    }
     throw new Error(`unexpected ${pathname}`);
   });
 }
@@ -146,6 +149,14 @@ run("automatic renewal", () => {
     for (const body of remote.inits.slice(1)) expect(body).not.toHaveProperty("plan");
   });
 
+  it("refuses a second automatic checkout while one is open", async () => {
+    const inits = remote.inits.length;
+    const res = await checkout({ plan: "premium", autoRenew: true });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("CHECKOUT_PENDING");
+    expect(remote.inits).toHaveLength(inits);
+  });
+
   it("writes nothing for a bad signature", async () => {
     expect((await send("charge.success", first(), "sk_test_wrong")).status).toBe(400);
     expect(await rows()).toHaveLength(0);
@@ -187,6 +198,29 @@ run("automatic renewal", () => {
     expect(shown).not.toContain(CODE);
 
     expect((await checkout({ plan: "premium", autoRenew: true })).status).toBe(409);
+  });
+
+  it("refuses a one-off from somebody who already renews", async () => {
+    for (const body of [{ plan: "premium", autoRenew: false }, { plan: "premium" }]) {
+      const inits = remote.inits.length;
+      const res = await checkout(body);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        code: "ALREADY_RENEWING",
+        message: "You already renew every month. Turn it off in Billing first.",
+      });
+      expect(remote.inits).toHaveLength(inits);
+    }
+    expect(remote.disabled).toHaveLength(0);
+  });
+
+  it("switches off a second subscription for the same plan at once", async () => {
+    await send("subscription.create", { ...created(), subscription_code: "SUB_second" });
+    expect(remote.disabled).toEqual([{ code: "SUB_second", token: TOKEN }]);
+    expect((await row()).providerSubscriptionCode).toBe(CODE);
+    expect((await row()).autoRenew).toBe(true);
+    remote.disabled.length = 0;
+    remote.status = "active";
   });
 
   it("extends a renewal that carries no account id, once", async () => {

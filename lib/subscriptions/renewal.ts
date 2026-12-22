@@ -55,6 +55,7 @@ export interface RenewingRow {
 
 /** Charging states. `non-renewing`, `cancelled` and `completed` take no more money. */
 const CHARGING = ["active", "attention"];
+export const isChargingStatus = (status: string | undefined) => CHARGING.includes(status ?? "");
 
 /**
  * Switch off every subscription of ours that can still charge this member. The
