@@ -5,12 +5,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
+import { decodeMediaToken } from "@/lib/access/token";
 import { PLAN_CAPABILITIES, type TierId } from "@/lib/plans/model";
 
 const viewer = vi.hoisted(() => ({ tier: null as string | null }));
 
-vi.mock("@/lib/auth/guards", () => ({
-  getCurrentUser: async () => (viewer.tier ? { id: `u_${viewer.tier}_${Math.random()}`, role: "user" } : null),
+vi.mock("@/lib/auth/guards", () => {
+  const user = () => (viewer.tier ? { id: `u_${viewer.tier}`, role: "user" } : null);
+  return {
+    getCurrentUser: async () => user(),
+    getSession: async () => (viewer.tier ? { user: user(), session: { id: `sess_${viewer.tier}` } } : null),
+  };
+});
+vi.mock("@/lib/db", () => ({ db: {}, schema: {} }));
+vi.mock("@/lib/access/service", async () => ({
+  loadPaidBook: async () => (await import("@/lib/access/rules")).EMPTY_BOOK,
 }));
 vi.mock("@/lib/api/entitlements", () => {
   const forTier = (tier: TierId) => ({
@@ -43,6 +52,7 @@ const ask = (query: string) => tiles(new NextRequest(`http://localhost/api/multi
 beforeEach(() => {
   viewer.tier = null;
   process.env.RTMP_HLS_BASE_URL = "https://origin.test/hls";
+  process.env.BETTER_AUTH_URL = "http://api.test";
 });
 
 describe("multi-stream tickets", () => {
@@ -67,7 +77,10 @@ describe("multi-stream tickets", () => {
     expect(res.status).toBe(200);
     const out = (await res.json()).data.tiles;
     expect(out.map((t: { state: string }) => t.state)).toEqual(["live", "ended", "gone", "live"]);
-    expect(out[0].hlsUrl).toMatch(/\/api\/hls\/a\/master\.m3u8\?k=1-/);
+    expect(out[0].hlsUrl).toMatch(/\/api\/hls\/a\/master\.m3u8\?t=/);
+    // Through the token gate: the address is bound to this account and sign-in, never nginx's own.
+    const token = new URL(out[0].hlsUrl).searchParams.get("t");
+    expect(decodeMediaToken(token)).toMatchObject({ kind: "stream", id: "a", userId: "u_plus", sessionId: "sess_plus" });
     expect(out[0].cappedUrl).toBe(`${out[0].hlsUrl}&max=480`);
     expect(out[1].hlsUrl).toBeUndefined();
   });

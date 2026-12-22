@@ -33,6 +33,7 @@ export type PartyCode = keyof typeof PARTY_CODES;
 export type MediaLock =
   | "sign_in"
   | "premium"
+  | "purchase"
   | "early_access"
   | "unaired"
   | "coming_soon"
@@ -42,6 +43,7 @@ export type MediaLock =
 export const LOCK_SENTENCE: Record<MediaLock, string> = {
   sign_in: "Sign in to watch.",
   premium: "This one is for Premium members. Your own plan decides what plays for you.",
+  purchase: "This one is sold on its own. You need to buy it to watch; joining does not open it.",
   early_access: "This episode is early access. It is not on demand for your plan yet.",
   unaired: "This episode has not aired yet.",
   coming_soon: "This video is not out yet.",

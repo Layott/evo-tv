@@ -3,15 +3,18 @@
 import * as React from "react";
 import type HlsType from "hls.js";
 
+import { useScreenSeat } from "@/hooks/use-screen-seat";
 import { useStreamHeartbeat } from "@/hooks/use-stream-heartbeat";
+import { ViewerMark } from "@/components/stream/viewer-mark";
 import { capHeightFor, capLevelIndex } from "@/lib/multi-stream/rules";
 import { forgetRung, reportRung, rungFromUrl } from "@/lib/video/current-rung";
+import { withToken } from "@/lib/video/playback-src";
 
 /** A live player that has nothing buffered asks for its source again this often. */
 const RECOVERY_MS = 8_000;
 
-/** The URL without its ticket: a new ticket for the same stream must not restart the picture. */
-const baseOf = (url: string) => url.replace(/[?&]k=[^&]*/, "");
+/** The URL without its token: a new token for the same stream must not restart the picture. */
+const baseOf = (url: string) => withToken(url, "");
 
 interface TilePlayerProps {
   streamId: string;
@@ -40,6 +43,11 @@ export function TilePlayer({
   const [hidden, setHidden] = React.useState(false);
   const [nativeHls, setNativeHls] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
+
+  // Every tile in this browser is the same device, so together they hold one of the plan's screens.
+  const [videoEl, setVideoEl] = React.useState<HTMLVideoElement | null>(null);
+  React.useEffect(() => setVideoEl(videoRef.current), []);
+  const seat = useScreenSeat(videoEl);
 
   // Off screen is paused; a hidden tab keeps only the tile with the sound.
   const paused = !onScreen || (hidden && muted);
@@ -202,7 +210,12 @@ export function TilePlayer({
         muted={muted}
         className="absolute inset-0 h-full w-full bg-black object-contain"
       />
-      {failed ? (
+      {seat.code && <ViewerMark code={seat.code} />}
+      {seat.refused ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/90 px-4 text-center">
+          <p className="text-sm text-white">{seat.refused}</p>
+        </div>
+      ) : failed ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/90 px-4 text-center">
           <p className="text-sm text-white">This stream cannot be played right now.</p>
         </div>

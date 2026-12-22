@@ -45,6 +45,6 @@ export async function GET(req: NextRequest) {
     return refuse(422, "TOO_MANY_STREAMS", `This screen shows up to ${tileLimit(device)} streams at once.`);
   }
 
-  const tiles = await multiStreamTiles(user, parsed.data);
+  const tiles = await multiStreamTiles(parsed.data);
   return NextResponse.json({ status: "ok", data: { tiles } }, { headers: { "Cache-Control": "private, no-store" } });
 }

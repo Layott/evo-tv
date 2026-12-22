@@ -12,6 +12,7 @@ if (URL_) process.env.DATABASE_URL = URL_;
 const who = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock("@/lib/auth/guards", () => ({
   getCurrentUser: async () => (who.id ? { id: who.id, role: "user" } : null),
+  getSession: async () => (who.id ? { user: { id: who.id, role: "user" }, session: { id: `${who.id}_s` } } : null),
 }));
 
 const STAMP = Date.now().toString(36);
@@ -23,6 +24,7 @@ const OTHER = u("other");
 const VOD = u("vod");
 const PAID_VOD = u("paidvod");
 const HLS = "https://cdn.example/x/master.m3u8";
+const OWN_VOD = u("ownvod");
 
 run("watch parties (database)", () => {
   let db: typeof import("@/lib/db").db;
@@ -104,7 +106,7 @@ run("watch parties (database)", () => {
   afterAll(async () => {
     const { inArray, like } = await import("drizzle-orm");
     await db.delete(schema.user).where(like(schema.user.id, `wpt_%_${STAMP}`));
-    await db.delete(schema.vods).where(inArray(schema.vods.id, [VOD, PAID_VOD]));
+    await db.delete(schema.vods).where(inArray(schema.vods.id, [VOD, PAID_VOD, OWN_VOD]));
     await bus.closeBus();
   });
 
@@ -139,6 +141,21 @@ run("watch parties (database)", () => {
     expect(res.json.data.viewer.isMember).toBe(true);
     expect(res.json.data.media.src).toBe(HLS);
     expect(res.json.data.memberCount).toBe(2);
+  });
+
+  it("plays our own file through the token gate, on the guest's own sign-in", async () => {
+    await db.insert(schema.vods).values({
+      id: OWN_VOD, title: "Our upload", description: "", thumbnailUrl: "", hlsPath: "",
+      mp4Path: `/api/uploads/videos/${OWN_VOD}.mp4`, durationSec: 600, publishedAt: new Date().toISOString(),
+    } as never);
+    const party = (await create(HOST, OWN_VOD)).json.data.token as string;
+    as(GUEST);
+    const res = await read(await join.POST(req("POST", {}), { params: Promise.resolve({ token: party }) }));
+    const src = res.json.data.media.src as string;
+    expect(src).toMatch(/\/api\/media\/[^/]+\/video\.mp4$/);
+    expect(JSON.stringify(res.json)).not.toContain("/api/uploads/");
+    const { decodeMediaToken } = await import("@/lib/access/token");
+    expect(decodeMediaToken(src.split("/").at(-2))).toMatchObject({ kind: "vod", id: OWN_VOD, userId: GUEST, sessionId: `${GUEST}_s` });
   });
 
   it("answers 404 for a link that is not a party", async () => {

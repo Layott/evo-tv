@@ -2,12 +2,10 @@ import "server-only";
 
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
 import { getStreamById, listLiveStreams } from "@/lib/api/streams";
-import { loadPaidBook } from "@/lib/access/service";
-import { stripPlayback, type PlaybackViewer } from "@/lib/api/playback";
+import { resolveViewer, stripPlayback } from "@/lib/api/playback";
 import { filterByMaxRating } from "@/lib/api/maturity";
 import { getTier } from "@/lib/api/tiers";
 import { PLAN_NAMES } from "@/lib/plans/model";
-import { hasMinRole } from "@/lib/auth/roles";
 import { cappedPlaybackUrl, TILE_LIMIT } from "@/lib/multi-stream/rules";
 import type { MaturityRating, Stream } from "@/lib/types";
 import type { LiveOption, MultiStreamAccess, MultiStreamHome, Tile } from "@/lib/multi-stream/types";
@@ -59,16 +57,9 @@ export async function multiStreamHome(
  * The playback tickets for the tiles. Only reached after the capability check, and
  * each tile then goes through the same ticketing as the stream page.
  */
-export async function multiStreamTiles(user: Viewer, ids: string[]): Promise<Tile[]> {
-  const entitlements = await entitlementsFor(user);
-  const viewer: PlaybackViewer = {
-    signedIn: true,
-    premium: entitlements.premiumContent,
-    hd: entitlements.hdPlayback,
-    earlyAccess: entitlements.earlyAccess,
-    book: await loadPaidBook(user),
-    admin: hasMinRole(user.role ?? undefined, "admin"),
-  };
+export async function multiStreamTiles(ids: string[]): Promise<Tile[]> {
+  // The same viewer the stream page is judged with, so each tile's address carries this session's token.
+  const viewer = await resolveViewer();
 
   return Promise.all(
     ids.map(async (id): Promise<Tile> => {
@@ -76,8 +67,8 @@ export async function multiStreamTiles(user: Viewer, ids: string[]): Promise<Til
       if (!stream) return { id, state: "gone" };
       const base = option(stream);
       if (!stream.isLive || !stream.hlsUrl) return { ...base, state: "ended" };
-      if (stream.isPremium && !viewer.premium) return { ...base, state: "locked" };
-      const { hlsUrl } = stripPlayback(stream, viewer);
+      const { hlsUrl, requiresPremium, requiresPurchase } = stripPlayback(stream, viewer);
+      if (requiresPremium || requiresPurchase || !hlsUrl) return { ...base, state: "locked" };
       return { ...base, state: "live", hlsUrl, cappedUrl: cappedPlaybackUrl(hlsUrl) };
     }),
   );

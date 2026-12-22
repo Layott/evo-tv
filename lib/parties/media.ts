@@ -2,10 +2,7 @@ import "server-only";
 import { getStreamById } from "@/lib/api/streams";
 import { getVodById } from "@/lib/api/vods";
 import { getEpisodeById, getShowById } from "@/lib/api/shows";
-import { episodeAccess } from "@/lib/api/episode-access";
-import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
-import { loadPaidBook } from "@/lib/access/service";
-import { stripPlayback, stripVodPlayback, type PlaybackViewer } from "@/lib/api/playback";
+import { resolveViewer, stripEpisodePlayback, stripPlayback, stripVodPlayback } from "@/lib/api/playback";
 import type { PartyMedia, TargetType } from "./model";
 
 export interface Watcher {
@@ -18,15 +15,8 @@ export interface Watcher {
  * opens nothing for a guest. A signed-out caller gets the title and picture and never a playback address.
  */
 export async function mediaFor(type: TargetType, id: string, user: Watcher | null): Promise<PartyMedia> {
-  const entitlements = user ? await getEntitlements(user.id, user.role) : NO_ENTITLEMENTS;
-  const viewer: PlaybackViewer = {
-    signedIn: Boolean(user),
-    premium: entitlements.premiumContent,
-    hd: entitlements.hdPlayback,
-    earlyAccess: entitlements.earlyAccess,
-    book: await loadPaidBook(user),
-    admin: false,
-  };
+  // One owner of who may watch what: the same viewer the catalogue uses, so the addresses carry this session's token.
+  const viewer = await resolveViewer();
   const gone: PartyMedia = {
     type,
     id,
@@ -57,8 +47,16 @@ export async function mediaFor(type: TargetType, id: string, user: Watcher | nul
       isLive: true,
       isChannel: Boolean(s.isMainChannel),
     };
-    const lock = !s.isLive && !s.isMainChannel ? "off_air" : s.isPremium && user && !viewer.premium ? "premium" : null;
-    return finish(base, stripPlayback(s, viewer).hlsUrl, lock);
+    const out = stripPlayback(s, viewer);
+    const lock =
+      !s.isLive && !s.isMainChannel
+        ? "off_air"
+        : out.requiresPurchase
+          ? "purchase"
+          : out.requiresPremium
+            ? "premium"
+            : null;
+    return finish(base, out.hlsUrl, lock);
   }
 
   if (type === "vod") {
@@ -75,14 +73,20 @@ export async function mediaFor(type: TargetType, id: string, user: Watcher | nul
       isLive: false,
       isChannel: false,
     };
-    const lock = out.comingSoon ? "coming_soon" : out.requiresPremium ? "premium" : null;
+    const lock = out.comingSoon
+      ? "coming_soon"
+      : out.requiresPurchase
+        ? "purchase"
+        : out.requiresPremium
+          ? "premium"
+          : null;
     return finish(base, out.hlsUrl || out.mp4Url, lock);
   }
 
   const episode = await getEpisodeById(id);
   const show = episode ? await getShowById(episode.showId) : null;
   if (!episode || !show) return gone;
-  const access = episodeAccess(episode, show, entitlements);
+  const out = stripEpisodePlayback(episode, show, viewer);
   const base = {
     type,
     id,
@@ -93,13 +97,14 @@ export async function mediaFor(type: TargetType, id: string, user: Watcher | nul
     isLive: false,
     isChannel: false,
   };
-  const lock =
-    access.reason === "premium_only"
-      ? "premium"
-      : access.reason === "early_access"
-        ? "early_access"
-        : access.reason === "unaired"
-          ? "unaired"
-          : null;
-  return finish(base, episode.hlsUrl, user ? lock : null);
+  const lock = out.comingSoon
+    ? "unaired"
+    : out.requiresPurchase
+      ? "purchase"
+      : out.requiresPremium
+        ? out.availableAt
+          ? "early_access"
+          : "premium"
+        : null;
+  return finish(base, out.hlsUrl, user ? lock : null);
 }
