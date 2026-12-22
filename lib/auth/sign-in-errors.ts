@@ -10,6 +10,9 @@ const SENTENCES: Record<string, string> = {
   RATE_LIMITED: "Too many tries. Wait a minute, then try again.",
   BOT_CHECK_REQUIRED: "We could not check that you are not a bot. Try again.",
   BOT_CHECK_FAILED: "We could not check that you are not a bot. Try again.",
+  INVALID_OTP: "That code is not right. Check it and try again.",
+  OTP_EXPIRED: "That code has expired. Request a new one.",
+  TOO_MANY_ATTEMPTS: "Too many wrong codes. Request a new one.",
 };
 
 const FALLBACK = "That did not work. Try again in a moment.";
