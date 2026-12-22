@@ -47,7 +47,7 @@ function pickOrigin(reqOrigin: string | null): string | null {
 }
 
 const ALLOW_HEADERS =
-  "Authorization, Content-Type, X-Requested-With, Accept, X-Better-Auth-Bearer";
+  "Authorization, Content-Type, X-Requested-With, Accept, X-Better-Auth-Bearer, X-Bot-Check";
 const ALLOW_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD";
 const EXPOSE_HEADERS = "Set-Auth-Token, X-Better-Auth-Bearer";
 

@@ -187,7 +187,7 @@ export default function SignupPage() {
             {isSubmitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                Creating account…
+                Checking...
               </>
             ) : (
               "Create account"
