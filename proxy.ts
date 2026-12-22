@@ -155,13 +155,12 @@ export function proxy(req: NextRequest) {
     }
   }
 
-  // An invitation link still has something to say to somebody signed in.
-  const invited = req.nextUrl.searchParams.has("invite");
-  if (role !== "guest" && !invited && AUTH_PAGES.includes(pathname) && pathname !== "/onboarding") {
-    const url = req.nextUrl.clone();
-    url.pathname = "/home";
-    return NextResponse.redirect(url);
-  }
+  // No redirect away from the sign-in pages here. A cookie's presence is not a
+  // valid session: after the sign-in secret was rotated on 22 December 2026,
+  // every browser still held its old cookie, this check sent it from /login
+  // back to /home, and /home (which does resolve the session) asked it to sign
+  // in again, so nobody could. The sign-in screen works for someone already
+  // signed in, so the page decides, from the real session, not the proxy.
 
   return NextResponse.next();
 }
