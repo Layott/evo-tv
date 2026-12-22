@@ -23,6 +23,7 @@ import { LiveChat } from "@/components/stream/live-chat";
 import { LivePolls } from "@/components/stream/live-polls";
 import { InStreamShop } from "@/components/stream/in-stream-shop";
 import { StreamInfo } from "@/components/stream/stream-info";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/ui/media-image";
 import {
@@ -380,6 +381,8 @@ export default function StreamPage() {
           </div>
 
           <StreamInfo stream={stream} game={game} />
+
+          <ReviewsSection targetType="stream" targetId={stream.id} />
 
           <ChannelVideos
             streamId={stream.id}

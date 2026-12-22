@@ -15,6 +15,7 @@ import type { ChatMessage, Profile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChatRulesPanel } from "./chat-rules-panel";
+import { ReviewsPanel } from "./reviews-panel";
 import { PageHeader } from "./page-header";
 import { HowTo } from "./how-to";
 import { StatusBadge } from "./status-badge";
@@ -33,7 +34,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
  */
 interface Report {
   id: string;
-  targetType: "stream" | "vod" | "clip" | "user" | "chat_message" | "party";
+  targetType: "stream" | "vod" | "clip" | "user" | "chat_message" | "party" | "review";
   targetId: string;
   category:
     | "spam"
@@ -136,7 +137,9 @@ export function ModerationPage() {
           ? "Report dismissed, nothing removed"
           : action === "remove"
             ? result?.removedMessage
-              ? "Message deleted"
+              ? reports.find((r) => r.id === id)?.targetType === "review"
+                ? "Review hidden"
+                : "Message deleted"
               : "Report resolved"
             : action === "escalate"
               ? "Escalated"
@@ -189,6 +192,7 @@ export function ModerationPage() {
               {openReports.length}
             </span>
           </TabsTrigger>
+          <TabsTrigger value="reviews">Reviews</TabsTrigger>
           <TabsTrigger value="banned">Banned users</TabsTrigger>
           <TabsTrigger value="rules">Chat rules</TabsTrigger>
           <TabsTrigger value="appeals">
@@ -265,7 +269,7 @@ export function ModerationPage() {
                         className="bg-red-500/25 text-red-100 hover:bg-red-500/25"
                         onClick={() => reportAction(r.id, "remove")}
                       >
-                        Delete message
+                        {r.targetType === "review" ? "Hide review" : "Delete message"}
                       </Button>
                       <Button
                         size="sm"
@@ -387,6 +391,10 @@ export function ModerationPage() {
               </div>
             ) : null}
           </div>
+        </TabsContent>
+
+        <TabsContent value="reviews" className="mt-4">
+          <ReviewsPanel />
         </TabsContent>
 
         <TabsContent value="rules" className="mt-4">

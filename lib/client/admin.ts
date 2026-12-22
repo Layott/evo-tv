@@ -470,6 +470,33 @@ export async function adminResolveReport(
   );
 }
 
+/* ── Reviews ────────────────────────────────────────────────────────────── */
+
+export interface AdminReviewRow {
+  id: string;
+  targetTitle: string;
+  targetPath: string | null;
+  rating: number;
+  body: string;
+  status: "visible" | "hidden";
+  hiddenReason: string | null;
+  authorName: string;
+  createdAt: string;
+}
+
+export async function adminListReviews(status?: "visible" | "hidden"): Promise<AdminReviewRow[]> {
+  const res = await apiGet<{ data: AdminReviewRow[] }>("/api/admin/reviews", { status });
+  return res?.data ?? [];
+}
+
+export async function adminModerateReview(
+  id: string,
+  status: "visible" | "hidden",
+  reason?: string,
+): Promise<void> {
+  await apiSend("PATCH", `/api/admin/reviews/${encodeURIComponent(id)}`, { status, reason });
+}
+
 /* ── Products ───────────────────────────────────────────────────────────── */
 
 export async function adminListProducts(): Promise<Product[]> {

@@ -162,6 +162,7 @@ const FIELD_LABELS: Record<string, string> = {
   pillars: "Pillars",
   role: "Role",
   status: "Status",
+  hiddenReason: "Reason hidden",
   title: "Title",
   slug: "Address",
   weight: "Weight",
