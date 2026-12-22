@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Code2, Gauge, KeyRound, LayoutDashboard, Unlock } from "@/components/icons";
+import { Code2, Gauge, KeyRound, LayoutDashboard } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -18,11 +18,7 @@ export function ApiAccessShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
       <header className="mb-6">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-300">
-          <Unlock className="size-3" />
-          Premium feature
-        </span>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           EVO TV Public API
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
