@@ -47,6 +47,13 @@ describe("verifyBotCheck", () => {
     });
   });
 
+  it("fails a signature that is not ours", async () => {
+    const p = await solved();
+    for (const signature of ["0".repeat(64), "short"]) {
+      expect((await verifyBotCheck(encode({ ...p, signature }))).ok).toBe(false);
+    }
+  });
+
   it("fails an expired challenge", async () => {
     const header = encode(await solved());
     vi.useFakeTimers();

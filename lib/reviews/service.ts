@@ -123,7 +123,13 @@ export function encodeCursor(createdAt: string, id: string): string {
 
 export function decodeCursor(cursor: string): { createdAt: string; id: string } {
   const [createdAt, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
-  if (!createdAt || !id || !/^\d{4}-\d\d-\d\d[ T][\d:.]+([+-][\d:]+|Z)?$/.test(createdAt)) {
+  if (
+    !createdAt ||
+    !id ||
+    !/^\d{4}-\d\d-\d\d[ T][\d:.]+([+-][\d:]+|Z)?$/.test(createdAt) ||
+    // The shape is not enough: month 99 would reach the database and answer 500.
+    Number.isNaN(Date.parse(createdAt.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")))
+  ) {
     throw new ReviewError("VALIDATION_FAILED", "That page of reviews does not exist.");
   }
   return { createdAt, id };
@@ -259,14 +265,20 @@ export async function updateReview(
       ...(patch.body !== undefined ? { body: patch.body } : {}),
       updatedAt: new Date().toISOString(),
     })
-    .where(and(eq(t.id, id), eq(t.userId, userId)));
+    // Still visible at the moment of the write: a moderator may have hidden it since it was read.
+    .where(and(eq(t.id, id), eq(t.userId, userId), eq(t.status, "visible")));
   publish(row.targetType, row.targetId);
   return itemById(id, userId);
 }
 
 export async function deleteReview(userId: string, id: string): Promise<void> {
   const row = await ownedReview(userId, id);
-  await db.delete(t).where(and(eq(t.id, id), eq(t.userId, userId)));
+  const gone = await db
+    .delete(t)
+    .where(and(eq(t.id, id), eq(t.userId, userId), eq(t.status, "visible")))
+    .returning({ id: t.id });
+  // Hidden or removed between the read and the delete: answer for what it is now.
+  if (gone.length === 0) await ownedReview(userId, id);
   publish(row.targetType, row.targetId);
 }
 

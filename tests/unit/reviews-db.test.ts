@@ -166,6 +166,14 @@ run("reviews (database)", () => {
     expect(audit).toMatchObject({ action: "review.hide", before: { status: "visible" } });
   });
 
+  it("answers a made up page cursor with a refusal, not a crash", async () => {
+    const cursor = Buffer.from("2026-99-99 10:00:00+00|x").toString("base64url");
+    const res = await list.GET(
+      send("GET", undefined, `${url}?targetType=show&targetId=${SHOW}&cursor=${cursor}`),
+    );
+    expect(res.status).toBe(422);
+  });
+
   it("lets only a buyer review a product, and marks it verified", async () => {
     const refused = await post(C, { targetType: "product", targetId: PRODUCT, rating: 1 });
     expect(refused.status).toBe(403);

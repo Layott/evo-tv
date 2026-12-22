@@ -109,11 +109,12 @@ export default async function EpisodePage({ params }: RouteParams) {
   const user = await getCurrentUser();
   const entitlements = await getEntitlements(user?.id, user?.role);
   const access = episodeAccess(ep, show, entitlements);
+  // A failed reviews read leaves the section to load itself; it never takes the episode down.
   const reviewPage = await getReviewPage({
     targetType: "episode",
     targetId: ep.id,
     viewerId: user?.id ?? null,
-  });
+  }).catch(() => undefined);
   const seoReviews = await reviewsForSeo("episode", ep.id);
 
   const seasons = await listSeasonsForShow(show.id);
