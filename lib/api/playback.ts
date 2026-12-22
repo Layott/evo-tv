@@ -1,10 +1,23 @@
 import "server-only";
 
-import type { Stream, Vod } from "@/lib/types";
+import { eq, inArray } from "drizzle-orm";
+
+import type { Clip, Episode, Show, Stream, Vod } from "@/lib/types";
+import { db, schema } from "@/lib/db";
+import { episodeAccess } from "@/lib/api/episode-access";
+import { isReleased } from "@/lib/api/release";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
 import { playbackUrlFor, vodPlaybackUrlFor } from "@/lib/video/playback-url";
 import { hasMinRole } from "@/lib/auth/roles";
+
+/**
+ * The mark every strip function leaves on what it has decided about.
+ *
+ * Type only, nothing exists at runtime. `scripts/media-url-coverage.mjs` asks the TypeScript checker whether
+ * anything a public route answers with carries a media URL field without this mark, and fails the build if so.
+ */
+export type Gated<T> = T & { readonly __playbackGated?: true };
 
 /**
  * Watching requires an account, so the playback URL is not public.
@@ -21,13 +34,13 @@ import { hasMinRole } from "@/lib/auth/roles";
 export function stripPlayback<T extends Pick<Stream, "id" | "hlsUrl">>(
   stream: T,
   viewer: PlaybackViewer | boolean,
-): T & { requiresAuth?: true } {
+): Gated<T & { requiresAuth?: true }> {
   // Call sites used to pass a bare `signedIn`. Both still work, because the
   // only thing that changes for a caller with no viewer to hand over is that
   // the URL comes back without an HD ticket, which is the safe answer.
   const resolved: PlaybackViewer =
     typeof viewer === "boolean"
-      ? { signedIn: viewer, premium: false, hd: false, admin: false }
+      ? { signedIn: viewer, premium: false, hd: false, earlyAccess: false, admin: false }
       : viewer;
 
   if (!resolved.signedIn) {
@@ -54,7 +67,7 @@ export function stripPlayback<T extends Pick<Stream, "id" | "hlsUrl">>(
 export function stripPlaybackAll<T extends Pick<Stream, "id" | "hlsUrl">>(
   streams: T[],
   viewer: PlaybackViewer | boolean,
-): Array<T & { requiresAuth?: true }> {
+): Array<Gated<T & { requiresAuth?: true }>> {
   return streams.map((s) => stripPlayback(s, viewer));
 }
 
@@ -74,13 +87,15 @@ export interface PlaybackViewer {
   premium: boolean;
   /** Entitled to the 720p and 1080p rungs. A cost question, not an access one. */
   hd: boolean;
+  /** Sees an episode that has aired and is not yet released to everyone. */
+  earlyAccess: boolean;
   /** Staff. Audience numbers are theirs and nobody else's. */
   admin: boolean;
 }
 
 export async function resolveViewer(): Promise<PlaybackViewer> {
   const user = await getCurrentUser();
-  if (!user) return { signedIn: false, premium: false, hd: false, admin: false };
+  if (!user) return { signedIn: false, premium: false, hd: false, earlyAccess: false, admin: false };
   const entitlements = await getEntitlements(user.id, user.role).catch(
     () => NO_ENTITLEMENTS,
   );
@@ -88,6 +103,7 @@ export async function resolveViewer(): Promise<PlaybackViewer> {
     signedIn: true,
     premium: entitlements.premiumContent,
     hd: entitlements.hdPlayback,
+    earlyAccess: entitlements.earlyAccess,
     admin: hasMinRole((user as { role?: string }).role, "admin"),
   };
 }
@@ -126,11 +142,11 @@ export function stripVodPlayback<
 >(
   vod: T,
   viewer: PlaybackViewer,
-): T & {
+): Gated<T & {
   requiresAuth?: true;
   requiresPremium?: true;
   comingSoon?: true;
-} {
+}> {
   /*
    * Not out yet beats every other answer, including premium.
    *
@@ -149,7 +165,7 @@ export function stripVodPlayback<
     return { ...vod, hlsUrl: "", mp4Url: "", requiresPremium: true as const };
   }
   // A replay's master is ours and drops HD rungs per viewer, so it is handed out absolute and ticketed.
-  return { ...vod, hlsUrl: vodPlaybackUrlFor(vod.hlsUrl, viewer.hd) };
+  return { ...vod, hlsUrl: vodPlaybackUrlFor(vod.hlsUrl, viewer) };
 }
 
 export function stripVodPlaybackAll<
@@ -157,6 +173,92 @@ export function stripVodPlaybackAll<
 >(
   vods: T[],
   viewer: PlaybackViewer,
-): Array<T & { requiresAuth?: true; requiresPremium?: true }> {
+): Array<Gated<T & { requiresAuth?: true; requiresPremium?: true }>> {
   return vods.map((v) => stripVodPlayback(v, viewer));
+}
+
+/* ------------------------------------------------------------------ */
+/* Episodes                                                           */
+/* ------------------------------------------------------------------ */
+
+export type EpisodeLock = {
+  requiresAuth?: true;
+  requiresPremium?: true;
+  comingSoon?: true;
+  /** When it opens to everyone, for an episode in its early access window. */
+  availableAt?: string;
+};
+
+/**
+ * The episode's video, or nothing and the reason. Signed out gets nothing, the same as a VOD; who else may watch is
+ * `episodeAccess`. The episode page, the season list and continue watching all ask here.
+ */
+export function stripEpisodePlayback<T extends Episode>(
+  episode: T,
+  show: Pick<Show, "isPremium">,
+  viewer: PlaybackViewer,
+): Gated<T & EpisodeLock> {
+  const access = episodeAccess(episode, show, {
+    premiumContent: viewer.premium,
+    earlyAccess: viewer.earlyAccess,
+  });
+  if (access.reason === "unaired") return { ...episode, hlsUrl: "", comingSoon: true as const };
+  if (!viewer.signedIn) return { ...episode, hlsUrl: "", requiresAuth: true as const };
+  if (!access.canWatch) {
+    return {
+      ...episode,
+      hlsUrl: "",
+      requiresPremium: true as const,
+      ...(access.availableAt ? { availableAt: access.availableAt } : {}),
+    };
+  }
+  return { ...episode, hlsUrl: vodPlaybackUrlFor(episode.hlsUrl, viewer) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Clips                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Clips cut from something paid for: the video, the episode (or its show), or the broadcast says premium. */
+async function paidClipIds(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({
+      id: schema.clips.id,
+      episodeId: schema.clips.episodeId,
+      vod: schema.vods.isPremium,
+      vodPublishAt: schema.vods.publishAt,
+      episode: schema.episodes.isPremium,
+      show: schema.shows.isPremium,
+      stream: schema.streams.isPremium,
+    })
+    .from(schema.clips)
+    .leftJoin(schema.vods, eq(schema.vods.id, schema.clips.vodId))
+    .leftJoin(schema.episodes, eq(schema.episodes.id, schema.clips.episodeId))
+    .leftJoin(schema.shows, eq(schema.shows.id, schema.clips.showId))
+    .leftJoin(schema.streams, eq(schema.streams.id, schema.clips.streamId))
+    .where(inArray(schema.clips.id, ids));
+  return new Set(
+    rows
+      .filter((r) => r.vod || r.stream || (r.episodeId ? r.episode : r.show) || !isReleased(r.vodPublishAt))
+      .map((r) => r.id),
+  );
+}
+
+/**
+ * A clip is a free highlight and plays for anybody, unless what it was cut from is paid for (or not out yet): then
+ * only somebody entitled to the source gets the file.
+ */
+export async function stripClipPlaybackAll<T extends Pick<Clip, "id" | "mp4Url">>(
+  clips: T[],
+  viewer: PlaybackViewer,
+): Promise<Array<Gated<T & { requiresAuth?: true; requiresPremium?: true }>>> {
+  if (viewer.premium) return clips.map((c) => ({ ...c }));
+  const paid = await paidClipIds(clips.map((c) => c.id));
+  return clips.map((c) => {
+    if (!paid.has(c.id)) return { ...c };
+    return viewer.signedIn
+      ? { ...c, mp4Url: "", requiresPremium: true as const }
+      : { ...c, mp4Url: "", requiresAuth: true as const };
+  });
 }
