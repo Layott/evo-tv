@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/guards";
-import { hasMinRole } from "@/lib/auth/roles";
-import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
-import { playbackUrlFor } from "@/lib/video/playback-url";
+import { resolveViewer, stripPlayback } from "@/lib/api/playback";
 import { liveViewerCounts } from "@/lib/api/streams";
 import { listScheduleForDay, type EpgRow } from "@/lib/api/schedule";
 import { zonedDateKey } from "@/lib/epg/grid";
@@ -98,32 +95,23 @@ export async function GET() {
   // is only meaningful for a stream that ended.
   const counts = row.isLive ? await liveViewerCounts([row.id]) : new Map();
 
-  // Same gate as every other stream endpoint: watching needs an account, so a
-  // signed-out caller gets everything except the manifest.
-  const user = await getCurrentUser();
-  const signedIn = Boolean(user);
-  // The ladder is a cost decision, so the flagship goes through the same gate
-  // as every other stream: free viewers get 360p and 480p, 720p and 1080p are
-  // for people who pay.
-  const entitlements = user
-    ? await getEntitlements(user.id, user.role).catch(() => NO_ENTITLEMENTS)
-    : NO_ENTITLEMENTS;
-  // Audience size is staff only, same rule as every other public endpoint.
-  const admin = hasMinRole((user as { role?: string } | null)?.role, "admin");
+  // Same gate as every other stream endpoint, decided in one place: watching needs
+  // an account, and 720p and 1080p are for people who pay.
+  const viewer = await resolveViewer();
 
   return NextResponse.json({
-    channel: {
+    channel: stripPlayback({
       id: row.id,
       title: row.title,
       tagline: row.tagline,
       posterUrl: row.posterUrl,
       thumbnailUrl: row.thumbnailUrl,
       isLive: row.isLive,
-      hlsUrl: signedIn ? playbackUrlFor(row.id, row.hlsPath, entitlements.hdPlayback) : "",
-      requiresAuth: signedIn ? undefined : (true as const),
-      viewerCount: admin ? (counts.get(row.id) ?? 0) : undefined,
+      hlsUrl: row.hlsPath ?? "",
+      // Audience size is staff only, same rule as every other public endpoint.
+      viewerCount: viewer.admin ? (counts.get(row.id) ?? 0) : undefined,
       startedAt: row.startedAt ?? null,
-    },
+    }, viewer),
     onNow,
     upNext,
   } satisfies MainChannelResponse);

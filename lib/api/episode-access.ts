@@ -45,7 +45,7 @@ function isFuture(iso: string | null | undefined, now: number): boolean {
 export function episodeAccess(
   episode: Pick<Episode, "premiereAt" | "releasedAt" | "isPremium">,
   show: Pick<Show, "isPremium">,
-  entitlements: Entitlements,
+  entitlements: Pick<Entitlements, "premiumContent" | "earlyAccess">,
   now: number = Date.now(),
 ): EpisodeAccess {
   // Nothing has aired yet: not even a subscription buys a look at it early,
