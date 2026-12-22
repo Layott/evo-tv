@@ -96,6 +96,11 @@ interface VideoPlayerProps {
    * fixed duration to measure a percentage against.
    */
   analytics?: { type: "vod" | "episode"; id: string };
+  /**
+   * Where to start, in seconds from the start of the source. Live rewind uses it to open a broadcast's recording
+   * at the moment the viewer picked; omitted, a recording starts at 0 and a live feed at its sync point.
+   */
+  startPosition?: number;
 }
 
 /**
@@ -167,6 +172,7 @@ export function VideoPlayer({
   className,
   mediaId,
   analytics,
+  startPosition,
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -245,6 +251,16 @@ export function VideoPlayer({
        */
       if (!Hls.isSupported()) {
         if (videoRef.current.canPlayType("application/vnd.apple.mpegurl")) {
+          const el = videoRef.current;
+          if (startPosition && startPosition > 0) {
+            el.addEventListener(
+              "loadedmetadata",
+              () => {
+                el.currentTime = startPosition;
+              },
+              { once: true },
+            );
+          }
           videoRef.current.src = src;
           if (autoPlay) void videoRef.current.play().catch(() => {});
         } else {
@@ -295,8 +311,16 @@ export function VideoPlayer({
          * behind (a backgrounded tab, a laptop waking up) is a fault the player
          * has to correct on its own. 30 fragments is about a minute: past that
          * it resyncs to the edge, which is what the manual control used to do.
+         *
+         * Live only (22 December 2026). Live rewind plays the broadcast's
+         * recording, an EVENT playlist that hls.js treats as live, in its own
+         * player; this rule would drag a viewer who rewound to the start back
+         * to within a minute of the edge, and rewinding is the whole point.
+         * The live feed itself is untouched.
          */
-        liveMaxLatencyDurationCount: 30,
+        liveMaxLatencyDurationCount: isLive ? 30 : Number.MAX_SAFE_INTEGER,
+        // Where live rewind opens the recording; -1 is hls.js's own default.
+        startPosition: startPosition ?? -1,
         // Buffer ahead aggressively when bandwidth allows.
         maxBufferLength: 60,
         maxMaxBufferLength: 120,
@@ -474,7 +498,7 @@ export function VideoPlayer({
       hlsRef.current?.destroy();
       hlsRef.current = null;
     };
-  }, [src, autoPlay, isLive]);
+  }, [src, autoPlay, isLive, startPosition]);
 
   /*
    * Make sure it actually started.

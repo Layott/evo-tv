@@ -76,6 +76,11 @@ export const streams = pgTable(
      */
     serverLadderEnabled: boolean("server_ladder_enabled").notNull().default(false),
     serverLadderRungs: text("server_ladder_rungs").array().notNull().default(["_low", "_mid", "_hi", "_fhd"]),
+    /**
+     * Keep a replay of every broadcast (owner, 22 December 2026). On by default, like YouTube. The main (24/7)
+     * channel is never recorded whatever this says: lib/recordings/policy.ts decides, nothing else.
+     */
+    replaysEnabled: boolean("replays_enabled").notNull().default(true),
     isLive: boolean("is_live").notNull().default(false),
     startedAt: text("started_at"),
     endedAt: text("ended_at"),
@@ -225,8 +230,14 @@ export const vods = pgTable(
   "vods",
   {
     id: text("id").primaryKey(),
+    /**
+     * The channel (streams row) this video belongs to. For a replay it is the channel that broadcast it; for an
+     * upload it is the channel an admin filed it under, or null.
+     */
     streamId: text("stream_id").references(() => streams.id, { onDelete: "set null" }),
     channelId: text("channel_id"),
+    /** Set when this video is the replay of a broadcast (stream_recordings.id). Null for an upload. */
+    recordingId: text("recording_id"),
     title: text("title").notNull(),
     /**
      * URL slug, generated from the title. Null means "address this row by its
@@ -282,7 +293,11 @@ export const vods = pgTable(
     contentTags: text("content_tags").array().notNull().default([]),
     deletedAt: text("deleted_at"),
   },
-  (t) => [index("vods_game_idx").on(t.gameId), index("vods_published_idx").on(t.publishedAt)],
+  (t) => [
+    index("vods_game_idx").on(t.gameId),
+    index("vods_published_idx").on(t.publishedAt),
+    index("vods_stream_idx").on(t.streamId, t.publishedAt),
+  ],
 );
 
 export const clips = pgTable(

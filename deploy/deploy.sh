@@ -121,6 +121,19 @@ if [ "$RTMP_CONF_CHANGED" = "1" ] && [ -n "$(docker compose ps -q nginx-rtmp 2>/
 	docker compose --profile rtmp up -d --no-deps --force-recreate nginx-rtmp
 fi
 
+# The stream recorder (replays and live rewind) runs from the restream image, built from
+# api/deploy/restream. Only touched when its profile is up. `build` is a no-op from cache
+# when nothing in that folder changed, and `up -d` recreates the container only when the
+# image or its settings did, so an ordinary deploy leaves it running. Restarting it is
+# safe mid-broadcast: nginx keeps 300 s of segments and the recorder resumes from what the
+# app says it already has. The restream relay shares the image but is NOT recreated here,
+# because that would cut every restream destination for a few seconds.
+if [ -n "$(docker compose --profile record ps -q recorder 2>/dev/null)" ]; then
+	echo "==> rebuilding the recorder"
+	docker compose --profile record build recorder
+	docker compose --profile record up -d --no-deps recorder
+fi
+
 # A changed compose file can add or move a mount, which a reload cannot pick up:
 # the maintenance page is bind mounted into caddy, and without this the config
 # that points at it would be live while the file it points at was not there.

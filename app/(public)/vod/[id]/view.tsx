@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type { Vod } from "@/lib/types";
-import { getVodById, listRelatedVods } from "@/lib/client";
+import { getStreamById, getVodById, listRelatedVods } from "@/lib/client";
 import { useAuth } from "@/components/providers";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
@@ -57,6 +57,8 @@ export default function VodPage() {
   const [saved, setSaved] = React.useState(false);
 
   const seekRef = React.useRef<((sec: number) => void) | null>(null);
+  /** The channel this video sits on, for the link under the title. */
+  const [channel, setChannel] = React.useState<{ id: string; title: string } | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -64,6 +66,11 @@ export default function VodPage() {
       if (cancelled) return;
       setVod(v);
       if (v) setLikes(v.likeCount);
+      if (v?.streamId) {
+        void getStreamById(v.streamId).then((s) => {
+          if (!cancelled && s) setChannel({ id: s.id, title: s.title });
+        });
+      }
     });
     listRelatedVods(vodId, 6).then((rel) => {
       if (!cancelled) setRelated(rel);
@@ -242,6 +249,14 @@ export default function VodPage() {
                 </>
               ) : null}
               <span>{relTime(vod.publishedAt)}</span>
+              {channel ? (
+                <>
+                  <span>·</span>
+                  <Link href={`/stream/${channel.id}`} className="font-medium text-foreground hover:text-sky-300">
+                    {vod.isReplay ? `Broadcast live on ${channel.title}` : channel.title}
+                  </Link>
+                </>
+              ) : null}
               {vod.isPremium && (
                 <Badge className="bg-amber-500 text-ink">Premium</Badge>
               )}

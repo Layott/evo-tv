@@ -14,6 +14,7 @@ import {
   adminListClips,
   adminListGames,
   adminListShows,
+  adminListStreams,
   publishVideo,
   type ShowOriginType,
   adminListVods,
@@ -129,6 +130,13 @@ interface VodDraft {
   newShowTitle: string;
   newShowSynopsis: string;
   newShowOrigin: ShowOriginType;
+  /**
+   * The channel it is filed under: a streams row id, or "none" (owner, 22 December 2026). Picked by name. Fixed
+   * for a replay, which belongs to the channel that broadcast it.
+   */
+  streamId: string;
+  /** The replay of a broadcast: its video and length come from the recording and are not edited here. */
+  isReplay: boolean;
 }
 
 interface ClipDraft {
@@ -164,6 +172,8 @@ const emptyVod: VodDraft = {
   newShowTitle: "",
   newShowSynopsis: "",
   newShowOrigin: "evo_original",
+  streamId: "none",
+  isReplay: false,
 };
 
 const emptyClip: ClipDraft = {
@@ -223,6 +233,20 @@ export function LibraryManagerPage({
     queryKey: ["admin", "shows", "for-clips"],
     queryFn: () => adminListShows({ limit: 200 }),
   });
+
+  // Channels to file a video under, by name. Deleted ones are not offered.
+  const channelsQ = useQuery({
+    queryKey: ["admin", "streams", "for-library"],
+    queryFn: () => adminListStreams({ limit: 200 }),
+  });
+  const channels = React.useMemo(
+    () => (channelsQ.data?.streams ?? []).filter((s) => !(s as { deletedAt?: string | null }).deletedAt),
+    [channelsQ.data],
+  );
+  const channelName = React.useMemo(
+    () => new Map(channels.map((s) => [s.id, s.title])),
+    [channels],
+  );
 
   const games = gamesQ.data ?? [];
   const shows: AdminShow[] = showsQ.data?.shows ?? [];
@@ -309,14 +333,10 @@ export function LibraryManagerPage({
         });
       }
 
-      const payload = {
+      const common = {
         title: input.title.trim(),
         description: input.description.trim(),
-        gameId: input.gameId,
-        mp4Url: input.mp4Url.trim(),
-        hlsUrl: input.hlsUrl.trim(),
         thumbnailUrl: input.thumbnailUrl.trim(),
-        durationSec: Math.max(1, Math.round(Number(input.durationMin || 0) * 60)),
         pillars: input.pillars,
         maturityRating: input.maturityRating,
         isPremium: input.isPremium,
@@ -324,6 +344,21 @@ export function LibraryManagerPage({
         publishAt: input.publishAt
           ? new Date(input.publishAt).toISOString()
           : null,
+      };
+      // A replay's video, length and channel are the broadcast's; only what describes it is edited.
+      if (input.id && input.isReplay) {
+        return adminUpdateVod(input.id, {
+          ...common,
+          ...(input.gameId ? { gameId: input.gameId } : {}),
+        });
+      }
+      const payload = {
+        ...common,
+        gameId: input.gameId,
+        mp4Url: input.mp4Url.trim(),
+        hlsUrl: input.hlsUrl.trim(),
+        durationSec: Math.max(1, Math.round(Number(input.durationMin || 0) * 60)),
+        streamId: input.streamId === "none" ? null : input.streamId,
       };
       // Editing sends the same shape. Replacing `mp4Url` swaps what viewers
       // watch on the next play; the old object stays in the bucket, which is
@@ -375,6 +410,8 @@ export function LibraryManagerPage({
       pillars: pillarsOf(vod),
       maturityRating: (vod.maturityRating as MaturityRating) ?? "teen",
       isPremium: Boolean(vod.isPremium),
+      streamId: vod.streamId ?? "none",
+      isReplay: Boolean(vod.isReplay),
     });
   }
 
@@ -449,6 +486,16 @@ export function LibraryManagerPage({
           )}
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{row.title}</p>
+            {row.isReplay || row.streamId ? (
+              <p className="truncate text-xs text-muted-foreground">
+                {row.isReplay ? (
+                  <span className="mr-1.5 rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-300">
+                    Replay
+                  </span>
+                ) : null}
+                {row.streamId ? channelName.get(row.streamId) ?? "A channel" : null}
+              </p>
+            ) : null}
             <DeletedMarker
               deletedAt={(row as Vod & { deletedAt?: string | null }).deletedAt}
             />
@@ -737,10 +784,13 @@ export function LibraryManagerPage({
       <Sheet open={vodDraft !== null} onOpenChange={(open) => !open && setVodDraft(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>New video</SheetTitle>
+            <SheetTitle>
+              {vodDraft?.isReplay ? "Replay" : vodDraft?.id ? "Video" : "New video"}
+            </SheetTitle>
             <SheetDescription>
-              An upload, not a stream recording. Recordings appear here on their own
-              when a broadcast ends.
+              {vodDraft?.isReplay
+                ? `The replay of a broadcast on ${channelName.get(vodDraft.streamId) ?? "a channel"}. Its video and length come from the recording; change how it is described here.`
+                : "An upload, not a stream recording. Replays appear here on their own when a broadcast ends."}
             </SheetDescription>
           </SheetHeader>
 
@@ -773,23 +823,59 @@ export function LibraryManagerPage({
                 "vod-game",
               )}
 
-              <MediaUpload
-                label="Video file"
-                kind="video"
-                folder="vods"
-                value={vodDraft.mp4Url}
-                onChange={(url) => setVodDraft({ ...vodDraft, mp4Url: url })}
-                hint="The MP4. Required."
-              />
+              {/*
+                The channel it sits on (owner, 22 December 2026), picked by name.
+                Its page lists it under Videos. Not offered for a replay, which
+                belongs to the channel that broadcast it, nor for an episode,
+                which belongs to its show.
+              */}
+              {!vodDraft.isReplay && (vodDraft.id || vodDraft.belongsTo === "standalone") ? (
+                <div className="space-y-2">
+                  <Label htmlFor="vod-channel">Channel</Label>
+                  <Select
+                    value={vodDraft.streamId}
+                    onValueChange={(v) => setVodDraft({ ...vodDraft, streamId: v })}
+                  >
+                    <SelectTrigger id="vod-channel">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No channel</SelectItem>
+                      {channels.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    The video shows under Videos on that channel&apos;s page, as
+                    well as in the library everywhere else.
+                  </p>
+                </div>
+              ) : null}
 
-              <MediaUpload
-                label="HLS playlist"
-                kind="video"
-                folder="vods"
-                value={vodDraft.hlsUrl}
-                onChange={(url) => setVodDraft({ ...vodDraft, hlsUrl: url })}
-                hint="Optional. The player falls back to the MP4 without it."
-              />
+              {vodDraft.isReplay ? null : (
+                <>
+                  <MediaUpload
+                    label="Video file"
+                    kind="video"
+                    folder="vods"
+                    value={vodDraft.mp4Url}
+                    onChange={(url) => setVodDraft({ ...vodDraft, mp4Url: url })}
+                    hint="The MP4. Required."
+                  />
+
+                  <MediaUpload
+                    label="HLS playlist"
+                    kind="video"
+                    folder="vods"
+                    value={vodDraft.hlsUrl}
+                    onChange={(url) => setVodDraft({ ...vodDraft, hlsUrl: url })}
+                    hint="Optional. The player falls back to the MP4 without it."
+                  />
+                </>
+              )}
 
               <MediaUpload
                 label="Thumbnail"
@@ -979,6 +1065,7 @@ export function LibraryManagerPage({
                 </p>
               </div>
 
+                {vodDraft.isReplay ? null : (
                 <DurationField
                   id="vod-duration"
                   label="Length"
@@ -994,6 +1081,7 @@ export function LibraryManagerPage({
                   }
                   hint="How long the recording runs."
                 />
+                )}
 
                 <div className="space-y-2">
                   <Label htmlFor="vod-pillar">Pillars</Label>
@@ -1045,10 +1133,12 @@ export function LibraryManagerPage({
                   type="button"
                   disabled={
                     vodDraft.title.trim().length < 3 ||
-                    !vodDraft.gameId ||
-                    !vodDraft.mp4Url.trim() ||
-                    !vodDraft.thumbnailUrl.trim() ||
-                    saveVod.isPending
+                    saveVod.isPending ||
+                    // A replay keeps its recording and may have no game (an anime or lifestyle channel).
+                    (!vodDraft.isReplay &&
+                      (!vodDraft.gameId ||
+                        !vodDraft.mp4Url.trim() ||
+                        !vodDraft.thumbnailUrl.trim()))
                   }
                   onClick={() => saveVod.mutate(vodDraft)}
                 >

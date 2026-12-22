@@ -344,6 +344,8 @@ export interface CreateVodInput {
   /** When it should appear. Null or absent means now. */
   publishAt?: string | null;
   contentTags?: string[];
+  /** The channel (streams row) it is filed under, or null for none. */
+  streamId?: string | null;
 }
 
 export async function adminCreateVod(input: CreateVodInput): Promise<Vod> {

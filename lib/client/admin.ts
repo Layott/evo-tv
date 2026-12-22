@@ -156,6 +156,8 @@ export async function adminUpdateStream(
     serverLadderEnabled?: boolean;
     /** Rung suffixes to make: _low, _mid, _hi, _fhd. */
     serverLadderRungs?: string[];
+    /** Keep a replay of every broadcast. Never applies to the main channel. */
+    replaysEnabled?: boolean;
   },
 ): Promise<{ stream: Stream }> {
   return apiSend("PATCH", `/api/admin/streams/${encodeURIComponent(id)}`, patch);

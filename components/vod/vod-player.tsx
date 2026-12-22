@@ -26,7 +26,12 @@ export function VodPlayer({ vod, onTimeUpdate, onReady, seekRef }: VodPlayerProp
 
   return (
     <VideoPlayer
-      src={vod.mp4Url}
+      /*
+       * The HLS ladder when there is one, the MP4 otherwise. This played the MP4 alone, so a video with only a
+       * ladder (every replay of a broadcast, 22 December 2026) showed nothing, and an upload with both never
+       * adapted to the viewer's connection. The upload form already said "the player falls back to the MP4".
+       */
+      src={vod.hlsUrl || vod.mp4Url}
       poster={vod.thumbnailUrl}
       chapters={vod.chapters}
       onTimeUpdate={onTimeUpdate}

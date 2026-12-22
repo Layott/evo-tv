@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import type { Stream, Game, Ad } from "@/lib/types";
+import type { Stream, Game, Ad, Vod } from "@/lib/types";
 import {
   getStreamById,
   getGameById,
@@ -12,6 +12,8 @@ import {
 } from "@/lib/client";
 import { useAuth } from "@/components/providers";
 import { VideoPlayer } from "@/components/stream/video-player";
+import { LiveRewindPlayer } from "@/components/stream/live-rewind";
+import { ChannelVideos, useChannelVideos, vodHref } from "@/components/stream/channel-videos";
 import { FillerScreen } from "@/components/stream/filler-screen";
 import { decideFiller } from "@/lib/media/channel-filler";
 import { ChannelBreaks } from "@/components/stream/channel-breaks";
@@ -30,7 +32,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Lock, ArrowLeft, Unlock, SkipForward } from "@/components/icons";
+import { Lock, ArrowLeft, Unlock, SkipForward, Play } from "@/components/icons";
 import { BackButton } from "@/components/shell/back-button";
 import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 
@@ -59,6 +61,12 @@ export default function StreamPage() {
 
   // Counts this viewer while the stream is live and the tab is visible.
   useStreamHeartbeat(streamId, Boolean(stream?.isLive));
+
+  // The channel's past broadcasts and videos. Shared with the section below the player, one request for both.
+  const videosQ = useChannelVideos(stream?.id ?? "", {
+    isLive: Boolean(stream?.isLive),
+    endedAt: stream?.endedAt ?? null,
+  });
 
   /*
    * On air, off air, without a refresh.
@@ -205,6 +213,11 @@ export default function StreamPage() {
       })
     : null;
   const playFeed = Boolean(stream.hlsUrl) && !mainFiller?.filler;
+  /*
+   * A channel of ours that is off air (owner, 22 December 2026). Its manifest is gone once the encoder stops, so
+   * playing it only ever produced an error; what a viewer wants here is the broadcast they missed.
+   */
+  const offAirChannel = !stream.isLive && !stream.isMainChannel && stream.ingestKind === "rtmp";
 
   const gateCard = (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -274,6 +287,12 @@ export default function StreamPage() {
                 skippable={adSkippable}
                 onSkip={() => setAdDone(true)}
               />
+            ) : offAirChannel && !requiresAuth ? (
+              <BroadcastEnded
+                stream={stream}
+                latest={videosQ.data?.replays[0]}
+                loading={videosQ.isLoading}
+              />
             ) : playFeed ? (
               /*
                * The real manifest. A live stream used to embed a YouTube
@@ -301,6 +320,14 @@ export default function StreamPage() {
                     mediaId={stream.id}
                   />
                 </ChannelBreaks>
+              ) : stream.isLive ? (
+                /* Live, with rewind back to the start when the broadcast is recorded. */
+                <LiveRewindPlayer
+                  streamId={stream.id}
+                  liveSrc={stream.hlsUrl}
+                  poster={stream.thumbnailUrl}
+                  mediaId={stream.id}
+                />
               ) : (
                 <VideoPlayer
                   src={stream.hlsUrl}
@@ -353,6 +380,13 @@ export default function StreamPage() {
           </div>
 
           <StreamInfo stream={stream} game={game} />
+
+          <ChannelVideos
+            streamId={stream.id}
+            isLive={stream.isLive}
+            endedAt={stream.endedAt}
+            recorded={!stream.isMainChannel}
+          />
 
           {/* Mobile-only social tabs below player */}
           <div className="lg:hidden">
@@ -410,6 +444,54 @@ function SocialTabs({
           layer; once that went, the tab opened onto an empty panel, which is a
           worse answer than not offering it. */}
     </Tabs>
+  );
+}
+
+/**
+ * The player area of a channel that is off air: the broadcast just missed, when it has a replay, or the latest one.
+ * A replay's `publishedAt` is its broadcast's start, so it is this broadcast's exactly when it equals `startedAt`.
+ */
+function BroadcastEnded({
+  stream,
+  latest,
+  loading,
+}: {
+  stream: Stream;
+  latest: Vod | undefined;
+  loading: boolean;
+}) {
+  const thisOne = latest && stream.startedAt && latest.publishedAt === stream.startedAt;
+  return (
+    <div className="relative flex aspect-video w-full items-center justify-center bg-background">
+      {(latest?.thumbnailUrl || stream.thumbnailUrl) ? (
+        <MediaImage
+          src={latest?.thumbnailUrl || stream.thumbnailUrl}
+          alt=""
+          seed={stream.id}
+          className="absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+      ) : null}
+      <div className="relative flex max-w-sm flex-col items-center gap-2 px-6 text-center">
+        <p className="text-base font-semibold text-foreground">
+          {stream.endedAt ? "This broadcast has ended" : "Not currently live"}
+        </p>
+        {loading ? null : latest ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {thisOne ? "Watch all of it from the start." : "Catch up on the latest broadcast."}
+            </p>
+            <Button asChild className="mt-1 bg-sky-600 hover:bg-sky-500">
+              <Link href={vodHref(latest)}>
+                <Play className="size-4" />
+                {thisOne ? "Watch the replay" : "Watch the latest broadcast"}
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Check the schedule for what is on next.</p>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -125,6 +125,7 @@ export async function PATCH(
     tagline?: string;
     serverLadderEnabled?: boolean;
     serverLadderRungs?: string[];
+    replaysEnabled?: boolean;
   } | null;
   if (!body) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
@@ -158,6 +159,7 @@ export async function PATCH(
     tagline?: string;
     serverLadderEnabled?: boolean;
     serverLadderRungs?: string[];
+    replaysEnabled?: boolean;
   } = {};
 
   /*
@@ -299,6 +301,16 @@ export async function PATCH(
       }
     }
     update.serverLadderEnabled = body.serverLadderEnabled;
+  }
+  /*
+   * Keep a replay of every broadcast (owner, 22 December 2026). Stored as asked even on the main channel, which is
+   * never recorded whatever this says: lib/recordings/policy.ts decides that, and the screen says so.
+   */
+  if ("replaysEnabled" in body) {
+    if (typeof body.replaysEnabled !== "boolean") {
+      return NextResponse.json({ error: "replaysEnabled must be a boolean", code: "bad_replays_enabled" }, { status: 400 });
+    }
+    update.replaysEnabled = body.replaysEnabled;
   }
   if ("serverLadderRungs" in body) {
     if (!isValidRungSelection(body.serverLadderRungs)) {
