@@ -463,6 +463,13 @@
       "when": 1787356800021,
       "tag": "0065_watch_parties",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1787356800022,
+      "tag": "0066_pay_per_view",
+      "breakpoints": true
     }
   ]
 }

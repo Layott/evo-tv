@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { storage } from "@/lib/storage";
+import { isVideoFile } from "@/lib/access/gate";
 import path from "node:path";
 
 const MIME_MAP: Record<string, string> = {
@@ -37,6 +38,11 @@ export async function GET(
     if (!Number.isFinite(expiry) || !storage.verifySigned(rel, token, expiry)) {
       return new NextResponse("Forbidden", { status: 403 });
     }
+  }
+
+  // A catalogue video is only served by the gated route, and a recording's segments never from here.
+  if (/^recordings\/.*\.ts$/i.test(rel) || (/\.(mp4|m4v|mov|webm)$/i.test(rel) && (await isVideoFile(rel)))) {
+    return new NextResponse("Forbidden", { status: 403 });
   }
 
   if (!(await storage.exists(rel))) {

@@ -3,6 +3,7 @@ import { paystack } from "@/lib/payments/provider";
 import { applyProviderEvent } from "@/lib/api/subscriptions";
 import { getOrderByPaymentRef } from "@/lib/api/orders";
 import { settleOrder } from "@/lib/api/order-settlement";
+import { isPurchaseReference, settlePurchase } from "@/lib/access/service";
 import type { WebhookEvent } from "@/lib/payments/provider";
 
 export async function POST(req: NextRequest) {
@@ -19,6 +20,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // A one-time purchase of a video is told apart by its reference and buys no plan.
+    if (event.event === "charge.success" && isPurchaseReference(event.reference)) {
+      await settlePurchase(event);
+      return NextResponse.json({ ok: true });
+    }
     // A shop order buys no plan. It is settled here as well as by its callback,
     // so a buyer who closes the payment page is still recorded as paid.
     const order = event.event === "charge.success" ? await getOrderByPaymentRef(event.reference) : null;

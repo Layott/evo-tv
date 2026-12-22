@@ -2,10 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/guards";
-import { getEntitlements } from "@/lib/api/entitlements";
+import { getSession } from "@/lib/auth/guards";
+import { accessFor, mayStillPlay, type AccessAnswer } from "@/lib/access/check";
+import { gatedHlsPath, internalHlsPath } from "@/lib/access/gate";
+import { mintMediaToken, readMediaToken } from "@/lib/access/token";
+import { viewerFor } from "@/lib/api/playback";
 import { filterMaster } from "@/lib/video/master-playlist";
-import { readPlaybackTicket } from "@/lib/video/playback-ticket";
 
 /**
  * GET /api/hls/[id]/master.m3u8
@@ -17,15 +19,12 @@ import { readPlaybackTicket } from "@/lib/video/playback-ticket";
  * screen and nothing more: any viewer could select 1080p. A 1080p viewer costs
  * roughly seven times a 360p one, which is the whole reason the ladder exists.
  *
- * So the manifest comes through here. Free viewers get 360p and 480p; 720p and
- * 1080p are for people who pay. The viewer's tier arrives as a signed ticket in
- * the URL the API handed out, because the app's native player cannot attach a
- * bearer token to a manifest request; a cookie or bearer works too, and is what
- * the website uses.
+ * So the manifest comes through here, and only to somebody who may watch: a token in the address (the app's native
+ * player can attach nothing else) or a signed-in session. Free viewers get 360p and 480p; 720p and 1080p are for
+ * people who pay.
  *
- * The variant playlists and segments still come straight from nginx. Only the
- * master passes through this process, which is a few hundred bytes once per
- * viewer per session rather than a video stream through Node.
+ * The variant playlists and segments come from nginx under /hls/t/<token>/, which the edge checks on every request.
+ * Only the master passes through this process, a few hundred bytes once per viewer per session.
  */
 
 export const dynamic = "force-dynamic";
@@ -96,6 +95,25 @@ function playlistResponse(body: string, status = 200) {
   });
 }
 
+/** The token the rung addresses carry: the one presented if still good, or one minted for this session. */
+async function liveProof(
+  streamId: string,
+  raw: string | null,
+): Promise<{ ok: true; token: string; hd: boolean } | Extract<AccessAnswer, { ok: false }>> {
+  const claims = await readMediaToken(raw);
+  if (claims && claims.kind === "stream" && claims.id === streamId) {
+    const still = await mayStillPlay(claims);
+    if (still) return { ok: true, token: raw!, hd: still.hd };
+  }
+  const session = await getSession();
+  if (!session?.user) return { ok: false, status: 401, code: "AUTH_REQUIRED" };
+  const user = session.user as { id: string; role?: string };
+  const access = await accessFor({ kind: "stream", id: streamId }, await viewerFor(user, session.session.id));
+  if (!access.ok) return access;
+  const who = { userId: user.id, sessionId: session.session.id, hd: access.hd };
+  return { ok: true, token: mintMediaToken({ kind: "stream", id: streamId, ...who }), hd: access.hd };
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -114,27 +132,26 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  /*
-   * Tier, from whichever proof arrived.
-   *
-   * The ticket is what the app carries. A session is what a browser carries,
-   * and it is also the answer for anybody who opens the URL directly. Neither
-   * present means the free rungs, not a refusal: a stale ticket should cost
-   * somebody their HD, not their broadcast.
-   */
-  const ticket = readPlaybackTicket(req.nextUrl.searchParams.get("k"));
-  let hd = ticket.hd;
-  if (!hd) {
-    const user = await getCurrentUser();
-    if (user) {
-      const entitlements = await getEntitlements(user.id, user.role);
-      hd = entitlements.hdPlayback;
-    }
+  const proof = await liveProof(id, req.nextUrl.searchParams.get("t"));
+  if (!proof.ok) {
+    return NextResponse.json(
+      { status: "error", code: proof.code, message: "You cannot watch this stream." },
+      { status: proof.status, headers: { "access-control-allow-origin": "*", "cache-control": "no-store" } },
+    );
   }
+  const viewerUrl = gatedHlsPath(row.hlsPath, proof.token);
+  // Not our ingest, so there is nothing of ours to serve.
+  if (!viewerUrl) return new NextResponse("Not found", { status: 404 });
+
+  // Our own reads pass the edge with a token of the server's own.
+  const originUrl = internalHlsPath(id, row.hlsPath);
+  const internalFolder = originUrl.slice(0, originUrl.lastIndexOf("/") + 1);
+  const viewerFolder = viewerUrl.replace(/[^/]*$/, "");
+  const forViewer = (body: string) => body.replaceAll(internalFolder, viewerFolder);
 
   let master: string;
   try {
-    const upstream = await fetch(row.hlsPath, { cache: "no-store" });
+    const upstream = await fetch(originUrl, { cache: "no-store" });
     if (!upstream.ok) {
       return new NextResponse(`Upstream ${upstream.status}`, { status: 502 });
     }
@@ -143,22 +160,20 @@ export async function GET(
     return new NextResponse("Upstream unreachable", { status: 502 });
   }
 
-  // A single-rung broadcast has no ladder to filter. Hand it back as it came.
-  if (!master.includes("#EXT-X-STREAM-INF")) {
-    return playlistResponse(master);
-  }
+  // A single-rung playlist names its segments relatively, so the player is sent to the gated folder itself.
+  if (!master.includes("#EXT-X-STREAM-INF")) return NextResponse.redirect(viewerUrl, 302);
 
   const absolutes = master
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "" && !line.startsWith("#"))
-    .map((uri) => new URL(uri.trim(), row.hlsPath!).toString());
+    .map((uri) => new URL(uri.trim(), originUrl).toString());
 
   const publishing = (await probePublishing(absolutes)) ?? undefined;
 
   const filtered = filterMaster({
     master,
-    originUrl: row.hlsPath,
-    hd,
+    originUrl,
+    hd: proof.hd,
     publishing,
     // `max` only removes rungs, so anybody may ask for it: a multi-stream tile without the sound does.
     maxHeight: Number(req.nextUrl.searchParams.get("max")) || undefined,
@@ -182,5 +197,5 @@ export async function GET(
     );
   }
 
-  return playlistResponse(filtered.playlist);
+  return playlistResponse(forViewer(filtered.playlist));
 }

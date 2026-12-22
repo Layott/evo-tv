@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { ROLE_TIERS } from "@/lib/plans/model";
+import { buyersAmong } from "@/lib/access/service";
 import type { TargetType } from "./types";
 
 /**
@@ -105,5 +106,10 @@ export async function verifiedUsers(
         );
       break;
   }
-  return new Set(rows.map((r) => r.userId).filter((v): v is string => Boolean(v)));
+  const out = new Set(rows.map((r) => r.userId).filter((v): v is string => Boolean(v)));
+  // Buying one video is knowing it: the paid access model says who did.
+  if (type === "stream" || type === "vod" || type === "episode") {
+    for (const id of await buyersAmong({ type, id: targetId }, userIds)) out.add(id);
+  }
+  return out;
 }

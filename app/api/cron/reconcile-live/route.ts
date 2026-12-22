@@ -5,6 +5,7 @@ import { and, eq, isNotNull, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { emit } from "@/lib/sse/bus";
 import { broadcastStartSql } from "@/lib/video/broadcast-session";
+import { internalHlsPath } from "@/lib/access/gate";
 import { isInputLive, isConfigured } from "@/lib/video/cloudflare";
 
 /**
@@ -108,7 +109,7 @@ export async function GET(req: NextRequest) {
       continue;
     }
 
-    const freshness = await manifestFreshness(row.hlsPath);
+    const freshness = await manifestFreshness(internalHlsPath(row.id, row.hlsPath));
     if (!freshness) continue; // unanswerable; leave it alone
     if (freshness.fresh) {
       /*
@@ -208,7 +209,7 @@ export async function GET(req: NextRequest) {
 
   for (const row of offlineRtmp) {
     if (!row.hlsPath) continue;
-    const freshness = await manifestFreshness(row.hlsPath);
+    const freshness = await manifestFreshness(internalHlsPath(row.id, row.hlsPath));
     if (!freshness?.fresh) continue;
 
     await db

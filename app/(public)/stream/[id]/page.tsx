@@ -25,6 +25,7 @@ import { LivePolls } from "@/components/stream/live-polls";
 import { InStreamShop } from "@/components/stream/in-stream-shop";
 import { StreamInfo } from "@/components/stream/stream-info";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/ui/media-image";
 import {
@@ -41,7 +42,7 @@ import { PremiumPaywallModal } from "@/components/shell/premium-paywall";
 export default function StreamPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, isPremium, adFree, multiStream } = useAuth();
+  const { isPremium, adFree, multiStream } = useAuth();
   const streamId = params?.id ?? "";
 
   const [stream, setStream] = React.useState<Stream | null | undefined>(undefined);
@@ -128,8 +129,9 @@ export default function StreamPage() {
     };
   }, [streamId]);
 
-  // Preroll ad. A premium stream shows the paywall or goes straight in.
-  const preroll = usePreroll(!adFree && Boolean(stream) && !stream?.isPremium, stream?.id ?? "");
+  // Preroll ad. A premium or sold stream shows the paywall or goes straight in.
+  const soldAlone = Boolean((stream as (Stream & { paid?: boolean }) | null | undefined)?.paid);
+  const preroll = usePreroll(!adFree && Boolean(stream) && !stream?.isPremium && !soldAlone, stream?.id ?? "");
 
   // Loading
   if (stream === undefined) {
@@ -216,7 +218,10 @@ export default function StreamPage() {
     </div>
   );
 
-  const showPaywall = stream.isPremium && !isPremium;
+  // Sold on its own: the server says so, and the plan paywall does not apply to it.
+  const sale = stream as Stream & { paid?: boolean; requiresPurchase?: boolean };
+  const notBought = Boolean(sale.requiresPurchase) && !requiresAuth;
+  const showPaywall = !sale.paid && stream.isPremium && !isPremium;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-background">
@@ -238,7 +243,9 @@ export default function StreamPage() {
             ) : null}
           </div>
           <div className="relative overflow-hidden rounded-xl border border-border bg-black">
-            {showPaywall ? (
+            {notBought ? (
+              <LockedForSale poster={stream.thumbnailUrl} />
+            ) : showPaywall ? (
               <PaywallOverlay
                 thumb={stream.thumbnailUrl}
                 title={stream.title}
@@ -342,6 +349,8 @@ export default function StreamPage() {
               </FillerScreen>
             )}
           </div>
+
+          <BuyAccess itemType="stream" itemId={stream.id} title={stream.title} />
 
           <StreamInfo stream={stream} game={game} />
 

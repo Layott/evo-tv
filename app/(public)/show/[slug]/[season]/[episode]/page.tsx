@@ -18,6 +18,7 @@ import { VideoPlayer } from "@/components/stream/video-player";
 import { LocalTime } from "@/components/ui/local-time";
 import { WatchTogetherButton } from "@/components/parties/watch-together-button";
 import { BackButton } from "@/components/shell/back-button";
+import { BuyAccess, LockedForSale } from "@/components/access/buy-access";
 
 /**
  * One episode, at the address the schedule has been pointing at all along.
@@ -171,7 +172,9 @@ export default async function EpisodePage({ params }: RouteParams) {
       </nav>
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-black">
-          {playable.hlsUrl ? (
+          {playable.requiresPurchase && !playable.requiresAuth ? (
+            <LockedForSale poster={ep.thumbnailUrl || show.heroUrl || show.posterUrl} />
+          ) : playable.hlsUrl ? (
             <VideoPlayer
               analytics={{ type: "episode", id: ep.id }}
               src={playable.hlsUrl}
@@ -185,6 +188,10 @@ export default async function EpisodePage({ params }: RouteParams) {
               hasVideo={Boolean(ep.hlsUrl)}
             />
           )}
+        </div>
+
+        <div className="mt-4 empty:hidden">
+          <BuyAccess itemType="episode" itemId={ep.id} title={ep.title} />
         </div>
 
         <header className="mt-6">

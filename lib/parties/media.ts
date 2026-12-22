@@ -4,6 +4,7 @@ import { getVodById } from "@/lib/api/vods";
 import { getEpisodeById, getShowById } from "@/lib/api/shows";
 import { episodeAccess } from "@/lib/api/episode-access";
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
+import { loadPaidBook } from "@/lib/access/service";
 import { stripPlayback, stripVodPlayback, type PlaybackViewer } from "@/lib/api/playback";
 import type { PartyMedia, TargetType } from "./model";
 
@@ -23,6 +24,7 @@ export async function mediaFor(type: TargetType, id: string, user: Watcher | nul
     premium: entitlements.premiumContent,
     hd: entitlements.hdPlayback,
     earlyAccess: entitlements.earlyAccess,
+    book: await loadPaidBook(user),
     admin: false,
   };
   const gone: PartyMedia = {

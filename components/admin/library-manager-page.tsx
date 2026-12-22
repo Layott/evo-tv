@@ -28,6 +28,7 @@ import {
 import type { Vod } from "@/lib/types";
 import { hasMinRole } from "@/lib/auth/role-catalog";
 import { useAuth } from "@/components/providers";
+import { SellAccessPanel } from "./sell-access-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1124,6 +1125,11 @@ export function LibraryManagerPage({
                   onCheckedChange={(v) => setVodDraft({ ...vodDraft, isPremium: v })}
                 />
               </div>
+
+              {/* A price needs a video that already exists. */}
+              {vodDraft.id ? (
+                <SellAccessPanel key={vodDraft.id} itemType="vod" itemId={vodDraft.id} />
+              ) : null}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="ghost" onClick={() => setVodDraft(null)}>

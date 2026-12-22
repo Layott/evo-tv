@@ -2,6 +2,7 @@ import "server-only";
 
 import { getEntitlements, NO_ENTITLEMENTS } from "@/lib/api/entitlements";
 import { getStreamById, listLiveStreams } from "@/lib/api/streams";
+import { loadPaidBook } from "@/lib/access/service";
 import { stripPlayback, type PlaybackViewer } from "@/lib/api/playback";
 import { filterByMaxRating } from "@/lib/api/maturity";
 import { getTier } from "@/lib/api/tiers";
@@ -65,6 +66,7 @@ export async function multiStreamTiles(user: Viewer, ids: string[]): Promise<Til
     premium: entitlements.premiumContent,
     hd: entitlements.hdPlayback,
     earlyAccess: entitlements.earlyAccess,
+    book: await loadPaidBook(user),
     admin: hasMinRole(user.role ?? undefined, "admin"),
   };
 

@@ -149,6 +149,11 @@ const FIELD_LABELS: Record<string, string> = {
   reconnectWindowSec: "If the feed drops",
   replaysEnabled: "Save replays",
   autoRenew: "Renews automatically",
+  accessDays: "Days of access (blank is forever)",
+  includesReplay: "Includes the replay",
+  includedFor: "Members who watch without buying",
+  sortOrder: "Order",
+  label: "Name",
   nextChargeAt: "Next charge",
   streamId: "Channel",
   maturityRating: "Maturity rating",
@@ -238,7 +243,7 @@ const FIELD_LABELS: Record<string, string> = {
 
   // Money.
   currentPeriodEnd: "Paid until",
-  priceNgn: "Price",
+  priceNgn: "Price in naira",
   tier: "Plan",
 
   // What a job did.
