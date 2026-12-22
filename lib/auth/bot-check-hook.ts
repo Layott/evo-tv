@@ -1,5 +1,5 @@
 import "server-only";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError } from "better-auth/api";
 import { BOT_CHECK_HEADER, BOT_CHECK_MESSAGES, verifyBotCheck } from "@/lib/bot-check";
 
 /**
@@ -16,7 +16,3 @@ export async function requireBotCheck(path: string, header: string | null | unde
     message: BOT_CHECK_MESSAGES[result.code],
   });
 }
-
-export const botCheckHook = createAuthMiddleware(async (ctx) => {
-  await requireBotCheck(ctx.path, ctx.headers?.get(BOT_CHECK_HEADER));
-});

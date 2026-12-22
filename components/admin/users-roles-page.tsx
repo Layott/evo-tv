@@ -49,10 +49,13 @@ import {
 } from "@/components/ui/sheet";
 import { DataTable, type DataColumn } from "./data-table";
 import { PageHeader } from "./page-header";
+import { ROLE_INVITATIONS_KEY, RoleInvitations } from "./role-invitations";
 import { HowTo } from "./how-to";
 import { StatusBadge } from "./status-badge";
 import { formatDate, timeAgo } from "./utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
+
+const NEEDS_CONFIRMATION = "Invitation sent: they get the role once they confirm their email";
 
 interface AdminProfile extends Profile {
   /** Null when the account has never signed in. Not the same as "long ago". */
@@ -194,7 +197,13 @@ export function UsersRolesPage() {
   const roleMut = useMutation({
     mutationFn: ({ id, role }: { id: string; role: PlatformRole }) =>
       adminSetUserRole(id, role),
-    onSuccess: async (_r, v) => {
+    onSuccess: async (result, v) => {
+      if (result.outcome === "invited") {
+        if (result.emailed) toast.success(NEEDS_CONFIRMATION);
+        else toast.error("Invitation saved, but the email did not send. Use Resend.");
+        await queryClient.invalidateQueries({ queryKey: ROLE_INVITATIONS_KEY });
+        return;
+      }
       setSelected((prev) =>
         prev && prev.id === v.id ? { ...prev, role: v.role as Role } : prev,
       );
@@ -208,10 +217,9 @@ export function UsersRolesPage() {
    * Granting a role to somebody who is not on this page.
    *
    * Adding an admin starts from an email address, not from a row in a list of
-   * every account on the platform. The endpoint refuses to create an account,
-   * so the person has to have signed up: an admin account minted with no
-   * password and no verified email would be a worse door than the one this
-   * opens.
+   * every account on the platform. With no account yet, the person is invited
+   * and gets the role when they open one. Nothing is created for them: an admin
+   * account with no password would be a worse door than the one this opens.
    */
   const [grantOpen, setGrantOpen] = React.useState(false);
   const [grantEmail, setGrantEmail] = React.useState("");
@@ -220,10 +228,24 @@ export function UsersRolesPage() {
   const grantMut = useMutation({
     mutationFn: () => adminGrantRoleByEmail(grantEmail.trim(), grantRole),
     onSuccess: async (result) => {
-      toast.success(`${result.email} is now ${roleLabel(result.role)}`);
+      const label = roleLabel(result.role);
+      if (result.unchanged) {
+        toast.success(`${result.email} already has the ${label} role`);
+      } else if (result.outcome === "invited") {
+        if (result.emailed && result.needsConfirmation) toast.success(NEEDS_CONFIRMATION);
+        else if (result.emailed) toast.success(`Invitation sent to ${result.email} for the ${label} role`);
+        else toast.error(`Invitation saved, but the email to ${result.email} did not send. Use Resend.`);
+      } else if (result.emailed) {
+        toast.success(`${result.email} is now ${label}. We emailed them.`);
+      } else {
+        toast.error(`${result.email} is now ${label}, but the email did not send.`);
+      }
       setGrantOpen(false);
       setGrantEmail("");
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: ROLE_INVITATIONS_KEY }),
+      ]);
     },
     onError: (e: Error) => toast.error(e.message || "Could not grant the role"),
   });
@@ -302,6 +324,8 @@ export function UsersRolesPage() {
         rowKey={(r) => r.id}
         onRowClick={(r) => setSelected(r)}
       />
+
+      {canManage ? <RoleInvitations /> : null}
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full overflow-y-auto border-border bg-background text-foreground sm:max-w-md">
@@ -395,8 +419,9 @@ export function UsersRolesPage() {
           <DialogHeader>
             <DialogTitle>Grant a role</DialogTitle>
             <DialogDescription>
-              The person must already have an EVO TV account. This changes their
-              role, it does not create one or send an invitation.
+              If their EVO TV account has a confirmed email, the role is granted
+              now and they get an email. Otherwise they get an invitation by
+              email and the role is applied once they confirm their email.
             </DialogDescription>
           </DialogHeader>
 

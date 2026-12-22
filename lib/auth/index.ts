@@ -16,6 +16,7 @@ import {
   codeBefore,
   signupCountry,
 } from "./email-code";
+import { applyInvitationAfter } from "./invitation-hook";
 import { sendEmail } from "@/lib/email/send";
 import { changeEmailRequested, signupCodeEmail, verifyEmail } from "@/lib/email/messages";
 import { renderOtpEmail } from "@/lib/email/templates";
@@ -352,6 +353,8 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       await codeAfter(ctx, sendSignupCode);
       await saveSignupCountry(ctx);
+      // A role invitation waiting for this person (it never fails the request).
+      await applyInvitationAfter(ctx);
     }),
   },
 
@@ -363,11 +366,19 @@ export const auth = betterAuth({
    * Existing sessions are revoked by the sanction-issue route itself.
    */
   databaseHooks: {
-    // An inbox proof on an unverified password account: see account-claim.ts.
     account: {
       create: {
         before: async (account, context) => {
+          // An inbox proof on an unverified password account: see account-claim.ts.
           await claimOnSocialLink(account, context?.path);
+          /*
+           * Keep the ID token of a login made from the app. Better Auth stores it
+           * for the browser round trip only, and a role invitation reads from it
+           * which address the login is for (lib/auth/invite-proof.ts).
+           */
+          const sent = (context?.body as { idToken?: { token?: string } } | undefined)?.idToken?.token;
+          if (account.idToken || !sent) return;
+          return { data: { ...account, idToken: sent } };
         },
       },
     },

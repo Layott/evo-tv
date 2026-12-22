@@ -155,7 +155,9 @@ export function proxy(req: NextRequest) {
     }
   }
 
-  if (role !== "guest" && AUTH_PAGES.includes(pathname) && pathname !== "/onboarding") {
+  // An invitation link still has something to say to somebody signed in.
+  const invited = req.nextUrl.searchParams.has("invite");
+  if (role !== "guest" && !invited && AUTH_PAGES.includes(pathname) && pathname !== "/onboarding") {
     const url = req.nextUrl.clone();
     url.pathname = "/home";
     return NextResponse.redirect(url);
