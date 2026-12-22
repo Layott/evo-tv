@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { globalSearch, searchSuggestions } from "@/lib/api/search";
-import { resolveViewer } from "@/lib/api/playback";
+import { resolveViewer, stripPlaybackAll, stripVodPlaybackAll } from "@/lib/api/playback";
 import { stripViewCountAll, stripViewerCountAll } from "@/lib/api/counts";
 
 export async function GET(req: NextRequest) {
@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
   const results = await globalSearch(q);
   return NextResponse.json({
     ...results,
-    streams: stripViewerCountAll(results.streams, viewer.admin),
+    streams: stripViewerCountAll(stripPlaybackAll(results.streams, viewer), viewer.admin),
     events: stripViewerCountAll(results.events, viewer.admin),
-    vods: stripViewCountAll(results.vods, viewer.admin),
+    vods: stripViewCountAll(stripVodPlaybackAll(results.vods, viewer), viewer.admin),
   });
 }
