@@ -41,10 +41,13 @@ interface AuthContextValue {
   isPremium: boolean;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
   signUp: (
-    input: { email: string; password: string; name: string },
-  ) => Promise<{ error?: string; code?: string }>;
+    input: { email: string; password: string; name: string; country?: string },
+  ) => Promise<{ error?: string; code?: string; status?: number }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   toggleFollow: (targetType: FollowTargetType, targetId: string) => void;
@@ -150,12 +153,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async signIn(email, password) {
       const res = await authClient.signIn.email({ email, password });
-      if (res.error) return { error: res.error.message ?? "Sign in failed" };
+      if (res.error) {
+        return {
+          error: res.error.message ?? "Sign in failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
       await invalidate();
       return {};
     },
 
-    async signUp({ email, password, name }) {
+    async signUp({ email, password, name, country }) {
       let botCheck: string;
       try {
         botCheck = await solveBotCheck();
@@ -172,7 +181,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         fetchOptions: { headers: { [BOT_CHECK_HEADER]: botCheck } },
       });
       if (res.error) {
-        return { error: res.error.message ?? "Sign up failed", code: res.error.code };
+        return {
+          error: res.error.message ?? "Sign up failed",
+          code: res.error.code,
+          status: res.error.status,
+        };
+      }
+      // Country lives on the profile. The account exists either way, so a
+      // failure here leaves the default rather than failing the sign-up.
+      if (country) {
+        await fetch("/api/users/me", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ country }),
+        }).catch(() => null);
       }
       await invalidate();
       return {};

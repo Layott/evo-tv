@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { authClient } from "@/lib/auth/client";
+import { signInErrorMessage } from "@/lib/auth/sign-in-errors";
 
 const RESEND_COOLDOWN = 30;
 
@@ -65,7 +66,7 @@ export default function VerifyEmailPage() {
     setIsSubmitting(false);
 
     if (err) {
-      setError(err.message ?? "That code was not accepted. Request a new one.");
+      setError(signInErrorMessage(err));
       return;
     }
 
@@ -80,7 +81,7 @@ export default function VerifyEmailPage() {
       type: "email-verification",
     });
     if (err) {
-      toast.error(err.message ?? "Could not resend the code.");
+      toast.error(signInErrorMessage(err));
       return;
     }
     // Only start the cooldown once something was actually sent, so a failed
@@ -114,7 +115,7 @@ export default function VerifyEmailPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-border bg-card/50 p-6"
+        className="space-y-6 rounded-2xl bg-card/50 p-6"
         noValidate
       >
         <div className="flex flex-col items-center gap-3">
@@ -132,7 +133,7 @@ export default function VerifyEmailPage() {
                 <InputOTPSlot
                   key={i}
                   index={i}
-                  className="size-12 rounded-md border border-border bg-background text-lg font-semibold text-foreground data-[active=true]:border-sky-500 data-[active=true]:ring-sky-500/30"
+                  className="size-12 rounded-md border-0 bg-muted text-lg font-semibold text-foreground first:border-0 data-[active=true]:ring-sky-500/60"
                 />
               ))}
             </InputOTPGroup>
@@ -147,7 +148,7 @@ export default function VerifyEmailPage() {
         <Button
           type="submit"
           disabled={isSubmitting || code.length !== 6}
-          className="h-11 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
+          className="h-12 w-full bg-sky-500 font-semibold text-ink hover:bg-sky-400"
         >
           {isSubmitting ? (
             <>
@@ -174,10 +175,6 @@ export default function VerifyEmailPage() {
           )}
         </div>
       </form>
-
-      <p className="text-center text-xs text-muted-foreground">
-        Tip: in local mode any 6-digit code will verify.
-      </p>
     </div>
   );
 }
