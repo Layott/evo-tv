@@ -139,6 +139,18 @@ export async function reportStream(
   });
 }
 
+/** Report one review. It lands in the same queue as every other report. */
+export async function reportReview(
+  reviewId: string,
+  category: ReportReason,
+): Promise<{ ok: boolean; reportId: string }> {
+  return apiSend<{ ok: boolean; reportId: string }>("POST", "/api/reports", {
+    targetType: "review",
+    targetId: reviewId,
+    category,
+  });
+}
+
 /* ── VODs and clips ─────────────────────────────────────────────────────── */
 
 export async function listVods(filter?: {

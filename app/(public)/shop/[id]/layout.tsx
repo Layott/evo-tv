@@ -1,5 +1,6 @@
 import { getProductById, getProductBySlug } from "@/lib/api/products";
-import { JsonLd, breadcrumbs, product as productLd } from "@/lib/seo/json-ld";
+import { JsonLd, breadcrumbs, product as productLd, withReviews } from "@/lib/seo/json-ld";
+import { reviewsForSeo } from "@/lib/reviews/service";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -55,21 +56,25 @@ export default async function ProductLayout({
   if (!item) return <>{children}</>;
 
   const path = `/shop/${item.slug ?? item.id}`;
+  const seoReviews = await reviewsForSeo("product", item.id);
 
   return (
     <>
       <JsonLd
         data={[
-          productLd({
-            name: item.name,
-            description: item.description,
-            path,
-            image: item.images?.[0],
-            price: item.priceNgn,
-            currency: "NGN",
-            inStock: (item.inventory ?? 0) > 0,
-            variantPrices: (item.variants ?? []).map((v) => v.priceNgn),
-          }),
+          withReviews(
+            productLd({
+              name: item.name,
+              description: item.description,
+              path,
+              image: item.images?.[0],
+              price: item.priceNgn,
+              currency: "NGN",
+              inStock: (item.inventory ?? 0) > 0,
+              variantPrices: (item.variants ?? []).map((v) => v.priceNgn),
+            }),
+            seoReviews,
+          ),
           breadcrumbs([
             { name: "EVO TV", path: "/" },
             { name: "Shop", path: "/shop" },

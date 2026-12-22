@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
+import { reviewsByIds } from "@/lib/reviews/service";
 
 const querySchema = z.object({
   status: z.enum(["open", "resolved", "dismissed"]).optional(),
@@ -89,11 +90,22 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const reports = rows.map((r) => ({
-    ...r,
-    targetPreview:
-      r.targetType === "chat_message" ? (chatBodies[r.targetId] ?? null) : null,
-  }));
+  const reviewRows = await reviewsByIds(
+    rows.filter((r) => r.targetType === "review").map((r) => r.targetId),
+  );
+
+  const reports = rows.map((r) => {
+    const review = r.targetType === "review" ? reviewRows.get(r.targetId) : undefined;
+    return {
+      ...r,
+      targetPreview:
+        r.targetType === "chat_message"
+          ? (chatBodies[r.targetId] ?? null)
+          : review
+            ? { body: `${review.rating} out of 5. ${review.body}`, streamId: null, userId: review.userId }
+            : null,
+    };
+  });
 
   return NextResponse.json({
     reports,

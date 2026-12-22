@@ -5,6 +5,8 @@ import { db, schema } from "@/lib/db";
 import { requireMinRole } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/api/audit";
 import { generateId } from "@/lib/api/admin";
+import { moderateReview } from "@/lib/reviews/moderate";
+import { reviewsByIds } from "@/lib/reviews/service";
 
 /**
  * What the queue's four buttons mean.
@@ -94,6 +96,19 @@ export async function PATCH(
     removedMessage = true;
   }
 
+  // "Hide review" on the queue. Hidden, never deleted, and audited as its own change.
+  if ((action === "remove" || action === "ban") && row.targetType === "review") {
+    if ((await reviewsByIds([row.targetId])).has(row.targetId)) {
+      await moderateReview(
+        { id: guard.user.id, role: guard.role },
+        row.targetId,
+        "hidden",
+        notes?.trim() || `Reported: ${row.category}`,
+      );
+      removedMessage = true;
+    }
+  }
+
   if (action === "ban") {
     // Who to ban: the author of the reported message, or the reported account
     // itself. Anything else has no person attached and the ban is refused
@@ -101,6 +116,8 @@ export async function PATCH(
     let targetUserId: string | null = null;
     if (row.targetType === "user") {
       targetUserId = row.targetId;
+    } else if (row.targetType === "review") {
+      targetUserId = (await reviewsByIds([row.targetId])).get(row.targetId)?.userId ?? null;
     } else if (row.targetType === "chat_message") {
       const msg = (
         await db

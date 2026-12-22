@@ -18,6 +18,7 @@ import {
 import EventHero from "@/components/events/event-hero";
 import CountdownTimer from "@/components/events/countdown-timer";
 import TeamRoster from "@/components/events/team-roster";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import type { Team } from "@/lib/types";
 
 const REMINDERS_KEY = "evotv_reminders_v1";
@@ -245,6 +246,8 @@ export default function EventDetailPage() {
           </div>
         )}
       </section>
+
+      <ReviewsSection targetType="event" targetId={event.id} />
     </div>
   );
 }

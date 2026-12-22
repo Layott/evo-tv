@@ -17,10 +17,10 @@ import { SITE_URL } from "@/lib/site";
  * 1. **A field we do not have is omitted, never invented.** No made-up upload
  *    dates, no placeholder durations. `clean()` drops every empty value before
  *    the object is serialised.
- * 2. **No `aggregateRating`, no `review`.** There are no ratings on this
- *    platform. Emitting them would be fabricating evidence to win a rich
- *    result, which is both against Google's guidelines and a lie told at
- *    scale.
+ * 2. **Ratings only from real stored reviews.** `aggregateRating` and `review`
+ *    come from `withReviews`, fed by the Reviews model (lib/reviews), and are
+ *    absent when a thing has no visible review. Nothing else may write either:
+ *    a made-up rating is fabricated evidence.
  *
  * None of this is visible. It renders one `<script type="application/ld+json">`
  * and changes no pixel on the page.
@@ -352,6 +352,42 @@ export function product(opts: {
           })
         : undefined,
   });
+}
+
+/**
+ * Add what people wrote to the description of the thing they wrote about.
+ *
+ * With no visible review the node is returned as it was: an empty rating block
+ * would be a claim that there is one.
+ */
+export function withReviews(
+  node: Json,
+  reviews: {
+    count: number;
+    average: number | null;
+    items: Array<{ rating: number; body: string; author: string; createdAt: string }>;
+  } | null,
+): Json {
+  if (!reviews || reviews.count === 0 || reviews.average === null) return node;
+  return {
+    ...node,
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: reviews.average,
+      reviewCount: reviews.count,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: reviews.items.slice(0, 5).map((r) =>
+      clean({
+        "@type": "Review",
+        reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+        author: { "@type": "Person", name: r.author },
+        datePublished: isoDate(r.createdAt),
+        reviewBody: r.body,
+      }),
+    ),
+  };
 }
 
 /** A competing team. Named so a search for the roster finds the right page. */
