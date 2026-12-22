@@ -437,6 +437,7 @@ export interface AdminSubscription {
   id: string;
   userId: string;
   tier: string;
+  planName: string;
   status: SubscriptionStatus;
   provider: string;
   providerSubId: string | null;

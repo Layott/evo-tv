@@ -32,6 +32,8 @@ export interface VerificationResult {
    * became purchasable, the people who had bought neither.
    */
   plan?: string;
+  /** The reference our checkout put in the metadata. */
+  checkoutRef?: string;
   /** Set when the charge belongs to a recurring plan. */
   planCode?: string;
   planName?: string;

@@ -109,7 +109,7 @@ export async function POST(
   const key = `${id}:${user.id}`;
   const now = Date.now();
   const prev = lastPostAt.get(key) ?? 0;
-  if (!entitlements.chatPerks && now - prev < SLOW_MODE_MS) {
+  if (!entitlements.noSlowMode && now - prev < SLOW_MODE_MS) {
     const retryAfter = Math.ceil((SLOW_MODE_MS - (now - prev)) / 1000);
     return new NextResponse("Slow mode: please wait before sending again", {
       status: 429,

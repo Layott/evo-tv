@@ -1,3 +1,4 @@
+import type { Capability, TierId } from "@/lib/plans/model";
 import type { ChatMessage, Poll } from "@/lib/types";
 import { apiGet, apiSend } from "./_fetch";
 
@@ -138,7 +139,7 @@ export async function votePoll(
 
 /** Mirrors the interface in `lib/api/tiers.ts`, which is a server module. */
 export interface Tier {
-  id: "free" | "supporter" | "premium" | "pro";
+  id: TierId;
   name: string;
   priceNgn: number;
   periodDays: number;
@@ -146,6 +147,7 @@ export interface Tier {
   tagline: string;
   cta: string;
   onSale: boolean;
+  capabilities: Capability[];
   comparisons?: Array<{
     item: string;
     priceNgn: number;

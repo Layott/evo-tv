@@ -52,6 +52,8 @@ export const mock: PaymentProvider = {
       // is actually exercising the same shape in production.
       plan:
         typeof input.metadata?.plan === "string" ? input.metadata.plan : undefined,
+      checkoutRef:
+        typeof input.metadata?.checkout === "string" ? input.metadata.checkout : undefined,
       paidAt: new Date().toISOString(),
     });
     return {

@@ -5,9 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Profile, Role } from "@/lib/types";
 import { authClient } from "@/lib/auth/client";
 import { BOT_CHECK_HEADER, solveBotCheck } from "@/lib/bot-check/client";
-import { isPremiumViewer, isStaff } from "@/lib/auth/entitlements";
 import {
-  getActiveSubscription,
+  getMyEntitlements,
   getCurrentUser,
   listFollows,
   toggleFollow as apiToggleFollow,
@@ -39,6 +38,8 @@ interface AuthContextValue {
    * paying admin with none of what they bought. See `lib/auth/entitlements.ts`.
    */
   isPremium: boolean;
+  /** No ads anywhere, the live channel included. */
+  adFree: boolean;
   /** False until the Better-Auth session has resolved. */
   ready: boolean;
   signIn: (
@@ -123,22 +124,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * that was guarded, a paying admin got none of what they had bought. See
    * `lib/auth/entitlements.ts`.
    *
-   * Staff are entitled without a subscription, so the query only runs for
-   * everyone else. It is deliberately not gating the first paint: `isPremium`
-   * is false while it loads, which shows an ad for a moment rather than briefly
-   * handing a non-subscriber a premium VOD.
+   * The server decides what each plan unlocks. It is deliberately not gating
+   * the first paint: both are false while it loads, which shows an ad for a
+   * moment rather than briefly handing a non-subscriber a premium VOD.
    */
-  const subQuery = useQuery({
-    queryKey: ["auth", "subscription"],
-    queryFn: () => getActiveSubscription(),
-    enabled: signedIn && !isStaff(role),
+  const entitlementsQuery = useQuery({
+    queryKey: ["auth", "entitlements", session?.user?.id ?? null],
+    queryFn: () => getMyEntitlements(),
+    enabled: signedIn,
     staleTime: 60_000,
   });
 
-  const isPremium = isPremiumViewer({
-    role,
-    hasActiveSubscription: Boolean(subQuery.data),
-  });
+  const isPremium = entitlementsQuery.data?.premiumContent ?? false;
+  const adFree = entitlementsQuery.data?.adFree ?? false;
 
   const followKeys = React.useMemo(
     () => new Set(follows.map((f) => `${f.targetType}:${f.targetId}`)),
@@ -153,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     role,
     isPremium,
+    adFree,
     // Ready as soon as the session resolves. The profile is extra detail for
     // the UI; it must not hold up an access decision.
     ready: !sessionPending,

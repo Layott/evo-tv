@@ -1,3 +1,6 @@
+import type { PlanState } from "@/lib/api/subscriptions";
+import type { Entitlements } from "@/lib/api/entitlements";
+import type { PlanChange } from "@/lib/subscriptions/change";
 import type {
   EsportsEvent,
   Follow,
@@ -205,6 +208,16 @@ export async function getActiveSubscription(
     "/api/subscriptions/me",
   );
   return res?.subscription ?? null;
+}
+
+/** The viewer's plan, what is charged next and what follows; with `plan`, what buying it would do. */
+export async function getPlanState(plan?: string): Promise<(PlanState & { change?: PlanChange }) | null> {
+  return apiGet<PlanState & { change?: PlanChange }>("/api/subscriptions/me", { plan });
+}
+
+/** What the server says this viewer's plan unlocks. */
+export async function getMyEntitlements(): Promise<Entitlements | null> {
+  return apiGet<Entitlements>("/api/me/entitlements");
 }
 
 export async function listSubscriptionsForUser(

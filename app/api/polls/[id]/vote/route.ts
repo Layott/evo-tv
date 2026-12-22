@@ -34,7 +34,7 @@ export async function POST(
 
   if (existing.whoCanVote === "subscribers") {
     const entitlements = await getEntitlements(user.id, (user as { role?: string }).role);
-    if (!entitlements.premiumContent) {
+    if (!entitlements.memberPolls) {
       return NextResponse.json(
         { error: "This poll is for subscribers" },
         { status: 403 },

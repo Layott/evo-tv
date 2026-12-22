@@ -201,51 +201,53 @@ export function subscriptionCancelledEmail(input: {
 export function premiumEndingEmail(input: {
   endsOn: string;
   priceNgn: number;
+  planName: string;
 }): RenderedEmail {
-  return render(`Your EVO TV Premium ends on ${input.endsOn}`, {
+  return render(`Your EVO TV ${input.planName} ends on ${input.endsOn}`, {
     preheader: "Nothing is charged automatically.",
-    heading: "Premium ends in a few days",
+    heading: `${input.planName} ends in a few days`,
     blocks: [
       {
-        text: `Your Premium ends on <strong>${input.endsOn}</strong>. Nothing is charged automatically. To keep it, pay ${formatNgn(input.priceNgn)} for another 30 days. The days you have left are kept.`,
+        text: `Your ${input.planName} ends on <strong>${input.endsOn}</strong>. Nothing is charged automatically. To keep it, pay ${formatNgn(input.priceNgn)} for another 30 days. The days you have left are kept.`,
       },
-      { cta: { label: "Keep Premium", url: "https://evotv.co/upgrade" } },
+      { cta: { label: `Keep ${input.planName}`, url: "https://evotv.co/upgrade" } },
       {
         text: "If you do nothing, your account goes back to Free. Your follows, history and profile stay.",
       },
     ],
-    footnote: "You are getting this because your EVO TV Premium is about to end.",
+    footnote: `You are getting this because your EVO TV ${input.planName} is about to end.`,
   });
 }
 
 export function premiumRenewalEmail(input: {
   chargeOn: string;
   priceNgn: number;
+  planName: string;
 }): RenderedEmail {
-  return render(`EVO TV Premium renews on ${input.chargeOn}`, {
+  return render(`EVO TV ${input.planName} renews on ${input.chargeOn}`, {
     preheader: "Turn it off any time in Billing.",
-    heading: "Premium renews in a few days",
+    heading: `${input.planName} renews in a few days`,
     blocks: [
       {
         text: `We will charge your card ${formatNgn(input.priceNgn)} on <strong>${input.chargeOn}</strong>. Turn it off any time in Billing.`,
       },
       { cta: { label: "Open Billing", url: "https://evotv.co/settings/billing" } },
     ],
-    footnote: "You are getting this because your EVO TV Premium renews automatically.",
+    footnote: `You are getting this because your EVO TV ${input.planName} renews automatically.`,
   });
 }
 
-export function premiumCardDeclinedEmail(): RenderedEmail {
+export function premiumCardDeclinedEmail(input: { planName: string }): RenderedEmail {
   return render("Your card was declined", {
-    preheader: "EVO TV Premium did not renew.",
+    preheader: `EVO TV ${input.planName} did not renew.`,
     heading: "Your card was declined",
     blocks: [
       {
-        text: `We could not take your monthly Premium payment. ${FAILED_CHARGE_SENTENCE} To carry on, pay again with another card.`,
+        text: `We could not take your monthly ${input.planName} payment. ${FAILED_CHARGE_SENTENCE} To carry on, pay again with another card.`,
       },
       { cta: { label: "Pay again", url: "https://evotv.co/upgrade" } },
     ],
-    footnote: "You are getting this because your EVO TV Premium renews automatically.",
+    footnote: `You are getting this because your EVO TV ${input.planName} renews automatically.`,
   });
 }
 

@@ -138,7 +138,7 @@ export function SubscriptionsPage() {
       header: "Tier",
       sortable: true,
       accessor: (row) => row.tier,
-      cell: (row) => <span className="capitalize">{row.tier}</span>,
+      cell: (row) => <span>{row.planName ?? row.tier}</span>,
     },
     {
       key: "status",

@@ -5,12 +5,24 @@ import { writeAudit } from "@/lib/api/audit";
 import { addMonth, endedBy, endsAfter, nextMonthlyCharge } from "@/lib/subscriptions/period";
 import {
   anotherCharging,
+  isChargingStatus,
   providerFor,
   RenewalError,
   sealToken,
   stopAtProvider,
 } from "@/lib/subscriptions/renewal";
 import { grantFor, parsePlanName } from "@/lib/api/tiers";
+import { trimSessions } from "@/lib/auth/one-device";
+import {
+  isTierId,
+  PAID_TIERS,
+  PLAN_DEVICES,
+  PLAN_NAMES,
+  PLAN_RANK,
+  ROLE_TIERS,
+  type TierId,
+} from "@/lib/plans/model";
+import { checkoutPending, releaseCheckout } from "@/lib/payments/pending";
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import type { VerificationResult, WebhookEvent } from "@/lib/payments/provider";
 import { sendEmail } from "@/lib/email";
@@ -23,7 +35,13 @@ const RUNNING = ["active", "past_due", "canceled"] as const;
 
 type Executor = Pick<typeof db, "update">;
 
+const roleTiers = ROLE_TIERS as Exclude<TierId, "free">[];
+const manyDeviceTiers = PAID_TIERS.filter((t) => PLAN_DEVICES[t] > 1) as Exclude<TierId, "free">[];
+
 /*
+ * Only Premium and above carry the `premium` role, because the role alone
+ * unlocks all of Premium: a Supporter must never be given it.
+ *
  * Role and subscription are two different things sharing one column. Paying
  * used to write `premium` over any role, so **anyone on staff who bought a
  * subscription lost their staff role**. Billing may only move somebody between
@@ -81,6 +99,7 @@ async function demoteIfUnpaid(userId: string): Promise<boolean> {
             .where(
               and(
                 eq(schema.subscriptions.userId, userId),
+                inArray(schema.subscriptions.tier, roleTiers),
                 inArray(schema.subscriptions.status, [...RUNNING]),
                 endsAfter(new Date().toISOString()),
               ),
@@ -106,6 +125,7 @@ function toSub(r: typeof schema.subscriptions.$inferSelect): Subscription {
     id: r.id,
     userId: r.userId,
     tier: r.tier as Subscription["tier"],
+    planName: PLAN_NAMES[r.tier as TierId],
     status: r.status as Subscription["status"],
     provider: r.provider as Subscription["provider"],
     providerSubId: r.providerSubId,
@@ -118,22 +138,80 @@ function toSub(r: typeof schema.subscriptions.$inferSelect): Subscription {
   };
 }
 
+async function runningRows(userId: string): Promise<Row[]> {
+  return db
+    .select()
+    .from(schema.subscriptions)
+    .where(
+      and(
+        eq(schema.subscriptions.userId, userId),
+        inArray(schema.subscriptions.status, [...RUNNING]),
+        endsAfter(new Date().toISOString()),
+      ),
+    )
+    .orderBy(sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`);
+}
+
+const rank = (tier: string) => (isTierId(tier) ? PLAN_RANK[tier] : 0);
+
+export interface PlanState {
+  /**
+   * The plan they are on: the highest one running. `autoRenew`, `status`,
+   * `nextChargeAt` and `priceNgn` describe whichever row is being charged, so
+   * "turn off renewal" is offered when a lower plan is queued behind this one.
+   */
+  subscription: Subscription | null;
+  /** The plan that will be charged next, when anything is. */
+  renewing: { tier: TierId; planName: string; priceNgn: number; nextChargeAt: string | null } | null;
+  /** A lower plan that carries on after this one ends. */
+  then: { tier: TierId; planName: string; from: string; until: string } | null;
+}
+
+export async function getPlanState(userId: string): Promise<PlanState> {
+  const rows = await runningRows(userId);
+  if (rows.length === 0) return { subscription: null, renewing: null, then: null };
+  const current = [...rows].sort((a, b) => rank(b.tier) - rank(a.tier))[0]!;
+  const charging = rows.find((r) => r.autoRenew && r.status === "active");
+  const later = rows
+    .filter(
+      (r) =>
+        rank(r.tier) < rank(current.tier) &&
+        Date.parse(r.currentPeriodEnd) > Date.parse(current.currentPeriodEnd),
+    )
+    .sort((a, b) => rank(b.tier) - rank(a.tier))[0];
+  return {
+    subscription: {
+      ...toSub(current),
+      ...(charging
+        ? {
+            status: "active" as const,
+            autoRenew: true,
+            nextChargeAt: charging.nextChargeAt,
+            priceNgn: charging.priceNgn,
+          }
+        : {}),
+    },
+    renewing: charging
+      ? {
+          tier: charging.tier as TierId,
+          planName: PLAN_NAMES[charging.tier as TierId],
+          priceNgn: charging.priceNgn,
+          nextChargeAt: charging.nextChargeAt,
+        }
+      : null,
+    then: later
+      ? {
+          tier: later.tier as TierId,
+          planName: PLAN_NAMES[later.tier as TierId],
+          from: current.currentPeriodEnd,
+          until: later.currentPeriodEnd,
+        }
+      : null,
+  };
+}
+
 export async function getActiveSubscription(userId: string): Promise<Subscription | null> {
-  const r = (
-    await db
-      .select()
-      .from(schema.subscriptions)
-      .where(
-        and(
-          eq(schema.subscriptions.userId, userId),
-          inArray(schema.subscriptions.status, [...RUNNING]),
-          endsAfter(new Date().toISOString()),
-        )
-      )
-      .orderBy(sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`)
-      .limit(1)
-  )[0];
-  return r ? toSub(r) : null;
+  return (await getPlanState(userId)).subscription;
 }
 
 export async function listSubscriptionsForUser(userId: string): Promise<Subscription[]> {
@@ -158,10 +236,13 @@ export async function upsertFromPayment(input: {
   providerSubId: string;
   priceNgn: number;
   periodDays?: number;
-  planName?: string;
+  tier?: Exclude<TierId, "free">;
+  /** True for the payment somebody just made on our checkout, not a renewal. */
+  checkout?: boolean;
   /** Present when the charge is on a recurring plan. */
   renewal?: { customerCode?: string; paidAt?: string };
 }): Promise<Subscription> {
+  const tier = input.tier ?? "premium";
   return db.transaction(async (tx) => {
     // Two different payments at once must both add their days.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.userId}))`);
@@ -187,16 +268,36 @@ export async function upsertFromPayment(input: {
           endsAfter(nowIso),
         ),
       );
-    const running = mine.find((r) => live.some((l) => l.id === r.id));
+    const liveRows = mine.filter((r) => live.some((l) => l.id === r.id));
+    const running = liveRows.find((r) => r.tier === tier);
+    const others = liveRows.filter((r) => r.tier !== tier);
     // A charge that arrives after the row lapsed revives it, codes and all.
     const customer = input.renewal?.customerCode;
     const existing =
       running ??
       (input.renewal
-        ? mine.find((r) => r.autoRenew || (customer && r.providerCustomerCode === customer))
+        ? mine.find(
+            (r) =>
+              r.tier === tier &&
+              (r.autoRenew || (customer && r.providerCustomerCode === customer)),
+          )
         : undefined);
-    // Paying early (the reminder arrives 3 days out) adds to the days left.
-    const from = running ? new Date(running.currentPeriodEnd) : new Date(now);
+    // Paying early (the reminder arrives 3 days out) adds to the days left. A
+    // lower plan starts when the higher one they have paid for ends.
+    const from = new Date(
+      Math.max(
+        now,
+        ...[running, ...others.filter((r) => rank(r.tier) > rank(tier))]
+          .filter((r): r is Row => Boolean(r))
+          .map((r) => Date.parse(r.currentPeriodEnd)),
+      ),
+    );
+    // A charge that slips through on a plan they have since changed away from
+    // is still granted, but does not come back to life.
+    const replaced =
+      !input.checkout &&
+      existing?.status === "canceled" &&
+      others.some((r) => r.status === "active");
     // A monthly plan is billed by calendar month, so it is granted by one.
     const periodEnd = (
       input.renewal ? addMonth(from) : new Date(from.getTime() + (input.periodDays ?? 30) * 86_400_000)
@@ -211,7 +312,7 @@ export async function upsertFromPayment(input: {
         userId: input.userId,
         type: "subscription",
         title: "Payment received",
-        body: `Your ${input.planName ?? "Premium"} subscription is active until ${new Date(
+        body: `Your ${PLAN_NAMES[tier]} subscription is active until ${new Date(
           periodEnd,
         ).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" })}.`,
         imageUrl: null,
@@ -232,8 +333,8 @@ export async function upsertFromPayment(input: {
             .map((b) => b.toString(16).padStart(2, "0"))
             .join(""),
       userId: input.userId,
-      tier: "premium",
-      status: "active",
+      tier,
+      status: replaced ? "canceled" : "active",
       provider: input.provider,
       providerSubId: input.providerSubId,
       currentPeriodEnd: periodEnd,
@@ -253,7 +354,25 @@ export async function upsertFromPayment(input: {
     } else {
       await tx.insert(schema.subscriptions).values(row);
     }
-    await grantPaidRole(tx, input.userId);
+    // Changing plan: the others are not charged again. Their paid days stay.
+    // The provider is told after this commits, and again until it has heard.
+    if (input.checkout) {
+      for (const other of others.filter((r) => r.status !== "canceled")) {
+        await tx
+          .update(schema.subscriptions)
+          .set({ status: "canceled" })
+          .where(eq(schema.subscriptions.id, other.id));
+        await writeAudit({
+          actorId: input.userId,
+          action: "subscription.plan_change",
+          targetType: "subscription",
+          targetId: other.id,
+          before: { tier: other.tier, status: other.status },
+          after: { tier: other.tier, status: "canceled", replacedBy: tier },
+        });
+      }
+    }
+    if (roleTiers.includes(tier)) await grantPaidRole(tx, input.userId);
     return toSub(row);
   });
 }
@@ -333,23 +452,22 @@ export async function stopRenewalsForDeletedUsers(): Promise<{ failed: number }>
 }
 
 /**
- * A second automatic subscription would charge the same card twice. A declined
- * one does not count: checkout switches it off and starts again.
+ * The plans being charged every month. A second subscription for the same one
+ * would charge the same card twice. A declined one does not count: checkout
+ * switches it off and starts again.
  */
-export async function isRenewing(userId: string): Promise<boolean> {
-  return (
-    await db
-      .select({ id: schema.subscriptions.id })
-      .from(schema.subscriptions)
-      .where(
-        and(
-          eq(schema.subscriptions.userId, userId),
-          eq(schema.subscriptions.autoRenew, true),
-          eq(schema.subscriptions.status, "active"),
-        ),
-      )
-      .limit(1)
-  ).length > 0;
+export async function renewingTiers(userId: string): Promise<TierId[]> {
+  const rows = await db
+    .select({ tier: schema.subscriptions.tier })
+    .from(schema.subscriptions)
+    .where(
+      and(
+        eq(schema.subscriptions.userId, userId),
+        eq(schema.subscriptions.autoRenew, true),
+        eq(schema.subscriptions.status, "active"),
+      ),
+    );
+  return rows.map((r) => r.tier as TierId);
 }
 
 /**
@@ -424,11 +542,15 @@ export async function settlePayment(
     providerSubId: payment.reference,
     priceNgn: payment.amountNgn,
     periodDays: tier.periodDays,
-    planName: tier.name,
+    tier: tier.id as Exclude<TierId, "free">,
+    // A renewal has a reference of its own, whatever metadata it carries.
+    checkout: payment.checkoutRef === payment.reference,
     renewal: onPlan
       ? { customerCode: payment.customerCode, paidAt: payment.paidAt }
       : undefined,
   });
+  await stopReplacedRenewals(userId);
+  if (onPlan) await releaseCheckout(userId);
   emit(`user:${userId}:notification`, { type: "subscription", sub });
   return sub;
 }
@@ -449,9 +571,10 @@ async function rowByCode(code: string): Promise<Row | undefined> {
  * one, so the fallback is refused while another subscription is charging.
  */
 async function rowFor(
-  sub: { code: string; customerCode?: string },
+  sub: { code: string; customerCode?: string; planName?: string },
   providerId: "paystack" | "mock",
 ) {
+  const tier = parsePlanName(sub.planName)?.tier.id;
   const byCode = await rowByCode(sub.code);
   if (byCode) return byCode;
   const userId = await findSubscriber(sub.customerCode);
@@ -465,6 +588,7 @@ async function rowFor(
           eq(schema.subscriptions.userId, userId),
           eq(schema.subscriptions.autoRenew, true),
           isNull(schema.subscriptions.providerSubscriptionCode),
+          tier && tier !== "free" ? eq(schema.subscriptions.tier, tier) : undefined,
         ),
       )
       .orderBy(sql`${schema.subscriptions.currentPeriodEnd}::timestamptz desc`)
@@ -482,7 +606,9 @@ async function subscriptionCreated(
   providerId: "paystack" | "mock",
 ): Promise<EventOutcome> {
   const sent = event.subscription;
-  if (!sent || !parsePlanName(sent.planName)) return "ignored";
+  const plan = parsePlanName(sent?.planName);
+  if (!sent || !plan) return "ignored";
+  const tier = plan.tier.id as Exclude<TierId, "free">;
   // The provider's record, not the delivery: a late event for a subscription
   // already switched off changes nothing. It also carries the email token.
   const now = await providerFor(providerId).getSubscription(sent.code);
@@ -501,6 +627,7 @@ async function subscriptionCreated(
         .where(
           and(
             eq(schema.subscriptions.userId, userId!),
+            eq(schema.subscriptions.tier, tier),
             inArray(schema.subscriptions.status, [...RUNNING]),
             endsAfter(new Date().toISOString()),
           ),
@@ -510,11 +637,34 @@ async function subscriptionCreated(
     )[0];
   if (!row) return "not_ready";
 
+  const extra = { code: sent.code, emailToken: now.emailToken ?? sent.emailToken };
+  // Reported after they had already moved to another plan.
+  if (row.status === "canceled") {
+    const moved = (await renewingTiers(row.userId)).some((t) => t !== row.tier) ||
+      (await runningRows(row.userId)).some((r) => r.tier !== row.tier && r.status === "active");
+    if (moved) {
+      // It may be the new subscription of a payment that has not landed yet,
+      // reported first: switching that off would leave no renewal at all.
+      if (await checkoutPending(row.userId)) return "not_ready";
+      await disableDuplicate(providerId, row, extra);
+      return "done";
+    }
+  }
+
+  // Two first payments made at once leave two subscriptions on one row: the
+  // later one is switched off before it can charge a second time.
+  const kept = row.providerSubscriptionCode;
+  if (row.autoRenew && kept && kept !== sent.code && (await isCharging(providerId, kept))) {
+    await disableDuplicate(providerId, row, extra);
+    return "done";
+  }
+
   const next = now.nextChargeAt ?? sent.nextChargeAt ?? row.nextChargeAt;
   if (row.providerSubscriptionCode === sent.code && row.autoRenew && row.nextChargeAt === next) {
     return "done";
   }
-  await db
+  // Written only if nobody else has put a code on the row meanwhile.
+  const written = await db
     .update(schema.subscriptions)
     .set({
       autoRenew: true,
@@ -526,8 +676,43 @@ async function subscriptionCreated(
       providerCustomerCode: sent.customerCode ?? row.providerCustomerCode,
       nextChargeAt: next,
     })
-    .where(eq(schema.subscriptions.id, row.id));
-  return "done";
+    .where(
+      and(
+        eq(schema.subscriptions.id, row.id),
+        kept
+          ? eq(schema.subscriptions.providerSubscriptionCode, kept)
+          : isNull(schema.subscriptions.providerSubscriptionCode),
+      ),
+    )
+    .returning({ id: schema.subscriptions.id });
+  // Lost the race: decide again against what is there now.
+  return written.length > 0 ? "done" : subscriptionCreated(event, providerId);
+}
+
+async function isCharging(providerId: "paystack" | "mock", code: string): Promise<boolean> {
+  const sub = await providerFor(providerId).getSubscription(code);
+  return isChargingStatus(sub.status);
+}
+
+/** A failure throws, so the webhook answers 500 and the provider sends it again. */
+async function disableDuplicate(
+  providerId: "paystack" | "mock",
+  row: Row,
+  extra: { code: string; emailToken?: string },
+): Promise<void> {
+  if (!extra.emailToken) throw new Error("no email token for a duplicate subscription");
+  await providerFor(providerId).disableSubscription({
+    code: extra.code,
+    emailToken: extra.emailToken,
+  });
+  await writeAudit({
+    actorId: null,
+    action: "subscription.duplicate_off",
+    targetType: "subscription",
+    targetId: row.id,
+    before: { secondSubscriptionCharging: true },
+    after: { secondSubscriptionCharging: false },
+  });
 }
 
 async function renewalDeclined(
@@ -546,7 +731,7 @@ async function renewalDeclined(
       userId: row.userId,
       type: "subscription",
       title: "Your card was declined",
-      body: `Premium did not renew. ${FAILED_CHARGE_SENTENCE} Pay again to carry on.`,
+      body: `${PLAN_NAMES[row.tier as TierId]} did not renew. ${FAILED_CHARGE_SENTENCE} Pay again to carry on.`,
       imageUrl: null,
       linkUrl: "/upgrade",
       readAt: null,
@@ -561,7 +746,12 @@ async function renewalDeclined(
       .set({ status: "past_due" })
       .where(eq(schema.subscriptions.id, row.id));
     const to = await emailOf(row.userId);
-    if (to) await sendEmail({ to, ...premiumCardDeclinedEmail() });
+    if (to) {
+      await sendEmail({
+        to,
+        ...premiumCardDeclinedEmail({ planName: PLAN_NAMES[row.tier as TierId] }),
+      });
+    }
   } catch (err) {
     // Release the claim so the redelivery tries again.
     await db.delete(schema.notifications).where(eq(schema.notifications.id, claim));
@@ -683,14 +873,16 @@ export async function lapseEndedSubscriptions(
       and(inArray(schema.subscriptions.status, ["active", "past_due"]), endedBy(nowIso)),
     );
   const ended: string[] = [];
+  const endedUsers = new Set<string>();
   for (const { id, status } of lapsing) {
     const changed = await db
       .update(schema.subscriptions)
       .set({ status: "canceled" })
       .where(and(eq(schema.subscriptions.id, id), endedBy(nowIso)))
-      .returning({ id: schema.subscriptions.id });
+      .returning({ id: schema.subscriptions.id, userId: schema.subscriptions.userId });
     if (changed.length === 0) continue;
     ended.push(id);
+    endedUsers.add(changed[0]!.userId);
     await writeAudit({
       actorId: null,
       action: "subscription.lapse",
@@ -712,17 +904,34 @@ export async function lapseEndedSubscriptions(
       )
     );
 
-  await stopLapsedRenewals(nowIso);
+  await stopReplacedRenewals();
 
   let demoted = 0;
   for (const { userId } of held) {
     if (await demoteIfUnpaid(userId)) demoted += 1;
   }
+  // Fewer devices once a plan that allowed more has ended.
+  // A plan that was cancelled or replaced ends without changing status, so the
+  // devices it allowed are found by who is still signed in on more than one.
+  const spare = await db
+    .select({ userId: schema.session.userId })
+    .from(schema.session)
+    .innerJoin(schema.subscriptions, eq(schema.subscriptions.userId, schema.session.userId))
+    .where(and(inArray(schema.subscriptions.tier, manyDeviceTiers), endedBy(nowIso)))
+    .groupBy(schema.session.userId)
+    .having(sql`count(distinct ${schema.session.id}) > 1`);
+  for (const userId of new Set([...endedUsers, ...spare.map((s) => s.userId)])) {
+    await trimSessions(userId);
+  }
   return { ended: ended.length, demoted };
 }
 
-/** Retried on every run until the provider has been told. */
-async function stopLapsedRenewals(nowIso: string): Promise<void> {
+/**
+ * A canceled row still marked renewing is one that lapsed or was replaced by
+ * another plan: the provider has to be told. Retried on every payment and every
+ * run of the lapse job until it has been.
+ */
+async function stopReplacedRenewals(userId?: string): Promise<void> {
   const rows = await db
     .select()
     .from(schema.subscriptions)
@@ -730,20 +939,20 @@ async function stopLapsedRenewals(nowIso: string): Promise<void> {
       and(
         eq(schema.subscriptions.status, "canceled"),
         eq(schema.subscriptions.autoRenew, true),
-        endedBy(nowIso),
+        userId ? eq(schema.subscriptions.userId, userId) : undefined,
       ),
     );
   for (const row of rows) {
-    // Another of theirs still running and renewing: stopping by member would stop that too.
-    if (await isRenewing(row.userId)) continue;
+    // The same plan running and renewing again: stopping by plan would stop that too.
+    if ((await renewingTiers(row.userId)).includes(row.tier as TierId)) continue;
     const email = await emailOf(row.userId);
     if (!email) continue;
     try {
-      await stopAtProvider(row, email);
+      await stopAtProvider(row, email, row.tier as TierId);
     } catch (err) {
       // Nothing listed means there is nothing left to charge.
       if (!(err instanceof RenewalError && err.code === "RENEWAL_NOT_READY")) {
-        console.error("renewal not stopped for a lapsed subscription", row.id, (err as Error).message);
+        console.error("renewal not stopped for a replaced subscription", row.id, (err as Error).message);
         continue;
       }
     }
@@ -815,6 +1024,7 @@ export async function listAllSubscriptions(
       id: r.id,
       userId: r.userId,
       tier: r.tier as Subscription["tier"],
+      planName: PLAN_NAMES[r.tier as TierId],
       status: r.status as Subscription["status"],
       provider: r.provider as Subscription["provider"],
       providerSubId: r.providerSubId,
@@ -880,6 +1090,7 @@ export async function cancelSubscriptionById(
     .set({ status: "canceled", currentPeriodEnd: ended })
     .where(eq(schema.subscriptions.id, id));
   await demoteIfUnpaid(row.userId);
+  await trimSessions(row.userId);
 
   return toSub({
     ...row,
@@ -913,7 +1124,7 @@ export async function extendSubscriptionById(
     .set({ status: "active", currentPeriodEnd: newEnd })
     .where(eq(schema.subscriptions.id, id));
 
-  if (row.tier === "premium") {
+  if (roleTiers.includes(row.tier as Exclude<TierId, "free">)) {
     await grantPaidRole(db, row.userId);
   }
 

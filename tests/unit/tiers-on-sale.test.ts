@@ -13,7 +13,7 @@ const { initCheckout, getProvider } = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/payments/provider", () => ({ getProvider }));
-vi.mock("@/lib/api/subscriptions", () => ({ isRenewing: async () => false, stopRenewal: async () => {} }));
+vi.mock("@/lib/api/subscriptions", () => ({ renewingTiers: async () => [], stopRenewal: async () => {} }));
 vi.mock("@/lib/auth/guards", () => ({
   getCurrentUser: async () => ({ id: "u1", email: "viewer@example.com" }),
 }));
@@ -34,35 +34,40 @@ beforeEach(() => {
   initCheckout.mockClear();
 });
 
-describe("tiers that are not on sale", () => {
-  it.each(["supporter", "pro"])("refuses to start a payment for %s", async (plan) => {
+describe("what can be bought", () => {
+  it.each(["free", "pro", "gold"])("refuses to start a payment for %s", async (plan) => {
     const res = await init(plan);
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({
-      status: "error",
-      code: "TIER_NOT_ON_SALE",
-      message: "That plan is not available right now.",
-    });
+    expect(res.status).toBe(422);
     expect(getProvider).not.toHaveBeenCalled();
     expect(initCheckout).not.toHaveBeenCalled();
   });
 
-  it("still starts a Premium payment", async () => {
-    const res = await init("premium");
+  it.each([
+    ["supporter", 1500],
+    ["premium", 4500],
+  ])("charges %s at the server's price", async (plan, price) => {
+    const res = await init(plan as string);
     expect(res.status).toBe(200);
-    expect(initCheckout).toHaveBeenCalledTimes(1);
+    expect(initCheckout).toHaveBeenCalledWith(expect.objectContaining({ amountNgn: price }));
+    expect(paidTier({ plan: plan as string, amountNgn: price as number })?.id).toBe(plan);
+    expect(paidTier({ plan: plan as string, amountNgn: (price as number) - 1 })).toBeNull();
   });
 
-  it.each(["supporter", "pro"])("never grants %s from a payment", (plan) => {
-    expect(paidTier({ plan, amountNgn: 1_000_000 })).toBeNull();
+  // Premium Plus is listed but not sold until watch parties and multi-stream
+  // exist (owner, 22 December 2026: "We go with C").
+  it("refuses Premium Plus while it is off sale, and never charges for it", async () => {
+    const res = await init("plus");
+    expect(res.status).toBe(409);
+    expect(initCheckout).not.toHaveBeenCalled();
+    expect(paidTier({ plan: "plus", amountNgn: 10000 })).toBeNull();
   });
 
-  it("says on every tier whether it is on sale", () => {
-    expect(listTiers().map((t) => [t.id, t.onSale])).toEqual([
-      ["free", true],
-      ["supporter", false],
-      ["premium", true],
-      ["pro", false],
+  it("lists three paid plans, sells two, and no Pro", () => {
+    expect(listTiers().map((t) => [t.id, t.name, t.priceNgn, t.onSale])).toEqual([
+      ["free", "Free", 0, true],
+      ["supporter", "Supporter", 1500, true],
+      ["premium", "Premium", 4500, true],
+      ["plus", "Premium Plus", 10000, false],
     ]);
   });
 });

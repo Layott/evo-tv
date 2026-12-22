@@ -1,4 +1,5 @@
 import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+import { PLAN_DEVICES } from "@/lib/plans/model";
 
 /**
  * The questions and answers printed on /upgrade.
@@ -12,7 +13,7 @@ import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 export const UPGRADE_FAQ = [
   {
     q: "Can I cancel anytime?",
-    a: `Yes. Premium renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for. ${FAILED_CHARGE_SENTENCE} With it off, one payment covers 30 days and nothing else is charged.`,
+    a: `Yes. Your plan renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for. ${FAILED_CHARGE_SENTENCE} With it off, one payment covers 30 days and nothing else is charged.`,
   },
   {
     q: "Which payment methods work?",
@@ -24,6 +25,14 @@ export const UPGRADE_FAQ = [
   },
   {
     q: "Do I need to pay to chat?",
-    a: "No. Chat is free on every stream. Premium also lifts slow mode.",
+    a: "No. Chat is free on every stream. Supporter and above also lift slow mode.",
+  },
+  {
+    q: "What is the difference between the plans?",
+    a: `Supporter adds a chat badge, no slow mode and a vote in member polls. Premium adds no ads, HD, premium shows and early episodes. Premium Plus adds staying signed in on ${PLAN_DEVICES.plus} devices at once.`,
+  },
+  {
+    q: "Can I change plans?",
+    a: "Yes. Moving up starts as soon as you pay, your old plan is not charged again and its unused days are not refunded. Moving down is paid today and starts when the plan you have paid for ends. With Renew automatically on, the next charge is a month from today.",
   },
 ] as const;

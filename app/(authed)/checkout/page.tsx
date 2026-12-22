@@ -13,7 +13,13 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/components/providers";
-import { createOrder, getProductById, listTiers, startSubscription } from "@/lib/client";
+import {
+  createOrder,
+  getPlanState,
+  getProductById,
+  listTiers,
+  startSubscription,
+} from "@/lib/client";
 import type { Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +85,13 @@ export default function CheckoutPage() {
     () => tiers.find((t) => t.id === plan && t.priceNgn > 0 && t.onSale) ?? null,
     [tiers, plan],
   );
+  // What this payment changes about a plan they already hold, in the server's words.
+  const { data: planState } = useQuery({
+    queryKey: ["plan-change", plan],
+    queryFn: () => getPlanState(plan!),
+    enabled: Boolean(plan),
+  });
+  const change = planState?.change;
   // `plan` present means the intent is a subscription, even before the ladder
   // has loaded. Deciding on `planTier` alone would flash the shop checkout,
   // shipping form and all, on every subscription visit.
@@ -375,8 +388,22 @@ export default function CheckoutPage() {
                 </span>
               </label>
             ) : null}
+            {isSubscription && change?.sentence ? (
+              <p className="mt-3 text-sm leading-relaxed text-foreground">
+                {change.sentence}
+                {change.allowed ? null : (
+                  <>
+                    {" "}
+                    <Link href="/settings/billing" className="font-semibold text-sky-300">
+                      Open Billing
+                    </Link>
+                  </>
+                )}
+              </p>
+            ) : null}
             <div className="mt-4 space-y-2">
               <PaystackButton
+                disabled={isSubscription && change?.allowed === false}
                 className="min-h-12 text-base"
                 loading={processing}
                 onClick={

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { ROLE_TIERS } from "@/lib/plans/model";
 import type { TargetType } from "./types";
 
 /**
@@ -51,7 +52,11 @@ export async function verifiedUsers(
         .select({ userId: schema.subscriptions.userId })
         .from(schema.subscriptions)
         .where(
-          and(inArray(schema.subscriptions.userId, userIds), eq(schema.subscriptions.tier, "premium")),
+          and(
+            inArray(schema.subscriptions.userId, userIds),
+            // The page sells the whole ladder's main plan and what is above it.
+            inArray(schema.subscriptions.tier, ROLE_TIERS as ("premium" | "plus")[]),
+          ),
         );
       break;
     case "episode":

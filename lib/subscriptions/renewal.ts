@@ -2,6 +2,7 @@ import "server-only";
 
 import { decryptSecret, encryptSecret } from "@/lib/crypto/secret-box";
 import { parsePlanName } from "@/lib/api/tiers";
+import type { TierId } from "@/lib/plans/model";
 import { mock } from "@/lib/payments/mock";
 import { paystack } from "@/lib/payments/paystack";
 import type { PaymentProvider, ProviderSubscription } from "@/lib/payments/provider";
@@ -55,13 +56,23 @@ export interface RenewingRow {
 
 /** Charging states. `non-renewing`, `cancelled` and `completed` take no more money. */
 const CHARGING = ["active", "attention"];
+export const isChargingStatus = (status: string | undefined) => CHARGING.includes(status ?? "");
 
 /**
  * Switch off every subscription of ours that can still charge this member. The
  * stored code first; the provider's own list as well, so a second subscription
  * (two tabs, two payments) does not keep charging. Throws if it cannot be sure.
  */
-export async function stopAtProvider(row: RenewingRow, email: string): Promise<void> {
+export async function stopAtProvider(
+  row: RenewingRow,
+  email: string,
+  /** Only the subscriptions of this plan; all of ours when left out. */
+  tier?: TierId,
+): Promise<void> {
+  const ofThisPlan = (name: string | undefined) => {
+    const plan = parsePlanName(name);
+    return Boolean(plan) && (!tier || plan!.tier.id === tier);
+  };
   const provider = providerFor(row.provider);
   const targets = new Map<string, string | undefined>();
   if (row.providerSubscriptionCode) {
@@ -78,13 +89,13 @@ export async function stopAtProvider(row: RenewingRow, email: string): Promise<v
     }
   }
   for (const s of listed ?? []) {
-    if (!parsePlanName(s.planName)) continue;
+    if (!ofThisPlan(s.planName)) continue;
     if (CHARGING.includes(s.status ?? "")) targets.set(s.code, s.emailToken ?? targets.get(s.code));
     else targets.delete(s.code);
   }
   if (targets.size === 0) {
     // Listed and already off: done. Nothing listed at all: it is not there yet.
-    if (listed?.some((s) => parsePlanName(s.planName))) return;
+    if (listed?.some((s) => ofThisPlan(s.planName))) return;
     throw new RenewalError(
       "RENEWAL_NOT_READY",
       "Paystack is still setting up your renewal. Try again in a few minutes.",
