@@ -52,9 +52,8 @@ export const NO_ENTITLEMENTS: Entitlements = {
 /**
  * A subscription counts while it is `active` and its period has not lapsed.
  *
- * `past_due` deliberately keeps the perks: a failed renewal is usually a bank,
- * not a decision, and taking the ads away and giving them back is a worse
- * experience than carrying somebody for a few days.
+ * `past_due` keeps the perks for the failed charge grace in
+ * `lib/subscriptions/period`, then loses them.
  */
 export async function getEntitlements(
   userId: string | null | undefined,

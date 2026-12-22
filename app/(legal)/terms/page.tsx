@@ -1,3 +1,4 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -80,6 +81,7 @@ export default function TermsPage() {
           items={[
             "Free accounts can watch the free schedule. Premium unlocks premium programming and removes ads.",
             "Premium renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for.",
+            FAILED_CHARGE_SENTENCE,
             "With Renew automatically off, one payment covers 30 days. We email you 3 days before your card is charged, or before Premium ends, unless you have turned renewal off. Payments are taken by Paystack.",
             "Cancel any time in Settings. You keep access until the end of the period you have already paid for, and you are not charged again.",
             "We can change the price, but not without telling you at least 30 days beforehand by email. If you do not want the new price, cancel before it takes effect.",

@@ -1,3 +1,5 @@
+import { FAILED_CHARGE_SENTENCE } from "@/lib/content/premium-promises";
+
 /**
  * The questions and answers printed on /upgrade.
  *
@@ -10,7 +12,7 @@
 export const UPGRADE_FAQ = [
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Premium renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for. With it off, one payment covers 30 days and nothing else is charged.",
+    a: `Yes. Premium renews automatically each month when you leave Renew automatically on; turn it off any time in Billing and it runs to the end of the period you paid for. ${FAILED_CHARGE_SENTENCE} With it off, one payment covers 30 days and nothing else is charged.`,
   },
   {
     q: "Which payment methods work?",
